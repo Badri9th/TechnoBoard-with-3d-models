@@ -1835,11 +1835,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (isCircleToSelectEnabled && StylusGestureDetector.isClosedLassoLoop(stroke, scaleFactor)) {
             val polygon = stroke.points.map { PointF(it.x, it.y) }
             val (foundStrokes, foundImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
-            if (foundStrokes.isNotEmpty() || foundImages.isNotEmpty()) {
+            val foundTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
+            if (foundStrokes.isNotEmpty() || foundImages.isNotEmpty() || foundTexts.isNotEmpty()) {
                 activeStrokes.remove(pId)
                 cancelHoldCheck()
                 selectedImage?.isSelected = false
                 selectedImage = null
+                selectedText?.isSelected = false
+                selectedText = null
                 selectionLassoPoints.clear()
                 selectionLassoPoints.addAll(polygon)
                 isSelectingLasso = true
@@ -1850,8 +1853,18 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Shape Recognition (Draw & Hold ~0.4s): snap lines, arrows, circles, rectangles, triangles, diamonds
+        // 2. Shape Recognition (Draw & Hold ~0.4s): chevron on existing line OR standalone geometric shapes
         if (isShapeRecognitionEnabled) {
+            val chevronMatch = ShapeRecognizer.tryRecognizeChevronOnLine(stroke.points, strokes, scaleFactor)
+            if (chevronMatch != null) {
+                activeStrokes.remove(pId)
+                cancelHoldCheck()
+                applyAttachedArrowMatch(chevronMatch)
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                invalidate()
+                return
+            }
+
             val recognized = ShapeRecognizer.recognize(stroke.points, scaleFactor)
             if (recognized != null) {
                 stroke.toolType = ToolType.SHAPE
@@ -1914,17 +1927,49 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
     }
 
+    private fun applyAttachedArrowMatch(match: AttachedArrowMatch) {
+        val target = match.targetStroke
+        val arrowStroke = DrawingStroke(
+            color = target.color,
+            strokeWidth = target.strokeWidth,
+            toolType = ToolType.SHAPE,
+            penStyle = target.penStyle,
+            shapeType = match.resultShapeType,
+            startPoint = match.newStartPoint,
+            endPoint = match.newEndPoint
+        )
+        val idx = strokes.indexOf(target)
+        if (idx >= 0) {
+            strokes[idx] = arrowStroke
+        } else {
+            strokes.add(arrowStroke)
+        }
+        pendingHandwritingStrokes.remove(target)
+        if (pendingHandwritingStrokes.isEmpty()) clearPendingHandwriting()
+        undoStack.add(CanvasAction.ReplaceStrokes(listOf(target), listOf(arrowStroke)))
+        redoStack.clear()
+    }
+
     fun convertHandwritingStrokesToText(cluster: List<DrawingStroke>, recognizedText: String) {
-        if (cluster.isEmpty() || recognizedText.isBlank()) return
+        val cleanText = recognizedText.trim()
+        if (cluster.isEmpty() || cleanText.isBlank()) return
+        if (cleanText.none { it.isLetterOrDigit() } && cleanText.length <= 2) return
+
         val bounds = HandwritingRecognitionManager.computeClusterBounds(cluster)
         val fontSize = HandwritingRecognitionManager.estimateFontSize(cluster)
-        val dominantColor = cluster.first().color
+        val rawColor = cluster.first().color
+        val resolvedColor = if (rawColor == canvasBackgroundColor || Color.alpha(rawColor) < 32) {
+            val lum = (Color.red(canvasBackgroundColor) * 299 + Color.green(canvasBackgroundColor) * 587 + Color.blue(canvasBackgroundColor) * 114) / 1000
+            if (lum < 128) Color.WHITE else Color.BLACK
+        } else {
+            rawColor
+        }
         val textItem = WhiteboardText.createFitted(
-            text = recognizedText,
+            text = cleanText,
             centerX = bounds.centerX(),
             centerY = bounds.centerY(),
             fontSize = fontSize,
-            color = dominantColor
+            color = resolvedColor
         )
         strokes.removeAll(cluster.toSet())
         texts.add(textItem)
@@ -1977,6 +2022,16 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     textTargets.forEach { undoStack.add(CanvasAction.RemoveText(it)) }
                 }
                 redoStack.clear()
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                invalidate()
+                return
+            }
+        }
+
+        if (isShapeRecognitionEnabled && stroke.toolType == ToolType.PEN && stroke.shapeType == ShapeType.NONE) {
+            val chevronMatch = ShapeRecognizer.tryRecognizeChevronOnLine(stroke.points, strokes, scaleFactor)
+            if (chevronMatch != null) {
+                applyAttachedArrowMatch(chevronMatch)
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 invalidate()
                 return
@@ -2361,10 +2416,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 }
                 val textPaint = WhiteboardText.buildTextPaint(txt.fontSize, txt.color)
                 val layout = WhiteboardText.buildStaticLayout(txt.text, textPaint, txt.width)
-                canvas.save()
-                canvas.translate(dstRect.left + 8f, dstRect.top + 8f)
-                layout.draw(canvas)
-                canvas.restore()
+                val originX = dstRect.left + 8f
+                val originY = dstRect.top + 8f
+                for (lineIdx in 0 until layout.lineCount) {
+                    val lineStart = layout.getLineStart(lineIdx)
+                    val lineEnd = layout.getLineEnd(lineIdx)
+                    val lineBaseline = originY + layout.getLineBaseline(lineIdx)
+                    canvas.drawText(txt.text, lineStart, lineEnd, originX, lineBaseline, textPaint)
+                }
 
                 if (txt.isSelected) {
                     drawSelectionChrome(

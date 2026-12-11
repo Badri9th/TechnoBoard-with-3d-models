@@ -295,4 +295,20 @@ class StylusGestureAndSettingsTest {
         assertTrue(root.findViewById<SwitchCompat>(R.id.swHandwritingToText).isChecked)
         assertFalse(root.findViewById<SwitchCompat>(R.id.swAutoConvertText).isChecked)
     }
+
+    @Test
+    fun cursiveHandwritingAndCrossbarOverAdjacentLetters_doesNotFalseTriggerScribbleErase() {
+        val existing = makeWordStrokes()
+        // Short curved crossbar/flourish crossing once across letters without full zig-zag oscillation
+        val crossbar = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
+            points.addAll(listOf(
+                DrawingPoint(95f, 125f),
+                DrawingPoint(115f, 122f),
+                DrawingPoint(135f, 127f),
+                DrawingPoint(165f, 123f)
+            ))
+        }
+        val targets = StylusGestureDetector.detectScribbleEraseTargets(crossbar, existing, 1.0f)
+        assertTrue("Single crossbar/cursive overlap must not delete letters", targets.isEmpty())
+    }
 }

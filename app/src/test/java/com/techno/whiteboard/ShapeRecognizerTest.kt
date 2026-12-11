@@ -160,4 +160,86 @@ class ShapeRecognizerTest {
         assertEquals(ShapeType.CIRCLE, canvas.strokes[0].shapeType)
         assertNull(canvas.activeSelectionGroup)
     }
+
+    @Test
+    fun singleStrokeArrowWithShortAndFullVHead_recognizesArrowNotLine() {
+        // Long horizontal shaft (350px) + small 26px backward hook -> must recognize ARROW, not LINE
+        val shortHookPts = listOf(
+            DrawingPoint(100f, 300f),
+            DrawingPoint(220f, 300f),
+            DrawingPoint(340f, 300f),
+            DrawingPoint(450f, 300f),
+            DrawingPoint(430f, 282f)
+        )
+        val shortHookRes = ShapeRecognizer.recognize(shortHookPts, 1.0f)
+        assertNotNull(shortHookRes)
+        assertEquals(ShapeType.ARROW, shortHookRes!!.shapeType)
+
+        // Single-stroke shaft + full chevron head retracing near tip
+        val fullHeadPts = listOf(
+            DrawingPoint(100f, 400f),
+            DrawingPoint(250f, 400f),
+            DrawingPoint(420f, 400f),
+            DrawingPoint(390f, 372f),
+            DrawingPoint(420f, 400f),
+            DrawingPoint(390f, 428f)
+        )
+        val fullHeadRes = ShapeRecognizer.recognize(fullHeadPts, 1.0f)
+        assertNotNull(fullHeadRes)
+        assertEquals(ShapeType.ARROW, fullHeadRes!!.shapeType)
+        assertEquals(100f, fullHeadRes.startPoint.x, 2f)
+        assertEquals(420f, fullHeadRes.endPoint.x, 2f)
+    }
+
+    @Test
+    fun twoStrokeLinePlusChevron_convertsToArrowAndDoubleArrowOnCanvas() {
+        val context = RuntimeEnvironment.getApplication()
+        val canvas = WhiteboardCanvasView(context).apply {
+            layout(0, 0, 1280, 720)
+            isShapeRecognitionEnabled = true
+            isHandwritingToTextEnabled = false
+            isPalmToEraseEnabled = false
+        }
+
+        // 1. Existing straight horizontal line from x=150..450, y=300
+        val baseLine = DrawingStroke(
+            color = Color.WHITE,
+            strokeWidth = 8f,
+            toolType = ToolType.SHAPE,
+            shapeType = ShapeType.LINE,
+            startPoint = DrawingPoint(150f, 300f),
+            endPoint = DrawingPoint(450f, 300f)
+        )
+        canvas.strokes.add(baseLine)
+
+        // 2. User draws `>` chevron at right tip (450, 300) and lifts
+        val t0 = SystemClock.uptimeMillis()
+        val eventsRight = listOf(
+            obtainStylusEvent(t0, t0, MotionEvent.ACTION_DOWN, 422f, 272f),
+            obtainStylusEvent(t0, t0 + 10, MotionEvent.ACTION_MOVE, 437f, 286f),
+            obtainStylusEvent(t0, t0 + 20, MotionEvent.ACTION_MOVE, 452f, 300f),
+            obtainStylusEvent(t0, t0 + 30, MotionEvent.ACTION_MOVE, 437f, 314f),
+            obtainStylusEvent(t0, t0 + 40, MotionEvent.ACTION_UP, 422f, 328f)
+        )
+        eventsRight.forEach { canvas.onTouchEvent(it); it.recycle() }
+
+        assertEquals("Expected line + chevron to merge into single arrow stroke", 1, canvas.strokes.size)
+        assertEquals(ShapeType.ARROW, canvas.strokes[0].shapeType)
+        assertEquals(150f, canvas.strokes[0].startPoint!!.x, 2f)
+        assertEquals(450f, canvas.strokes[0].endPoint!!.x, 2f)
+
+        // 3. Draw `<` chevron at left tail (150, 300) -> upgrades to DOUBLE_ARROW!
+        val t1 = t0 + 200L
+        val eventsLeft = listOf(
+            obtainStylusEvent(t1, t1, MotionEvent.ACTION_DOWN, 178f, 272f),
+            obtainStylusEvent(t1, t1 + 10, MotionEvent.ACTION_MOVE, 163f, 286f),
+            obtainStylusEvent(t1, t1 + 20, MotionEvent.ACTION_MOVE, 148f, 300f),
+            obtainStylusEvent(t1, t1 + 30, MotionEvent.ACTION_MOVE, 163f, 314f),
+            obtainStylusEvent(t1, t1 + 40, MotionEvent.ACTION_UP, 178f, 328f)
+        )
+        eventsLeft.forEach { canvas.onTouchEvent(it); it.recycle() }
+
+        assertEquals(1, canvas.strokes.size)
+        assertEquals(ShapeType.DOUBLE_ARROW, canvas.strokes[0].shapeType)
+    }
 }

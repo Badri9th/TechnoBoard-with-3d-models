@@ -3,7 +3,9 @@ package com.techno.whiteboard.canvas
 import android.graphics.PointF
 import android.graphics.RectF
 import com.techno.whiteboard.model.DrawingPoint
+import com.techno.whiteboard.model.DrawingStroke
 import com.techno.whiteboard.model.ShapeType
+import com.techno.whiteboard.model.ToolType
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -18,6 +20,13 @@ data class RecognizedShape(
     val shapeType: ShapeType,
     val startPoint: DrawingPoint,
     val endPoint: DrawingPoint
+)
+
+data class AttachedArrowMatch(
+    val targetStroke: DrawingStroke,
+    val newStartPoint: DrawingPoint,
+    val newEndPoint: DrawingPoint,
+    val resultShapeType: ShapeType
 )
 
 /**
@@ -57,8 +66,8 @@ object ShapeRecognizer {
             computePolygonArea(rawPoints) >= w * h * 0.20f
 
         if (!isClosedLoop) {
-            tryRecognizeLine(rawPoints, first, last, totalLen, scaleFactor)?.let { return it }
             tryRecognizeArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
+            tryRecognizeLine(rawPoints, first, last, totalLen, scaleFactor)?.let { return it }
             return null
         }
 
@@ -188,7 +197,7 @@ object ShapeRecognizer {
         diag: Float,
         scaleFactor: Float
     ): RecognizedShape? {
-        if (pts.size < 6) return null
+        if (pts.size < 4) return null
         // Find point farthest from startPoint along the middle/late part of stroke (arrow tip apex)
         var maxDist = 0f
         var apexIdx = -1
@@ -207,33 +216,156 @@ object ShapeRecognizer {
         // Check shaft portion (0..apexIdx) is straight
         val shaftPts = pts.subList(0, apexIdx + 1)
         val shaftPathLen = StylusGestureDetector.computePathLength(shaftPts)
-        if (shaftLen / max(1f, shaftPathLen) < 0.88f) return null
-        if (maxPerpendicularDeviation(shaftPts, first, apex) > max(16f / scaleFactor, shaftLen * 0.09f)) return null
+        if (shaftLen / max(1f, shaftPathLen) < 0.85f) return null
+        if (maxPerpendicularDeviation(shaftPts, first, apex) > max(18f / scaleFactor, shaftLen * 0.10f)) return null
 
-        // Check tail portion (apexIdx..end) forms a short hook/head backward near apex
+        // Check tail portion (apexIdx..end) forms a short hook or full V-chevron head near apex
         val tailPts = pts.subList(apexIdx, pts.size)
         val tailLen = StylusGestureDetector.computePathLength(tailPts)
-        if (tailLen < shaftLen * 0.08f || tailLen > shaftLen * 0.65f) return null
+        val minTailLen = max(14f / scaleFactor, shaftLen * 0.06f)
+        if (tailLen < minTailLen || tailLen > shaftLen * 0.85f) return null
 
         // Every tail point must stay reasonably close to apex and not return to shaft start
         val maxTailSpread = tailPts.maxOf { hypot(it.x - apex.x, it.y - apex.y) }
-        if (maxTailSpread > min(shaftLen * 0.45f, diag * 0.50f)) return null
+        if (maxTailSpread > min(shaftLen * 0.52f, max(diag * 0.55f, 110f / scaleFactor))) return null
         val distLastToStart = hypot(last.x - first.x, last.y - first.y)
-        if (distLastToStart < shaftLen * 0.50f) return null
+        if (distLastToStart < shaftLen * 0.45f) return null
 
-        // Must hook backward relative to shaft vector
+        // Must either hook backward OR retrace back to tip after drawing wings near apex
         val sx = (apex.x - first.x) / shaftLen
         val sy = (apex.y - first.y) / shaftLen
         val tailVecX = last.x - apex.x
         val tailVecY = last.y - apex.y
         val tailDirectLen = hypot(tailVecX, tailVecY)
-        if (tailDirectLen > 1f) {
+        if (tailDirectLen > max(12f / scaleFactor, 10f)) {
             val dot = (tailVecX / tailDirectLen) * sx + (tailVecY / tailDirectLen) * sy
-            if (dot > -0.10f) return null
+            if (dot > 0.05f) return null
         }
 
         val snappedApex = snapLineEndpoint(first, apex)
         return RecognizedShape(ShapeType.ARROW, first, snappedApex)
+    }
+
+    /**
+     * Detects a standalone chevron (`>`, `<`, `^`, `v`) drawn near an endpoint of an existing
+     * straight line (or opposite end of an arrow) so two-stroke `----` + `>` cleanly converts
+     * into a crisp vector `ARROW` (or `DOUBLE_ARROW`).
+     */
+    fun tryRecognizeChevronOnLine(
+        chevronPts: List<DrawingPoint>,
+        existingStrokes: List<DrawingStroke>,
+        scaleFactor: Float
+    ): AttachedArrowMatch? {
+        if (chevronPts.size < 4 || existingStrokes.isEmpty()) return null
+
+        val bounds = StylusGestureDetector.computePointsBounds(chevronPts)
+        val diag = hypot(bounds.width(), bounds.height())
+        val totalLen = StylusGestureDetector.computePathLength(chevronPts)
+        if (diag < max(14f / scaleFactor, 12f) || diag > max(260f / scaleFactor, 220f)) return null
+        if (totalLen < max(20f / scaleFactor, 18f)) return null
+
+        val first = chevronPts.first()
+        val last = chevronPts.last()
+        val chordLen = hypot(last.x - first.x, last.y - first.y)
+        if (chordLen < max(12f / scaleFactor, 10f)) return null
+
+        // Chevron tip is the interior vertex with max perpendicular deviation from wing-to-wing chord
+        var tipIdx = -1
+        var maxDev = 0f
+        for (i in 1 until chevronPts.size - 1) {
+            val d = pointToSegmentDistance(chevronPts[i].x, chevronPts[i].y, first.x, first.y, last.x, last.y)
+            if (d > maxDev) {
+                maxDev = d
+                tipIdx = i
+            }
+        }
+        if (tipIdx <= 0 || tipIdx >= chevronPts.size - 1 || maxDev < max(8f / scaleFactor, chordLen * 0.22f)) {
+            return null
+        }
+
+        val tip = chevronPts[tipIdx]
+        val leg1Pts = chevronPts.subList(0, tipIdx + 1)
+        val leg2Pts = chevronPts.subList(tipIdx, chevronPts.size)
+        val leg1Chord = hypot(tip.x - first.x, tip.y - first.y)
+        val leg2Chord = hypot(last.x - tip.x, last.y - tip.y)
+        val leg1Len = StylusGestureDetector.computePathLength(leg1Pts)
+        val leg2Len = StylusGestureDetector.computePathLength(leg2Pts)
+        val minLeg = max(10f / scaleFactor, 8f)
+        if (leg1Chord < minLeg || leg2Chord < minLeg) return null
+        if (leg1Chord / max(1f, leg1Len) < 0.72f || leg2Chord / max(1f, leg2Len) < 0.72f) return null
+
+        // Wing vectors pointing outward from chevron tip
+        val w1x = (first.x - tip.x) / leg1Chord
+        val w1y = (first.y - tip.y) / leg1Chord
+        val w2x = (last.x - tip.x) / leg2Chord
+        val w2y = (last.y - tip.y) / leg2Chord
+        val cosWing = w1x * w2x + w1y * w2y
+        if (cosWing > 0.90f || cosWing < -0.55f) return null
+
+        var bestMatch: AttachedArrowMatch? = null
+        var bestDist = Float.MAX_VALUE
+
+        for (candidate in existingStrokes) {
+            val (lineStart, lineEnd) = extractLineEndpoints(candidate) ?: continue
+            val shaftLen = hypot(lineEnd.x - lineStart.x, lineEnd.y - lineStart.y)
+            if (shaftLen < max(36f / scaleFactor, diag * 0.75f)) continue
+
+            val dStart = hypot(tip.x - lineStart.x, tip.y - lineStart.y)
+            val dEnd = hypot(tip.x - lineEnd.x, tip.y - lineEnd.y)
+            val matchNearEnd = dEnd <= dStart
+            val nearDist = min(dStart, dEnd)
+            val snapDistLimit = max(max(64f / scaleFactor, diag * 0.65f), shaftLen * 0.22f)
+            if (nearDist > snapDistLimit || nearDist >= bestDist) continue
+
+            val tipAnchor = if (matchNearEnd) lineEnd else lineStart
+            val tailAnchor = if (matchNearEnd) lineStart else lineEnd
+            val outX = (tipAnchor.x - tailAnchor.x) / shaftLen
+            val outY = (tipAnchor.y - tailAnchor.y) / shaftLen
+
+            // Both wings must sweep backward from outward line direction and flank opposite sides of shaft
+            val dot1 = w1x * outX + w1y * outY
+            val dot2 = w2x * outX + w2y * outY
+            if (dot1 > -0.10f || dot2 > -0.10f) continue
+
+            val cross1 = outX * w1y - outY * w1x
+            val cross2 = outX * w2y - outY * w2x
+            if (cross1 * cross2 > 0.05f) continue
+
+            val resultType = if (candidate.shapeType == ShapeType.ARROW && !matchNearEnd) {
+                ShapeType.DOUBLE_ARROW
+            } else {
+                ShapeType.ARROW
+            }
+
+            bestDist = nearDist
+            bestMatch = AttachedArrowMatch(
+                targetStroke = candidate,
+                newStartPoint = DrawingPoint(tailAnchor.x, tailAnchor.y),
+                newEndPoint = DrawingPoint(tipAnchor.x, tipAnchor.y),
+                resultShapeType = resultType
+            )
+        }
+
+        return bestMatch
+    }
+
+    private fun extractLineEndpoints(stroke: DrawingStroke): Pair<DrawingPoint, DrawingPoint>? {
+        if (stroke.toolType == ToolType.SHAPE &&
+            (stroke.shapeType == ShapeType.LINE || stroke.shapeType == ShapeType.DASHED_LINE || stroke.shapeType == ShapeType.ARROW) &&
+            stroke.startPoint != null && stroke.endPoint != null
+        ) {
+            return Pair(stroke.startPoint!!, stroke.endPoint!!)
+        }
+        if (stroke.toolType == ToolType.PEN && stroke.shapeType == ShapeType.NONE && stroke.points.size >= 2) {
+            val first = stroke.points.first()
+            val last = stroke.points.last()
+            val chord = hypot(last.x - first.x, last.y - first.y)
+            val totalLen = StylusGestureDetector.computePathLength(stroke.points)
+            if (chord >= 36f && chord / max(1f, totalLen) >= 0.88f) {
+                return Pair(first, snapLineEndpoint(first, last))
+            }
+        }
+        return null
     }
 
     private fun isEllipseOrCircle(resampled: List<PointF>, bounds: RectF): Boolean {

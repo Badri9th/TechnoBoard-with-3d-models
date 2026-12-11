@@ -260,4 +260,26 @@ class HandwritingRecognitionTest {
         canvas.redo()
         assertEquals("Updated", txt.text)
     }
+
+    @Test
+    fun convertHandwriting_ignoresStrayPunctuationAndPreservesContrastColor() {
+        val canvas = createConfiguredCanvas().apply {
+            canvasBackgroundColor = Color.WHITE
+        }
+        val stroke = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
+            points.addAll(listOf(DrawingPoint(100f, 100f), DrawingPoint(130f, 140f)))
+        }
+        canvas.strokes.add(stroke)
+
+        // Single dot/dash should not replace user ink
+        canvas.convertHandwritingStrokesToText(listOf(stroke), ".")
+        assertEquals(1, canvas.strokes.size)
+        assertEquals(0, canvas.texts.size)
+
+        // Normal word swaps cleanly and auto-adjusts color away from matching background
+        canvas.convertHandwritingStrokesToText(listOf(stroke), "Hello")
+        assertEquals(0, canvas.strokes.size)
+        assertEquals(1, canvas.texts.size)
+        assertEquals(Color.BLACK, canvas.texts[0].color)
+    }
 }

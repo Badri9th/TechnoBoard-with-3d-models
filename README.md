@@ -23,6 +23,18 @@
 
 ---
 
+## Screenshots
+
+| Main Canvas & Floating Toolbars | Split-Screen, Scoreboard & Timer |
+| :---: | :---: |
+| ![Main Whiteboard Canvas](docs/screenshots/01-main-canvas.png) | ![Split Screen & Floating Classroom Tools](docs/screenshots/05-classroom-tools.png) |
+| **Shapes, Lines & 3D Solids Picker** | **3D Models & Excalidraw Elements** |
+| ![Geometric Shapes Picker](docs/screenshots/02-shapes-picker.png) | ![Elements & 3D Models Picker](docs/screenshots/03-elements-3d.png) |
+| **Smart Recognition Settings** | **In-App GitHub Updater** |
+| ![Smart Recognition Settings](docs/screenshots/04-settings-panel.png) | ![Software Update Settings](docs/screenshots/06-settings-update.png) |
+
+---
+
 ## Key Features
 
 ### Infinite Canvas & Drawing Tools

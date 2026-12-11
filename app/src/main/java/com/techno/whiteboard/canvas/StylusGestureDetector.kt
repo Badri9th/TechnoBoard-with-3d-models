@@ -71,9 +71,9 @@ object StylusGestureDetector {
         val revY = countAxisReversals(resampled, useX = false, minSwing = minSwing)
         val maxAxisRev = max(revX, revY)
 
-        // Check both horizontal zig-zag / diagonal scribble AND horizontal sine-wave strikethrough
-        if (maxAxisRev < 3) return emptyList()
-        if (totalLen < diag * 1.18f) return emptyList()
+        // Require deliberate back-and-forth scribble so normal cursive letters ("m", "w", "s") never trigger deletion
+        if (maxAxisRev < 4 && !(maxAxisRev == 3 && totalLen >= diag * 2.0f)) return emptyList()
+        if (totalLen < diag * 1.55f) return emptyList()
 
         // Expand scribble bounds slightly to pre-filter candidates
         val pad = max(scribble.strokeWidth, 18f / scaleFactor)
@@ -97,8 +97,8 @@ object StylusGestureDetector {
         if (targets.isEmpty()) return emptyList()
 
         // Confirm genuine cross-out intent:
-        // Either crosses multiple distinct strokes (>= 2 strokes) OR crosses the same stroke >= 2 times back-and-forth
-        val isMultiHit = targets.size >= 2 || totalCrossingClusters >= 2
+        // Multiple crossing clusters across distinct strokes or dense local scribble (>= 4 reversals + 2.4x diag)
+        val isMultiHit = (targets.size >= 2 && totalCrossingClusters >= 3) || totalCrossingClusters >= 3
         val isDenseLocalScribble = (totalLen >= diag * 2.4f && maxAxisRev >= 4)
 
         return if (isMultiHit || isDenseLocalScribble) targets else emptyList()

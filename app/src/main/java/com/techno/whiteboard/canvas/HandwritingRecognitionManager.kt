@@ -264,7 +264,7 @@ object HandwritingRecognitionManager {
     fun estimateFontSize(strokes: List<DrawingStroke>): Float {
         if (strokes.isEmpty()) return 44f
         val bounds = computeClusterBounds(strokes)
-        val raw = if (strokes.size == 1) bounds.height() * 0.72f else min(bounds.height() * 0.65f, 88f)
-        return raw.coerceIn(32f, 96f)
+        val raw = if (strokes.size == 1) bounds.height() * 0.70f else bounds.height() * 0.65f
+        return raw.coerceIn(28f, 280f)
     }
 }
