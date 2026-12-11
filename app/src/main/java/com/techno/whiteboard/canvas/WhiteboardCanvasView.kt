@@ -347,6 +347,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private var holdOriginScreenX: Float = 0f
     private var holdOriginScreenY: Float = 0f
     private var isSmartLassoFromHold: Boolean = false
+    private var snappedShapePointerId: Int = -1
     private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val holdCheckRunnable = Runnable { onStylusHoldTriggered() }
 
@@ -1498,8 +1499,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 val minPointSpacing = if (isSmoothInkEnabled) (2.5f / scaleFactor) else 0f
                 fun appendStrokePoint(pt: PointF) {
                     if (stroke.toolType == ToolType.SHAPE) {
-                        stroke.endPoint = DrawingPoint(pt.x, pt.y)
-                        stroke.invalidateCache()
+                        if (pId == snappedShapePointerId) {
+                            if (stroke.shapeType == ShapeType.LINE || stroke.shapeType == ShapeType.ARROW) {
+                                stroke.startPoint?.let { sp ->
+                                    stroke.endPoint = ShapeRecognizer.snapLineEndpoint(sp, DrawingPoint(pt.x, pt.y))
+                                    stroke.invalidateCache()
+                                }
+                            }
+                        } else {
+                            stroke.endPoint = DrawingPoint(pt.x, pt.y)
+                            stroke.invalidateCache()
+                        }
                     } else {
                         val pts = stroke.points
                         if (minPointSpacing <= 0f || pts.isEmpty() ||
@@ -1545,6 +1555,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     private fun handlePointerUp(pointerId: Int) {
         if (pointerId == holdPointerId) cancelHoldCheck()
+        if (pointerId == snappedShapePointerId) snappedShapePointerId = -1
         finalizeStroke(pointerId)
         activePalmPointers.remove(pointerId)
         activeEraserPoints.remove(pointerId)
@@ -1562,6 +1573,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     private fun handleAllPointersUp() {
         cancelHoldCheck()
+        snappedShapePointerId = -1
         for (pId in activeStrokes.keys.toList()) {
             finalizeStroke(pId)
         }
@@ -1646,7 +1658,24 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Shape Recognition hook (Milestone 2 will snap straight lines & shapes here)
+        // 2. Shape Recognition (Draw & Hold ~0.4s): snap lines, arrows, circles, rectangles, triangles, diamonds
+        if (isShapeRecognitionEnabled) {
+            val recognized = ShapeRecognizer.recognize(stroke.points, scaleFactor)
+            if (recognized != null) {
+                stroke.toolType = ToolType.SHAPE
+                stroke.shapeType = recognized.shapeType
+                stroke.startPoint = recognized.startPoint
+                stroke.endPoint = recognized.endPoint
+                stroke.points.clear()
+                stroke.invalidateCache()
+                snappedShapePointerId = pId
+                holdPointerId = -1
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                invalidate()
+                return
+            }
+        }
+
         holdPointerId = -1
     }
 

@@ -546,8 +546,25 @@ data class DrawingStroke(
                 }
             }
         } else if (startPoint != null && endPoint != null) {
-            val dist = distToSegment(point, startPoint!!, endPoint!!)
-            if (dist <= thresh) return true
+            if (toolType == ToolType.SHAPE && shapeType != ShapeType.LINE && shapeType != ShapeType.DASHED_LINE) {
+                val pm = android.graphics.PathMeasure(getPath(), false)
+                val pos = floatArrayOf(0f, 0f)
+                do {
+                    val len = pm.length
+                    if (len > 0f) {
+                        val samples = max(12, (len / max(8f, thresh * 0.8f)).toInt().coerceAtMost(80))
+                        for (i in 0..samples) {
+                            pm.getPosTan(len * i / samples, pos, null)
+                            val dx = pos[0] - point.x
+                            val dy = pos[1] - point.y
+                            if (dx * dx + dy * dy <= thresholdSq) return true
+                        }
+                    }
+                } while (pm.nextContour())
+            } else {
+                val dist = distToSegment(point, startPoint!!, endPoint!!)
+                if (dist <= thresh) return true
+            }
         }
         return false
     }
