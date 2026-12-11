@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Element Viewer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0F172A;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            left: 0;
+            top: 0;
+        }
+        #controls-overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 10;
+        }
+        .btn-ctrl {
+            background: transparent;
+            border: none;
+            color: #94A3B8;
+            padding: 4px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+        }
+        .btn-ctrl.active {
+            color: #38BDF8;
+            background: rgba(56, 189, 248, 0.15);
+        }
+        .btn-ctrl:active {
+            transform: scale(0.95);
+        }
+        #loading-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(30, 41, 59, 0.8);
+            color: #38BDF8;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            display: none;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="loading-badge">Loading...</div>
+    <div id="controls-overlay">
+        <button id="btn-rotate" class="btn-ctrl active" onclick="toggleAutoRotate()">Auto-Rotate</button>
+        <button id="btn-wireframe" class="btn-ctrl" onclick="toggleWireframe()">Wireframe</button>
+        <button id="btn-reset" class="btn-ctrl" onclick="resetView()">Reset View</button>
+    </div>
+
+    <script src="three.min.js"></script>
+    <script src="OrbitControls.js"></script>
+    <script src="GLTFLoader.js"></script>
+    <script src="OBJLoader.js"></script>
+
+    <script>
+        let scene, camera, renderer, controls, grid;
+        let currentModel = null;
+        let autoRotate = true;
+        let isWireframe = false;
+        let animFrameId = null;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0F172A);
+
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
+            camera.position.set(0, 2.5, 5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.autoRotate = autoRotate;
+            controls.autoRotateSpeed = 2.0;
+            controls.maxDistance = 20;
+            controls.minDistance = 1;
+
+            // Lights
+            const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambient);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight1.position.set(5, 10, 7);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.4);
+            dirLight2.position.set(-5, -5, -5);
+            scene.add(dirLight2);
+
+            // Subtle ground grid
+            grid = new THREE.GridHelper(10, 20, 0x334155, 0x1E293B);
+            grid.position.y = -1.2;
+            scene.add(grid);
+
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Load default model: Cube
+            loadModel('cube');
+
+            animate();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function animate() {
+            animFrameId = requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function clearCurrentModel() {
+            if (currentModel) {
+                scene.remove(currentModel);
+                if (currentModel.traverse) {
+                    currentModel.traverse(child => {
+                        if (child.geometry) child.geometry.dispose();
+                        if (child.material) {
+                            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                            else child.material.dispose();
+                        }
+                    });
+                }
+                currentModel = null;
+            }
+        }
+
+        function applyModel(mesh) {
+            clearCurrentModel();
+            currentModel = mesh;
+            scene.add(currentModel);
+            applyWireframe();
+        }
+
+        function loadModel(type) {
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x38BDF8,
+                roughness: 0.3,
+                metalness: 0.2,
+                wireframe: isWireframe
+            });
+
+            switch (type) {
+                case 'cube': {
+                    const geo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x3B82F6, roughness: 0.25, metalness: 0.1 });
+                    const m = new THREE.Mesh(geo, mat);
+                    applyModel(m);
+                    break;
+                }
+                case 'sphere': {
+                    const geo = new THREE.SphereGeometry(1.2, 48, 48);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x10B981, roughness: 0.2, metalness: 0.15 });
+                    applyModel(new THREE.Mesh(geo, mat));
+                    break;
+                }
+                case 'cylinder': {
+                    const geo = new THREE.CylinderGeometry(0.9, 0.9, 2.0, 36);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.3, metalness: 0.1 });
+                    applyModel(new THREE.Mesh(geo, mat));
+                    break;
+                }
+                case 'cone': {
+                    const geo = new THREE.ConeGeometry(1.1, 2.2, 36);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0xEC4899, roughness: 0.3, metalness: 0.1 });
+                    applyModel(new THREE.Mesh(geo, mat));
+                    break;
+                }
+                case 'torus': {
+                    const geo = new THREE.TorusGeometry(1.1, 0.45, 30, 60);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x8B5CF6, roughness: 0.2, metalness: 0.2 });
+                    applyModel(new THREE.Mesh(geo, mat));
+                    break;
+                }
+                case 'pyramid': {
+                    const geo = new THREE.ConeGeometry(1.3, 2.0, 4);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0x06B6D4, roughness: 0.3, metalness: 0.1 });
+                    const m = new THREE.Mesh(geo, mat);
+                    m.rotation.y = Math.PI / 4;
+                    applyModel(m);
+                    break;
+                }
+                case 'torus_knot': {
+                    const geo = new THREE.TorusKnotGeometry(0.9, 0.3, 100, 16);
+                    const mat = new THREE.MeshStandardMaterial({ color: 0xF43F5E, roughness: 0.2, metalness: 0.3 });
+                    applyModel(new THREE.Mesh(geo, mat));
+                    break;
+                }
+                case 'axes_3d': {
+                    const group = new THREE.Group();
+                    // X axis (Red)
+                    const xGeo = new THREE.CylinderGeometry(0.04, 0.04, 2.5);
+                    const xMat = new THREE.MeshBasicMaterial({ color: 0xEF4444 });
+                    const xMesh = new THREE.Mesh(xGeo, xMat);
+                    xMesh.rotation.z = -Math.PI / 2;
+                    xMesh.position.x = 1.25;
+                    group.add(xMesh);
+
+                    // Y axis (Green)
+                    const yGeo = new THREE.CylinderGeometry(0.04, 0.04, 2.5);
+                    const yMat = new THREE.MeshBasicMaterial({ color: 0x10B981 });
+                    const yMesh = new THREE.Mesh(yGeo, yMat);
+                    yMesh.position.y = 1.25;
+                    group.add(yMesh);
+
+                    // Z axis (Blue)
+                    const zGeo = new THREE.CylinderGeometry(0.04, 0.04, 2.5);
+                    const zMat = new THREE.MeshBasicMaterial({ color: 0x3B82F6 });
+                    const zMesh = new THREE.Mesh(zGeo, zMat);
+                    zMesh.rotation.x = Math.PI / 2;
+                    zMesh.position.z = 1.25;
+                    group.add(zMesh);
+
+                    // Origin sphere
+                    const oGeo = new THREE.SphereGeometry(0.12, 16, 16);
+                    const oMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+                    group.add(new THREE.Mesh(oGeo, oMat));
+                    applyModel(group);
+                    break;
+                }
+                case 'dna': {
+                    const group = new THREE.Group();
+                    const turns = 2.5;
+                    const points = 40;
+                    const r = 0.8;
+                    const h = 3.0;
+                    const sphereGeo = new THREE.SphereGeometry(0.08, 12, 12);
+                    const matA = new THREE.MeshStandardMaterial({ color: 0x38BDF8 });
+                    const matB = new THREE.MeshStandardMaterial({ color: 0xF43F5E });
+                    const matRung = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.4 });
+
+                    for (let i = 0; i <= points; i++) {
+                        const t = (i / points);
+                        const angle = t * turns * Math.PI * 2;
+                        const y = (t - 0.5) * h;
+                        const x1 = Math.cos(angle) * r;
+                        const z1 = Math.sin(angle) * r;
+                        const x2 = Math.cos(angle + Math.PI) * r;
+                        const z2 = Math.sin(angle + Math.PI) * r;
+
+                        const s1 = new THREE.Mesh(sphereGeo, matA);
+                        s1.position.set(x1, y, z1);
+                        group.add(s1);
+
+                        const s2 = new THREE.Mesh(sphereGeo, matB);
+                        s2.position.set(x2, y, z2);
+                        group.add(s2);
+
+                        if (i % 2 === 0) {
+                            const rungGeo = new THREE.CylinderGeometry(0.03, 0.03, r * 2);
+                            const rung = new THREE.Mesh(rungGeo, matRung);
+                            rung.position.set(0, y, 0);
+                            rung.rotation.z = Math.PI / 2;
+                            rung.rotation.y = -angle;
+                            group.add(rung);
+                        }
+                    }
+                    applyModel(group);
+                    break;
+                }
+                case 'atom': {
+                    const group = new THREE.Group();
+                    // Nucleus
+                    const nucGeo = new THREE.SphereGeometry(0.45, 24, 24);
+                    const nucMat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.2 });
+                    group.add(new THREE.Mesh(nucGeo, nucMat));
+
+                    // 3 Orbital Rings
+                    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8, wireframe: true });
+                    const elecMat = new THREE.MeshStandardMaterial({ color: 0x10B981, roughness: 0.1 });
+                    const elecGeo = new THREE.SphereGeometry(0.1, 16, 16);
+
+                    for (let a = 0; a < 3; a++) {
+                        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.02, 16, 64), ringMat);
+                        ring.rotation.x = (a * Math.PI) / 3;
+                        ring.rotation.y = (a * Math.PI) / 4;
+                        group.add(ring);
+
+                        const elec = new THREE.Mesh(elecGeo, elecMat);
+                        elec.position.set(Math.cos(a * 2) * 1.4, Math.sin(a * 2) * 1.4, 0);
+                        ring.add(elec);
+                    }
+                    applyModel(group);
+                    break;
+                }
+                case 'earth': {
+                    const geo = new THREE.SphereGeometry(1.3, 48, 48);
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: 0x1E40AF,
+                        roughness: 0.4,
+                        metalness: 0.1
+                    });
+                    const earth = new THREE.Mesh(geo, mat);
+                    // Atmosphere ring
+                    const atmo = new THREE.Mesh(
+                        new THREE.SphereGeometry(1.36, 32, 32),
+                        new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.2, wireframe: true })
+                    );
+                    earth.add(atmo);
+                    applyModel(earth);
+                    break;
+                }
+                default:
+                    loadModel('cube');
+                    break;
+            }
+        }
+
+        function loadGLBBase64(base64Data) {
+            document.getElementById('loading-badge').style.display = 'block';
+            const loader = new THREE.GLTFLoader();
+            const binary = atob(base64Data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            loader.parse(bytes.buffer, '', function (gltf) {
+                document.getElementById('loading-badge').style.display = 'none';
+                const model = gltf.scene || gltf.scenes[0];
+                // Center and scale to fit
+                const box = new THREE.Box3().setFromObject(model);
+                const size = box.getSize(new THREE.Vector3());
+                const maxDim = Math.max(size.x, size.y, size.z);
+                const scale = 2.5 / (maxDim || 1);
+                model.scale.set(scale, scale, scale);
+                box.setFromObject(model);
+                const center = box.getCenter(new THREE.Vector3());
+                model.position.sub(center);
+                applyModel(model);
+            }, function (error) {
+                document.getElementById('loading-badge').style.display = 'none';
+                console.error('Error loading GLB:', error);
+            });
+        }
+
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+            controls.autoRotate = autoRotate;
+            document.getElementById('btn-rotate').classList.toggle('active', autoRotate);
+        }
+
+        function toggleWireframe() {
+            isWireframe = !isWireframe;
+            applyWireframe();
+            document.getElementById('btn-wireframe').classList.toggle('active', isWireframe);
+        }
+
+        function applyWireframe() {
+            if (!currentModel) return;
+            currentModel.traverse(child => {
+                if (child.isMesh && child.material) {
+                    if (Array.isArray(child.material)) {
+                        child.material.forEach(m => m.wireframe = isWireframe);
+                    } else {
+                        child.material.wireframe = isWireframe;
+                    }
+                }
+            });
+        }
+
+        function resetView() {
+            camera.position.set(0, 2.5, 5);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        function captureSnapshot() {
+            try {
+                if (grid) grid.visible = false;
+                const origBg = scene.background;
+                scene.background = null;
+                renderer.setClearColor(0x000000, 0);
+                renderer.render(scene, camera);
+                const dataUrl = renderer.domElement.toDataURL('image/png');
+                
+                // Restore grid and background
+                if (grid) grid.visible = true;
+                scene.background = origBg;
+                renderer.setClearColor(0x0F172A, 1);
+                renderer.render(scene, camera);
+
+                if (window.AndroidBridge && window.AndroidBridge.on3DSnapshot) {
+                    window.AndroidBridge.on3DSnapshot(dataUrl);
+                }
+                return "OK:" + dataUrl.length;
+            } catch (err) {
+                console.error("captureSnapshot error: " + err);
+                return "ERR:" + err;
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>

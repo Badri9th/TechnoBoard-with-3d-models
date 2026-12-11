@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="#1A1F2C"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="20dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
+
+        <!-- Top Row: Modes & Style & Color -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- Mode 1: Simple Highlighter -->
+            <LinearLayout
+                android:id="@+id/cardHlSimple"
+                android:layout_width="58dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_eraser_mode_selected"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/ivHlSimple"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_highlighter_marker_minimal"
+                    app:tint="#22C55E" />
+
+                <TextView
+                    android:id="@+id/tvHlSimple"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Simple"
+                    android:textColor="#22C55E"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Mode 2: Wavy Highlighter -->
+            <LinearLayout
+                android:id="@+id/cardHlWavy"
+                android:layout_width="58dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_eraser_mode_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/ivHlWavy"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_pen_wavy_minimal"
+                    app:tint="#94A3B8" />
+
+                <TextView
+                    android:id="@+id/tvHlWavy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Wavy"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Mode 3: Dotted Highlighter -->
+            <LinearLayout
+                android:id="@+id/cardHlDotted"
+                android:layout_width="58dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_eraser_mode_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/ivHlDotted"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_pen_dotted_minimal"
+                    app:tint="#94A3B8" />
+
+                <TextView
+                    android:id="@+id/tvHlDotted"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Dotted"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Mode 4: Laser Pen -->
+            <LinearLayout
+                android:id="@+id/cardHlLaser"
+                android:layout_width="58dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_eraser_mode_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/ivHlLaser"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_highlighter_laser_minimal"
+                    app:tint="#94A3B8" />
+
+                <TextView
+                    android:id="@+id/tvHlLaser"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Laser"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Action 5: Color Wheel Shortcut -->
+            <LinearLayout
+                android:id="@+id/cardHlColor"
+                android:layout_width="54dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_eraser_mode_unselected"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <View
+                    android:id="@+id/viewHlColorDot"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp" />
+
+                <TextView
+                    android:id="@+id/tvHlColor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Color"
+                    android:textColor="#CBD5E1"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Divider Line -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#262D3D" />
+
+        <!-- Bottom Row: 6 Preset Size Dots (XS to XXL) -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- Dot 1: Extra Small -->
+            <FrameLayout
+                android:id="@+id/dotContainer1"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner1"
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Dot 2: Small -->
+            <FrameLayout
+                android:id="@+id/dotContainer2"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing2"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner2"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Dot 3: Medium (Default) -->
+            <FrameLayout
+                android:id="@+id/dotContainer3"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing3"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner3"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Dot 4: Large -->
+            <FrameLayout
+                android:id="@+id/dotContainer4"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing4"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner4"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Dot 5: Extra Large -->
+            <FrameLayout
+                android:id="@+id/dotContainer5"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing5"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner5"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Dot 6: Jumbo -->
+            <FrameLayout
+                android:id="@+id/dotContainer6"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/dotRing6"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <View
+                    android:id="@+id/dotInner6"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

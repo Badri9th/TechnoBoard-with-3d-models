@@ -1,0 +1,2941 @@
+package com.techno.whiteboard.canvas
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Build
+import android.os.SystemClock
+import android.util.AttributeSet
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.graphics.withMatrix
+import com.techno.whiteboard.R
+import com.techno.whiteboard.model.DrawingPoint
+import com.techno.whiteboard.model.DrawingStroke
+import com.techno.whiteboard.model.EraserMode
+import com.techno.whiteboard.model.ImageHandleType
+import com.techno.whiteboard.model.PatternType
+import com.techno.whiteboard.model.PenStyle
+import com.techno.whiteboard.model.ShapeType
+import com.techno.whiteboard.model.TemplateType
+import com.techno.whiteboard.model.ToolType
+import com.techno.whiteboard.model.UserToolState
+import com.techno.whiteboard.model.WhiteboardImage
+import com.techno.whiteboard.model.WhiteboardSelectionGroup
+import com.techno.whiteboard.model.ImageTransformState
+import kotlin.math.atan2
+import kotlin.math.max
+import kotlin.math.min
+
+data class LaserPoint(
+    val x: Float,
+    val y: Float,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+class WhiteboardCanvasView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    // Canvas Element Lists
+    val strokes = mutableListOf<DrawingStroke>()
+    private val undoStack = mutableListOf<CanvasAction>()
+    private val redoStack = mutableListOf<CanvasAction>()
+    val images = mutableListOf<WhiteboardImage>()
+    var pdfBitmap: Bitmap? = null
+
+    // Multi-touch active strokes
+    private val activeStrokes = mutableMapOf<Int, DrawingStroke>()
+    private val activeLaserPoints = mutableListOf<LaserPoint>()
+
+    // Current Tool State for this Canvas
+    val toolState = UserToolState()
+    var onTouchDownListener: (() -> Unit)? = null
+
+    // Background Color and Pattern
+    var canvasBackgroundColor: Int = Color.WHITE
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var patternType: PatternType = PatternType.NONE
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var templateType: TemplateType
+        get() = when (patternType) {
+            PatternType.NONE -> when (canvasBackgroundColor) {
+                Color.parseColor("#164E3D"), Color.parseColor("#1B4332") -> TemplateType.GREEN_CHALKBOARD
+                Color.parseColor("#1E293B"), Color.BLACK, Color.parseColor("#090D16") -> TemplateType.BLACKBOARD
+                else -> TemplateType.PLAIN_WHITE
+            }
+            PatternType.GRID -> TemplateType.MATH_GRID
+            PatternType.LINED_NOTEBOOK_MARGIN -> TemplateType.LINED_NOTEBOOK
+            PatternType.DOTTED -> TemplateType.DOTTED
+            else -> TemplateType.PLAIN_WHITE
+        }
+        set(value) {
+            when (value) {
+                TemplateType.PLAIN_WHITE -> {
+                    canvasBackgroundColor = Color.WHITE
+                    patternType = PatternType.NONE
+                }
+                TemplateType.BLACKBOARD -> {
+                    canvasBackgroundColor = Color.parseColor("#1E293B")
+                    patternType = PatternType.NONE
+                }
+                TemplateType.GREEN_CHALKBOARD -> {
+                    canvasBackgroundColor = Color.parseColor("#164E3D")
+                    patternType = PatternType.NONE
+                }
+                TemplateType.MATH_GRID -> {
+                    canvasBackgroundColor = Color.WHITE
+                    patternType = PatternType.GRID
+                }
+                TemplateType.LINED_NOTEBOOK -> {
+                    canvasBackgroundColor = Color.WHITE
+                    patternType = PatternType.LINED_NOTEBOOK_MARGIN
+                }
+                TemplateType.DOTTED -> {
+                    canvasBackgroundColor = Color.parseColor("#F8FAFC")
+                    patternType = PatternType.DOTTED
+                }
+            }
+            invalidate()
+        }
+
+    // 2D Matrix Infinite Canvas Transformation
+    private val worldMatrix = Matrix()
+    private val inverseMatrix = Matrix()
+    private var scaleFactor = 1.0f
+    private var transX = 0f
+    private var transY = 0f
+
+    var onZoomChangeListener: ((Float) -> Unit)? = null
+    private var lastPanTouchX = 0f
+    private var lastPanTouchY = 0f
+    private var lastTwoFingerMidX = 0f
+    private var lastTwoFingerMidY = 0f
+
+    // Pinch-to-zoom detector
+    private val scaleGestureDetector: ScaleGestureDetector
+    private var isScaling = false
+
+    // Hardware rendering paints
+    private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        isDither = true
+        isFilterBitmap = true
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    private val shapeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    private val highlighterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_OVER)
+    }
+
+    private val templateGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f
+    }
+
+    private val templateMarginPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = Color.parseColor("#F87171") // Red margin line
+    }
+
+    private val eraserIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.parseColor("#38BDF8")
+        pathEffect = DashPathEffect(floatArrayOf(10f, 10f), 0f)
+    }
+
+    private val eraserFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#2238BDF8")
+    }
+
+    private val lassoStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.parseColor("#EF4444")
+        pathEffect = DashPathEffect(floatArrayOf(12f, 8f), 0f)
+    }
+
+    private val lassoFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#22EF4444")
+    }
+
+    // Redesigned Image Selection UI (Paints & Drawables)
+    private val selectionDashedBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#818CF8")
+    }
+
+    private val selectionHandleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#EEF2FF")
+    }
+
+    private val selectionHandleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#818CF8")
+    }
+
+    private val selectionStemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#818CF8")
+    }
+
+    private val actionCardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.WHITE
+    }
+
+    private val actionCardShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#18000000")
+    }
+
+    private val actionCardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#E2E8F0")
+    }
+
+    private val actionCardDividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#F1F5F9")
+    }
+
+    private val actionCardDeleteTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#EF4444")
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    private val actionCardCopyTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#334155")
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    private val deleteIconDrawable by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_delete)?.mutate()
+    }
+
+    private val duplicateIconDrawable by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_duplicate)?.mutate()
+    }
+
+    private val rotateIconDrawable by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_rotate)?.mutate()
+    }
+
+    private val imageBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = Color.parseColor("#38BDF8")
+    }
+
+    private val handleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.FILL
+    }
+
+    private val handleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#2563EB")
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+
+    private val resizeHandleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#2563EB")
+        style = Paint.Style.FILL
+    }
+
+    private val laserGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    private val laserCorePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    private val laserCenterPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    private val laserDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+    }
+
+    private val menuButtonBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#1E293B")
+        style = Paint.Style.FILL
+    }
+
+    private val menuButtonBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#38BDF8")
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+    }
+
+    private val menuButtonIconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    // Eraser pointer tracker for visual feedback
+    private val activeEraserPoints = mutableMapOf<Int, PointF>()
+    private val dragSessionRemovedStrokes = mutableListOf<DrawingStroke>()
+    private val dragSessionAddedStrokes = mutableListOf<DrawingStroke>()
+    private val selectionLassoPoints = mutableListOf<PointF>()
+    private var isSelectingLasso = false
+    private val lassoRenderPath = Path()
+
+    var isDualTipStylusEnabled: Boolean = true
+    var isPalmToEraseEnabled: Boolean = true
+
+    // Tracks which active eraser pointers are palm-driven and their effective eraser radius (in world coords)
+    private val activePalmPointers = mutableMapOf<Int, Float>()
+
+    private val palmIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = Color.parseColor("#38BDF8")
+    }
+
+    private val palmFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#2238BDF8")
+    }
+
+    // Session tracking for active stylus presence
+    private var hasStylusEverBeenSeen: Boolean = false
+    private var lastStylusTimestampMs: Long = 0L
+
+    /**
+     * Determines whether a given touch event pointer represents a palm / fist contact.
+     * Supports:
+     * 1) Android 11+ (API 30+) MotionEvent.TOOL_TYPE_PALM (toolType == 5).
+     * 2) Physical touch contact dimension (> 18-20mm touchMajor / toolMajor on smart board IR or digitizer frames).
+     * 3) Normalized contact size (size >= 0.18f on capacitive screens/tablets).
+     */
+    fun isPalmContact(event: MotionEvent, actionIndex: Int): Boolean {
+        if (!isPalmToEraseEnabled) return false
+
+        // On emulators, simulated virtual touches report synthetic touchMajor=1280px without real physical palm contact.
+        val isEmulator = Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+                         Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+                         Build.FINGERPRINT.startsWith("generic", ignoreCase = true)
+        if (isEmulator) return false
+
+        val toolType = event.getToolType(actionIndex)
+        // Active stylus fine tip is never a palm
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS) return false
+
+        // 1. Hardware TOOL_TYPE_PALM (constant 5 in Android 11+)
+        if (toolType == 5) return true
+
+        val dm = resources.displayMetrics
+        val pxPerMm = if (dm.xdpi > 20f && dm.xdpi < 1000f) {
+            dm.xdpi / 25.4f
+        } else {
+            dm.density * 160f / 25.4f
+        }
+        val palmThresholdPx = maxOf(36f * dm.density, 18f * pxPerMm)
+
+        val touchMajor = event.getTouchMajor(actionIndex)
+        val toolMajor = event.getToolMajor(actionIndex)
+        var contactSize = maxOf(touchMajor, toolMajor)
+        if (contactSize <= 0f) {
+            val axisTouch = event.getAxisValue(MotionEvent.AXIS_TOUCH_MAJOR, actionIndex)
+            val axisTool = event.getAxisValue(MotionEvent.AXIS_TOOL_MAJOR, actionIndex)
+            contactSize = maxOf(axisTouch, axisTool)
+        }
+
+        if (contactSize >= palmThresholdPx) return true
+
+        val size = event.getSize(actionIndex)
+        if (size >= 0.18f) return true
+        if (size > 0f && (size * minOf(dm.widthPixels, dm.heightPixels)) >= palmThresholdPx) {
+            return true
+        }
+
+        return false
+    }
+
+    /**
+     * Computes the effective palm eraser radius in canvas world coordinates.
+     */
+    fun getPalmEraserRadius(event: MotionEvent, actionIndex: Int): Float {
+        val dm = resources.displayMetrics
+        val touchMajor = event.getTouchMajor(actionIndex)
+        val toolMajor = event.getToolMajor(actionIndex)
+        var contactSize = maxOf(touchMajor, toolMajor)
+        if (contactSize <= 0f) {
+            val axisTouch = event.getAxisValue(MotionEvent.AXIS_TOUCH_MAJOR, actionIndex)
+            val axisTool = event.getAxisValue(MotionEvent.AXIS_TOOL_MAJOR, actionIndex)
+            contactSize = maxOf(axisTouch, axisTool)
+        }
+        if (contactSize <= 0f) {
+            val size = event.getSize(actionIndex)
+            if (size > 0f) {
+                contactSize = size * minOf(dm.widthPixels, dm.heightPixels)
+            }
+        }
+        val baseRadiusPx = if (contactSize > 40f * dm.density) {
+            contactSize / 2f
+        } else {
+            48f * dm.density
+        }
+        return maxOf(28f * dm.density, baseRadiusPx) / scaleFactor
+    }
+
+    /**
+     * Dual-Tip Smart Board Stylus logic:
+     * - Front side of stylus: writes as PEN (fine tip).
+     * - Back side of stylus: writes as HIGHLIGHTER (broad tip / tail end).
+     *
+     * Works seamlessly whether PEN or HIGHLIGHTER is selected on the bottom toolbar.
+     * Accurately supports:
+     *   1) Active/EMR/USI styluses: TOOL_TYPE_ERASER, barrel buttons, TOOL_TYPE_STYLUS fine front tip.
+     *   2) Passive capacitive dual-ended pens: fine front tip (< 4.2mm) vs broad rubber dome back (> 4.2mm).
+     *   3) Smart board interactive flat panels (Techno Technikknow, SMART, Promethean, ViewSonic)
+     *      with dual IR pens (fine 2-3mm front tip vs broad 7-10mm back tip).
+     *   4) Palm contact automatically mapped to area eraser.
+     */
+    fun resolveEffectiveTool(event: MotionEvent, actionIndex: Int): ToolType {
+        // Palm contact (> 18mm or TOOL_TYPE_PALM or size >= 0.18) -> acts as palm eraser
+        if (isPalmToEraseEnabled && isPalmContact(event, actionIndex)) {
+            return ToolType.ERASER_AREA
+        }
+
+        if (!isDualTipStylusEnabled) {
+            return toolState.toolType
+        }
+
+        // Only apply dual-tip pen/highlighter switching when in drawing mode (PEN or HIGHLIGHTER).
+        // If user explicitly chose ERASER, SHAPE, PAN_ZOOM, or LASSO_SELECT, respect that tool.
+        val isDrawingMode = (toolState.toolType == ToolType.PEN || toolState.toolType == ToolType.HIGHLIGHTER)
+        if (!isDrawingMode) {
+            return toolState.toolType
+        }
+
+        val toolType = event.getToolType(actionIndex)
+        val buttonState = event.buttonState
+
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS) {
+            hasStylusEverBeenSeen = true
+            lastStylusTimestampMs = SystemClock.uptimeMillis()
+        }
+
+        val dm = resources.displayMetrics
+        val pxPerMm = if (dm.xdpi > 20f && dm.xdpi < 1000f) {
+            dm.xdpi / 25.4f
+        } else {
+            dm.density * 160f / 25.4f
+        }
+
+        // Contact dimension calculation across all hardware reporting axes
+        val touchMajor = event.getTouchMajor(actionIndex)
+        val toolMajor = event.getToolMajor(actionIndex)
+        var contactSize = maxOf(touchMajor, toolMajor)
+        if (contactSize <= 0f) {
+            val axisTouch = event.getAxisValue(MotionEvent.AXIS_TOUCH_MAJOR, actionIndex)
+            val axisTool = event.getAxisValue(MotionEvent.AXIS_TOOL_MAJOR, actionIndex)
+            contactSize = maxOf(axisTouch, axisTool)
+        }
+        if (contactSize <= 0f && toolType != MotionEvent.TOOL_TYPE_STYLUS) {
+            val size = event.getSize(actionIndex)
+            if (size > 0f) {
+                contactSize = size * minOf(dm.widthPixels, dm.heightPixels)
+            }
+        }
+
+        // Physical millimeter thresholds:
+        // Fine front tip: 1.5mm - 3.0mm
+        // Broad back tip: 6.0mm - 10.0mm
+        val fineBroadThresholdPx = maxOf(8f, 4.2f * pxPerMm)
+
+        android.util.Log.d("DualTipStylus", "toolType=$toolType, contactSize=$contactSize, touchMajor=$touchMajor, toolMajor=$toolMajor, size=${event.getSize(actionIndex)}, buttonState=$buttonState, fineBroadThreshold=$fineBroadThresholdPx")
+
+        // 1. BACK SIDE: Active stylus physical tail/eraser tip
+        if (toolType == MotionEvent.TOOL_TYPE_ERASER) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // 2. BACK SIDE: Stylus barrel button pressed while touching
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS &&
+            (buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_STYLUS_SECONDARY)) != 0
+        ) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // 3. BACK SIDE: Stylus reporting broad physical contact (broad tip on smart board IR/digitizer)
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS && touchMajor > fineBroadThresholdPx) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // 4. FRONT SIDE: Stylus fine tip -> writes as PEN
+        if (toolType == MotionEvent.TOOL_TYPE_STYLUS) {
+            return ToolType.PEN
+        }
+
+        // 5. BACK SIDE: Stylus session active (recent active stylus touch within 60s)
+        // When user is holding an active stylus, non-stylus touch (FINGER / tail cap) is the BACK SIDE
+        val recentStylusUse = hasStylusEverBeenSeen && (SystemClock.uptimeMillis() - lastStylusTimestampMs < 60_000L)
+        if (recentStylusUse) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // 6. BACK SIDE: Passive smart board or capacitive broad tip (6-10mm contact > threshold)
+        if (contactSize > fineBroadThresholdPx) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // 7. FRONT SIDE: Passive fine tip contact on smart board or disc tip (<= threshold)
+        if (contactSize > 0f && contactSize <= fineBroadThresholdPx) {
+            return ToolType.PEN
+        }
+
+        // 8. When toolbar is explicitly set to HIGHLIGHTER and not a fine tip
+        if (toolState.toolType == ToolType.HIGHLIGHTER) {
+            return ToolType.HIGHLIGHTER
+        }
+
+        // Default fallback (e.g. finger drawing when PEN is selected and no stylus detected)
+        return ToolType.PEN
+    }
+
+    // Selected image interaction state
+    private enum class ImageTouchMode { NONE, DRAG_MOVE, DRAG_RESIZE, DRAG_ROTATE }
+    private var imageTouchMode = ImageTouchMode.NONE
+    private var selectedImage: WhiteboardImage? = null
+    private var activeHandleType = ImageHandleType.NONE
+    private var imageDragStartWorld = PointF()
+    private var initialImagePos = PointF()
+    private var initialImageRot = 0f
+    private var initialImageW = 1f
+    private var initialImageH = 1f
+    private var resizeInitialW = 1f
+    private var resizeInitialH = 1f
+    private var resizeAspectRatio = 1f
+    private var resizeFixedAnchorX = 0f
+    private var resizeFixedAnchorY = 0f
+
+    // Active selection group (Lasso selection)
+    var activeSelectionGroup: WhiteboardSelectionGroup? = null
+    private var groupTouchMode = ImageTouchMode.NONE
+    private var groupDragStartWorld = PointF()
+    private var initialGroupPos = PointF()
+    private var initialGroupRot = 0f
+    private var initialGroupW = 1f
+    private var initialGroupH = 1f
+    private var initialGroupStrokes = mutableListOf<DrawingStroke>()
+    private var initialGroupImages = mutableListOf<WhiteboardImage>()
+
+    // Action types for Undo/Redo
+    sealed class CanvasAction {
+        data class AddStroke(val stroke: DrawingStroke) : CanvasAction()
+        data class RemoveStrokes(val strokes: List<DrawingStroke>) : CanvasAction()
+        data class ReplaceStrokes(val removed: List<DrawingStroke>, val added: List<DrawingStroke>) : CanvasAction()
+        data class AddImage(val image: WhiteboardImage) : CanvasAction()
+        data class RemoveImage(val image: WhiteboardImage) : CanvasAction()
+        data class TransformImage(
+            val image: WhiteboardImage,
+            val oldX: Float,
+            val oldY: Float,
+            val oldW: Float,
+            val oldH: Float,
+            val oldRot: Float,
+            val newX: Float,
+            val newY: Float,
+            val newW: Float,
+            val newH: Float,
+            val newRot: Float
+        ) : CanvasAction()
+        data class AddStrokesAndImages(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
+        data class RemoveStrokesAndImages(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
+        data class TransformGroup(
+            val oldStrokes: List<Pair<DrawingStroke, DrawingStroke>>,
+            val newStrokes: List<Pair<DrawingStroke, DrawingStroke>>,
+            val oldImages: List<ImageTransformState>,
+            val newImages: List<ImageTransformState>
+        ) : CanvasAction()
+        data class ClearAll(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
+    }
+
+    init {
+        // Hardware acceleration
+        setLayerType(LAYER_TYPE_HARDWARE, null)
+
+        scaleGestureDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            private var lastFocusX = 0f
+            private var lastFocusY = 0f
+
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                isScaling = true
+                lastFocusX = detector.focusX
+                lastFocusY = detector.focusY
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val factor = detector.scaleFactor
+                val newScale = (scaleFactor * factor).coerceIn(0.2f, 5.0f)
+                val focusX = detector.focusX
+                val focusY = detector.focusY
+
+                val deltaX = focusX - lastFocusX
+                val deltaY = focusY - lastFocusY
+
+                // Zoom centered around the touch gesture focus point + pan delta
+                transX = focusX - (focusX - transX) * (newScale / scaleFactor) + deltaX
+                transY = focusY - (focusY - transY) * (newScale / scaleFactor) + deltaY
+                scaleFactor = newScale
+
+                lastFocusX = focusX
+                lastFocusY = focusY
+
+                updateMatrix()
+                invalidate()
+                onZoomChangeListener?.invoke(scaleFactor)
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                isScaling = false
+            }
+        })
+    }
+
+    private fun updateMatrix() {
+        worldMatrix.reset()
+        worldMatrix.postTranslate(transX, transY)
+        worldMatrix.postScale(scaleFactor, scaleFactor, transX, transY)
+        worldMatrix.invert(inverseMatrix)
+    }
+
+    fun screenToWorld(screenX: Float, screenY: Float): PointF {
+        val pts = floatArrayOf(screenX, screenY)
+        inverseMatrix.mapPoints(pts)
+        return PointF(pts[0], pts[1])
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val action = event.actionMasked
+        val actionIndex = event.actionIndex
+        val pointerId = event.getPointerId(actionIndex)
+
+        // 1. If in Free Move / Pan-Zoom mode:
+        if (toolState.toolType == ToolType.PAN_ZOOM) {
+            scaleGestureDetector.onTouchEvent(event)
+            if (isScaling) {
+                return true
+            }
+            when (action) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                    lastPanTouchX = event.x
+                    lastPanTouchY = event.y
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - lastPanTouchX
+                    val dy = event.y - lastPanTouchY
+                    transX += dx
+                    transY += dy
+                    lastPanTouchX = event.x
+                    lastPanTouchY = event.y
+                    updateMatrix()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+                    lastPanTouchX = 0f
+                    lastPanTouchY = 0f
+                    return true
+                }
+            }
+            return true
+        }
+
+        // 2. Pinch-to-zoom & pan: only if 2+ FINGERS are down and NO stylus or palm is active:
+        val hasStylus = (0 until event.pointerCount).any {
+            val t = event.getToolType(it)
+            t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
+        }
+        val hasPalm = isPalmToEraseEnabled && (0 until event.pointerCount).any {
+            isPalmContact(event, it)
+        }
+        if (!hasStylus && !hasPalm && event.pointerCount >= 2) {
+            if (activeStrokes.isNotEmpty() || activeEraserPoints.isNotEmpty()) {
+                activeStrokes.clear()
+                activeEraserPoints.clear()
+                invalidate()
+            }
+            scaleGestureDetector.onTouchEvent(event)
+            return true
+        }
+
+        // 3. Normal drawing / erasing / shapes (supports multi-touch stylus & finger drawing):
+        when (action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                onTouchDownListener?.invoke()
+                val worldPt = screenToWorld(event.getX(actionIndex), event.getY(actionIndex))
+                handlePointerDown(pointerId, worldPt, event, actionIndex)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                handlePointerMove(event)
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                handlePointerUp(pointerId)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                handleAllPointersUp()
+            }
+        }
+
+        invalidate()
+        return true
+    }
+
+    private fun handlePointerDown(pointerId: Int, worldPt: PointF, event: MotionEvent, actionIndex: Int) {
+        if (isPalmToEraseEnabled && isPalmContact(event, actionIndex)) {
+            val palmRadius = getPalmEraserRadius(event, actionIndex)
+            activePalmPointers[pointerId] = palmRadius
+            activeEraserPoints[pointerId] = worldPt
+            dragSessionRemovedStrokes.clear()
+            dragSessionAddedStrokes.clear()
+            performErase(worldPt, palmRadius)
+            invalidate()
+            return
+        }
+
+        val effectiveTool = resolveEffectiveTool(event, actionIndex)
+
+        // 0. Check if user tapped on ACTIVE SELECTION GROUP (handles, inside, or outside)
+        if (activeSelectionGroup != null) {
+            val handle = activeSelectionGroup!!.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
+            if (handle != ImageHandleType.NONE) {
+                when (handle) {
+                    ImageHandleType.ACTION_DELETE -> {
+                        val grp = activeSelectionGroup!!
+                        strokes.removeAll(grp.strokes.toSet())
+                        images.removeAll(grp.images.toSet())
+                        undoStack.add(CanvasAction.RemoveStrokesAndImages(grp.strokes.toList(), grp.images.toList()))
+                        redoStack.clear()
+                        activeSelectionGroup = null
+                        groupTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ACTION_COPY -> {
+                        val grp = activeSelectionGroup!!
+                        val copyOffset = 30f / scaleFactor
+                        val newStrokes = grp.strokes.map { val c = it.deepCopy(); c.translate(copyOffset, copyOffset); c }.toMutableList()
+                        val newImages = grp.images.map { val c = it.deepCopy(); c.translate(copyOffset, copyOffset); c }.toMutableList()
+                        strokes.addAll(newStrokes)
+                        images.addAll(newImages)
+                        val newGrp = WhiteboardSelectionGroup(newStrokes, newImages)
+                        newGrp.calculateBounds()
+                        activeSelectionGroup = newGrp
+                        undoStack.add(CanvasAction.AddStrokesAndImages(newStrokes.toList(), newImages.toList()))
+                        redoStack.clear()
+                        groupTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ROTATION -> {
+                        groupTouchMode = ImageTouchMode.DRAG_ROTATE
+                        activeHandleType = ImageHandleType.ROTATION
+                        initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
+                        initialGroupRot = activeSelectionGroup!!.rotation
+                        initialGroupW = activeSelectionGroup!!.width
+                        initialGroupH = activeSelectionGroup!!.height
+                        initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
+                        initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                        groupDragStartWorld = PointF(worldPt.x, worldPt.y)
+                        invalidate()
+                        return
+                    }
+                    else -> {
+                        groupTouchMode = ImageTouchMode.DRAG_RESIZE
+                        activeHandleType = handle
+                        initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
+                        initialGroupRot = activeSelectionGroup!!.rotation
+                        initialGroupW = activeSelectionGroup!!.width
+                        initialGroupH = activeSelectionGroup!!.height
+                        initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
+                        initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                        resizeAspectRatio = initialGroupW / max(1f, initialGroupH)
+
+                        val halfW = initialGroupW / 2f
+                        val halfH = initialGroupH / 2f
+                        when (handle) {
+                            ImageHandleType.TOP_LEFT -> {
+                                resizeFixedAnchorX = initialGroupPos.x + halfW
+                                resizeFixedAnchorY = initialGroupPos.y + halfH
+                            }
+                            ImageHandleType.TOP_RIGHT -> {
+                                resizeFixedAnchorX = initialGroupPos.x - halfW
+                                resizeFixedAnchorY = initialGroupPos.y + halfH
+                            }
+                            ImageHandleType.BOTTOM_LEFT -> {
+                                resizeFixedAnchorX = initialGroupPos.x + halfW
+                                resizeFixedAnchorY = initialGroupPos.y - halfH
+                            }
+                            ImageHandleType.BOTTOM_RIGHT -> {
+                                resizeFixedAnchorX = initialGroupPos.x - halfW
+                                resizeFixedAnchorY = initialGroupPos.y - halfH
+                            }
+                            ImageHandleType.TOP_CENTER -> {
+                                resizeFixedAnchorX = initialGroupPos.x
+                                resizeFixedAnchorY = initialGroupPos.y + halfH
+                            }
+                            ImageHandleType.BOTTOM_CENTER -> {
+                                resizeFixedAnchorX = initialGroupPos.x
+                                resizeFixedAnchorY = initialGroupPos.y - halfH
+                            }
+                            ImageHandleType.LEFT_CENTER -> {
+                                resizeFixedAnchorX = initialGroupPos.x + halfW
+                                resizeFixedAnchorY = initialGroupPos.y
+                            }
+                            ImageHandleType.RIGHT_CENTER -> {
+                                resizeFixedAnchorX = initialGroupPos.x - halfW
+                                resizeFixedAnchorY = initialGroupPos.y
+                            }
+                            else -> {}
+                        }
+                        invalidate()
+                        return
+                    }
+                }
+            } else if (activeSelectionGroup!!.contains(worldPt.x, worldPt.y)) {
+                groupTouchMode = ImageTouchMode.DRAG_MOVE
+                activeHandleType = ImageHandleType.NONE
+                groupDragStartWorld = PointF(worldPt.x, worldPt.y)
+                initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
+                initialGroupRot = activeSelectionGroup!!.rotation
+                initialGroupW = activeSelectionGroup!!.width
+                initialGroupH = activeSelectionGroup!!.height
+                initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
+                initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                invalidate()
+                return
+            } else {
+                activeSelectionGroup = null
+                groupTouchMode = ImageTouchMode.NONE
+                activeHandleType = ImageHandleType.NONE
+                invalidate()
+            }
+        }
+
+        // If Lasso Select tool is active and no group interaction consumed touch, start drawing lasso
+        if (effectiveTool == ToolType.LASSO_SELECT) {
+            selectedImage?.isSelected = false
+            selectedImage = null
+            selectionLassoPoints.clear()
+            selectionLassoPoints.add(worldPt)
+            isSelectingLasso = true
+            invalidate()
+            return
+        }
+
+        // 1. Check if user tapped any handle or action menu on the SELECTED image
+        if (selectedImage != null) {
+            val handle = selectedImage!!.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
+            if (handle != ImageHandleType.NONE) {
+                when (handle) {
+                    ImageHandleType.ACTION_DELETE -> {
+                        val img = selectedImage!!
+                        images.remove(img)
+                        undoStack.add(CanvasAction.RemoveImage(img))
+                        redoStack.clear()
+                        selectedImage = null
+                        imageTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ACTION_COPY -> {
+                        val img = selectedImage!!
+                        val copyOffset = 30f / scaleFactor
+                        val copy = WhiteboardImage(
+                            bitmap = img.bitmap,
+                            x = img.x + copyOffset,
+                            y = img.y + copyOffset,
+                            width = img.width,
+                            height = img.height,
+                            rotation = img.rotation,
+                            isSelected = true
+                        )
+                        img.isSelected = false
+                        images.add(copy)
+                        selectedImage = copy
+                        undoStack.add(CanvasAction.AddImage(copy))
+                        redoStack.clear()
+                        imageTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ROTATION -> {
+                        imageTouchMode = ImageTouchMode.DRAG_ROTATE
+                        activeHandleType = ImageHandleType.ROTATION
+                        initialImagePos = PointF(selectedImage!!.x, selectedImage!!.y)
+                        initialImageRot = selectedImage!!.rotation
+                        initialImageW = selectedImage!!.width
+                        initialImageH = selectedImage!!.height
+                        imageDragStartWorld = PointF(worldPt.x, worldPt.y)
+                        invalidate()
+                        return
+                    }
+                    else -> {
+                        // One of the 8 resize handles
+                        imageTouchMode = ImageTouchMode.DRAG_RESIZE
+                        activeHandleType = handle
+                        initialImagePos = PointF(selectedImage!!.x, selectedImage!!.y)
+                        initialImageRot = selectedImage!!.rotation
+                        initialImageW = selectedImage!!.width
+                        initialImageH = selectedImage!!.height
+                        resizeAspectRatio = initialImageW / max(1f, initialImageH)
+
+                        val halfW = initialImageW / 2f
+                        val halfH = initialImageH / 2f
+                        when (handle) {
+                            ImageHandleType.TOP_LEFT -> {
+                                resizeFixedAnchorX = initialImagePos.x + halfW
+                                resizeFixedAnchorY = initialImagePos.y + halfH
+                            }
+                            ImageHandleType.TOP_RIGHT -> {
+                                resizeFixedAnchorX = initialImagePos.x - halfW
+                                resizeFixedAnchorY = initialImagePos.y + halfH
+                            }
+                            ImageHandleType.BOTTOM_LEFT -> {
+                                resizeFixedAnchorX = initialImagePos.x + halfW
+                                resizeFixedAnchorY = initialImagePos.y - halfH
+                            }
+                            ImageHandleType.BOTTOM_RIGHT -> {
+                                resizeFixedAnchorX = initialImagePos.x - halfW
+                                resizeFixedAnchorY = initialImagePos.y - halfH
+                            }
+                            ImageHandleType.TOP_CENTER -> {
+                                resizeFixedAnchorX = initialImagePos.x
+                                resizeFixedAnchorY = initialImagePos.y + halfH
+                            }
+                            ImageHandleType.BOTTOM_CENTER -> {
+                                resizeFixedAnchorX = initialImagePos.x
+                                resizeFixedAnchorY = initialImagePos.y - halfH
+                            }
+                            ImageHandleType.LEFT_CENTER -> {
+                                resizeFixedAnchorX = initialImagePos.x + halfW
+                                resizeFixedAnchorY = initialImagePos.y
+                            }
+                            ImageHandleType.RIGHT_CENTER -> {
+                                resizeFixedAnchorX = initialImagePos.x - halfW
+                                resizeFixedAnchorY = initialImagePos.y
+                            }
+                            else -> {}
+                        }
+                        invalidate()
+                        return
+                    }
+                }
+            }
+        }
+
+        // 2. Did user tap inside an image? (searches from topmost down to bottom)
+        val hitImg = images.lastOrNull { it.contains(worldPt.x, worldPt.y) }
+        if (hitImg != null) {
+            if (selectedImage != hitImg) {
+                selectedImage?.isSelected = false
+                hitImg.isSelected = true
+                selectedImage = hitImg
+            }
+            imageTouchMode = ImageTouchMode.DRAG_MOVE
+            activeHandleType = ImageHandleType.NONE
+            imageDragStartWorld = PointF(worldPt.x, worldPt.y)
+            initialImagePos = PointF(hitImg.x, hitImg.y)
+            initialImageRot = hitImg.rotation
+            initialImageW = hitImg.width
+            initialImageH = hitImg.height
+            invalidate()
+            return
+        } else {
+            // Tapped on empty canvas -> deselect
+            if (selectedImage != null) {
+                selectedImage?.isSelected = false
+                selectedImage = null
+                imageTouchMode = ImageTouchMode.NONE
+                activeHandleType = ImageHandleType.NONE
+                invalidate()
+            }
+        }
+
+        when (effectiveTool) {
+            ToolType.PEN -> {
+                val stroke = DrawingStroke(
+                    color = toolState.color,
+                    strokeWidth = toolState.strokeWidth,
+                    toolType = ToolType.PEN,
+                    penStyle = toolState.penStyle
+                )
+                stroke.points.add(DrawingPoint(worldPt.x, worldPt.y))
+                activeStrokes[pointerId] = stroke
+            }
+            ToolType.HIGHLIGHTER -> {
+                val stroke = DrawingStroke(
+                    color = toolState.highlighterColor,
+                    strokeWidth = toolState.highlighterWidth,
+                    toolType = ToolType.HIGHLIGHTER,
+                    penStyle = toolState.highlighterStyle
+                )
+                stroke.points.add(DrawingPoint(worldPt.x, worldPt.y))
+                activeStrokes[pointerId] = stroke
+            }
+            ToolType.LASER_PEN -> {
+                activeLaserPoints.add(LaserPoint(worldPt.x, worldPt.y))
+                postInvalidateOnAnimation()
+            }
+            ToolType.SHAPE -> {
+                val fillCol = if (toolState.shapeFilled) {
+                    if (toolState.shapeFillColor != Color.TRANSPARENT) {
+                        toolState.shapeFillColor
+                    } else {
+                        Color.argb(90, Color.red(toolState.color), Color.green(toolState.color), Color.blue(toolState.color))
+                    }
+                } else Color.TRANSPARENT
+                val stroke = DrawingStroke(
+                    color = toolState.color,
+                    strokeWidth = toolState.strokeWidth,
+                    toolType = ToolType.SHAPE,
+                    penStyle = toolState.penStyle,
+                    shapeType = toolState.shapeType,
+                    startPoint = DrawingPoint(worldPt.x, worldPt.y),
+                    endPoint = DrawingPoint(worldPt.x, worldPt.y),
+                    isFilled = toolState.shapeFilled,
+                    fillColor = fillCol
+                )
+                activeStrokes[pointerId] = stroke
+            }
+            ToolType.ERASER_STROKE, ToolType.ERASER_AREA -> {
+                if (toolState.eraserMode == EraserMode.SELECTION) {
+                    selectionLassoPoints.clear()
+                    selectionLassoPoints.add(worldPt)
+                    isSelectingLasso = true
+                    invalidate()
+                } else {
+                    activeEraserPoints[pointerId] = worldPt
+                    dragSessionRemovedStrokes.clear()
+                    dragSessionAddedStrokes.clear()
+                    performErase(worldPt, toolState.eraserRadius)
+                }
+            }
+            ToolType.PAN_ZOOM -> {}
+            ToolType.LASSO_SELECT -> {}
+        }
+    }
+
+    private fun handlePointerMove(event: MotionEvent) {
+        if (groupTouchMode == ImageTouchMode.DRAG_MOVE && activeSelectionGroup != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val dx = currentPt.x - groupDragStartWorld.x
+            val dy = currentPt.y - groupDragStartWorld.y
+            activeSelectionGroup!!.x = initialGroupPos.x + dx
+            activeSelectionGroup!!.y = initialGroupPos.y + dy
+
+            for (i in activeSelectionGroup!!.strokes.indices) {
+                val target = activeSelectionGroup!!.strokes[i]
+                val orig = initialGroupStrokes[i]
+                target.restoreFrom(orig)
+                target.translate(dx, dy)
+            }
+            for (i in activeSelectionGroup!!.images.indices) {
+                val target = activeSelectionGroup!!.images[i]
+                val orig = initialGroupImages[i]
+                target.x = orig.x + dx
+                target.y = orig.y + dy
+            }
+            invalidate()
+            return
+        } else if (groupTouchMode == ImageTouchMode.DRAG_ROTATE && activeSelectionGroup != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val angleRad = atan2((currentPt.y - initialGroupPos.y).toDouble(), (currentPt.x - initialGroupPos.x).toDouble())
+            val angleDeg = Math.toDegrees(angleRad).toFloat()
+            var rot = angleDeg + 90f
+            while (rot < 0f) rot += 360f
+            rot = rot % 360f
+            if (rot < 3.5f || rot > 356.5f) rot = 0f
+            else if (kotlin.math.abs(rot - 90f) < 3.5f) rot = 90f
+            else if (kotlin.math.abs(rot - 180f) < 3.5f) rot = 180f
+            else if (kotlin.math.abs(rot - 270f) < 3.5f) rot = 270f
+            val deltaRot = rot - initialGroupRot
+            activeSelectionGroup!!.rotation = rot
+
+            for (i in activeSelectionGroup!!.strokes.indices) {
+                val target = activeSelectionGroup!!.strokes[i]
+                val orig = initialGroupStrokes[i]
+                target.restoreFrom(orig)
+                target.rotate(deltaRot, initialGroupPos.x, initialGroupPos.y)
+            }
+            for (i in activeSelectionGroup!!.images.indices) {
+                val target = activeSelectionGroup!!.images[i]
+                val orig = initialGroupImages[i]
+                target.x = orig.x
+                target.y = orig.y
+                target.rotation = orig.rotation
+                target.rotateAround(deltaRot, initialGroupPos.x, initialGroupPos.y)
+            }
+            invalidate()
+            return
+        } else if (groupTouchMode == ImageTouchMode.DRAG_RESIZE && activeSelectionGroup != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initialGroupPos.x, initialGroupPos.y, -initialGroupRot)
+            val aspect = resizeAspectRatio
+            var newW = initialGroupW
+            var newH = initialGroupH
+            var newLocalCenterX = initialGroupPos.x
+            var newLocalCenterY = initialGroupPos.y
+
+            when (activeHandleType) {
+                ImageHandleType.BOTTOM_RIGHT -> {
+                    val rawW = localCur.x - resizeFixedAnchorX
+                    val rawH = localCur.y - resizeFixedAnchorY
+                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.TOP_LEFT -> {
+                    val rawW = resizeFixedAnchorX - localCur.x
+                    val rawH = resizeFixedAnchorY - localCur.y
+                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                ImageHandleType.TOP_RIGHT -> {
+                    val rawW = localCur.x - resizeFixedAnchorX
+                    val rawH = resizeFixedAnchorY - localCur.y
+                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                ImageHandleType.BOTTOM_LEFT -> {
+                    val rawW = resizeFixedAnchorX - localCur.x
+                    val rawH = localCur.y - resizeFixedAnchorY
+                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.RIGHT_CENTER -> {
+                    val rawW = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f)
+                    val scale = rawW / initialGroupW
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY
+                }
+                ImageHandleType.LEFT_CENTER -> {
+                    val rawW = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f)
+                    val scale = rawW / initialGroupW
+                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY
+                }
+                ImageHandleType.BOTTOM_CENTER -> {
+                    val rawH = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f)
+                    val scale = rawH / initialGroupH
+                    newH = (initialGroupH * scale).coerceIn(60f, 6000f)
+                    newW = newH * aspect
+                    newLocalCenterX = resizeFixedAnchorX
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.TOP_CENTER -> {
+                    val rawH = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f)
+                    val scale = rawH / initialGroupH
+                    newH = (initialGroupH * scale).coerceIn(60f, 6000f)
+                    newW = newH * aspect
+                    newLocalCenterX = resizeFixedAnchorX
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                else -> {}
+            }
+
+            val worldCenter = WhiteboardImage.unrotatePoint(newLocalCenterX, newLocalCenterY, initialGroupPos.x, initialGroupPos.y, initialGroupRot)
+            val scaleFactorW = newW / initialGroupW
+            val scaleFactorH = newH / initialGroupH
+            val worldAnchor = WhiteboardImage.unrotatePoint(resizeFixedAnchorX, resizeFixedAnchorY, initialGroupPos.x, initialGroupPos.y, initialGroupRot)
+
+            activeSelectionGroup!!.width = newW
+            activeSelectionGroup!!.height = newH
+            activeSelectionGroup!!.x = worldCenter.x
+            activeSelectionGroup!!.y = worldCenter.y
+
+            for (i in activeSelectionGroup!!.strokes.indices) {
+                val target = activeSelectionGroup!!.strokes[i]
+                val orig = initialGroupStrokes[i]
+                target.restoreFrom(orig)
+                target.scale(scaleFactorW, scaleFactorH, worldAnchor.x, worldAnchor.y)
+            }
+            for (i in activeSelectionGroup!!.images.indices) {
+                val target = activeSelectionGroup!!.images[i]
+                val orig = initialGroupImages[i]
+                target.x = orig.x
+                target.y = orig.y
+                target.width = orig.width
+                target.height = orig.height
+                target.scale(scaleFactorW, scaleFactorH, worldAnchor.x, worldAnchor.y)
+            }
+
+            invalidate()
+            return
+        }
+
+        if (imageTouchMode == ImageTouchMode.DRAG_MOVE && selectedImage != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val dx = currentPt.x - imageDragStartWorld.x
+            val dy = currentPt.y - imageDragStartWorld.y
+            selectedImage?.x = initialImagePos.x + dx
+            selectedImage?.y = initialImagePos.y + dy
+            invalidate()
+            return
+        } else if (imageTouchMode == ImageTouchMode.DRAG_ROTATE && selectedImage != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val angleRad = atan2((currentPt.y - selectedImage!!.y).toDouble(), (currentPt.x - selectedImage!!.x).toDouble())
+            val angleDeg = Math.toDegrees(angleRad).toFloat()
+            var rot = angleDeg + 90f
+            while (rot < 0f) rot += 360f
+            rot = rot % 360f
+            // Snap to 0, 90, 180, 270 if close
+            if (rot < 3.5f || rot > 356.5f) rot = 0f
+            else if (kotlin.math.abs(rot - 90f) < 3.5f) rot = 90f
+            else if (kotlin.math.abs(rot - 180f) < 3.5f) rot = 180f
+            else if (kotlin.math.abs(rot - 270f) < 3.5f) rot = 270f
+            selectedImage!!.rotation = rot
+            invalidate()
+            return
+        } else if (imageTouchMode == ImageTouchMode.DRAG_RESIZE && selectedImage != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initialImagePos.x, initialImagePos.y, -initialImageRot)
+            val aspect = resizeAspectRatio
+            var newW = initialImageW
+            var newH = initialImageH
+            var newLocalCenterX = initialImagePos.x
+            var newLocalCenterY = initialImagePos.y
+
+            when (activeHandleType) {
+                ImageHandleType.BOTTOM_RIGHT -> {
+                    val rawW = localCur.x - resizeFixedAnchorX
+                    val rawH = localCur.y - resizeFixedAnchorY
+                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.TOP_LEFT -> {
+                    val rawW = resizeFixedAnchorX - localCur.x
+                    val rawH = resizeFixedAnchorY - localCur.y
+                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                ImageHandleType.TOP_RIGHT -> {
+                    val rawW = localCur.x - resizeFixedAnchorX
+                    val rawH = resizeFixedAnchorY - localCur.y
+                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                ImageHandleType.BOTTOM_LEFT -> {
+                    val rawW = resizeFixedAnchorX - localCur.x
+                    val rawH = localCur.y - resizeFixedAnchorY
+                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.RIGHT_CENTER -> {
+                    val rawW = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f)
+                    val scale = rawW / initialImageW
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY
+                }
+                ImageHandleType.LEFT_CENTER -> {
+                    val rawW = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f)
+                    val scale = rawW / initialImageW
+                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
+                    newH = newW / aspect
+                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                    newLocalCenterY = resizeFixedAnchorY
+                }
+                ImageHandleType.BOTTOM_CENTER -> {
+                    val rawH = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f)
+                    val scale = rawH / initialImageH
+                    newH = (initialImageH * scale).coerceIn(60f, 4000f)
+                    newW = newH * aspect
+                    newLocalCenterX = resizeFixedAnchorX
+                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
+                }
+                ImageHandleType.TOP_CENTER -> {
+                    val rawH = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f)
+                    val scale = rawH / initialImageH
+                    newH = (initialImageH * scale).coerceIn(60f, 4000f)
+                    newW = newH * aspect
+                    newLocalCenterX = resizeFixedAnchorX
+                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
+                }
+                else -> {}
+            }
+
+            val worldCenter = WhiteboardImage.unrotatePoint(newLocalCenterX, newLocalCenterY, initialImagePos.x, initialImagePos.y, initialImageRot)
+            selectedImage!!.width = newW
+            selectedImage!!.height = newH
+            selectedImage!!.x = worldCenter.x
+            selectedImage!!.y = worldCenter.y
+            invalidate()
+            return
+        }
+
+        if (toolState.toolType == ToolType.LASER_PEN) {
+            for (i in 0 until event.pointerCount) {
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    activeLaserPoints.add(LaserPoint(histPt.x, histPt.y))
+                }
+                val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                activeLaserPoints.add(LaserPoint(currentPt.x, currentPt.y))
+            }
+            postInvalidateOnAnimation()
+            return
+        }
+
+        if (isSelectingLasso) {
+            for (i in 0 until event.pointerCount) {
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    selectionLassoPoints.add(histPt)
+                }
+                val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                selectionLassoPoints.add(currentPt)
+            }
+            invalidate()
+            return
+        }
+
+        for (i in 0 until event.pointerCount) {
+            val pId = event.getPointerId(i)
+
+            // Dynamic palm detection during stroke motion
+            if (isPalmToEraseEnabled && isPalmContact(event, i)) {
+                val stroke = activeStrokes.remove(pId)
+                if (stroke != null) {
+                    invalidate()
+                }
+                val palmRadius = getPalmEraserRadius(event, i)
+                activePalmPointers[pId] = palmRadius
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    performErase(histPt, palmRadius)
+                }
+                val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                activeEraserPoints[pId] = currentPt
+                performErase(currentPt, palmRadius)
+                continue
+            }
+
+            val stroke = activeStrokes[pId]
+
+            if (stroke != null) {
+                // Historical batch sampling for ultra-smooth lines
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    if (stroke.toolType == ToolType.SHAPE) {
+                        stroke.endPoint = DrawingPoint(histPt.x, histPt.y)
+                        stroke.invalidateCache()
+                    } else {
+                        stroke.points.add(DrawingPoint(histPt.x, histPt.y))
+                        stroke.invalidateCache()
+                    }
+                }
+
+                val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                if (stroke.toolType == ToolType.SHAPE) {
+                    stroke.endPoint = DrawingPoint(currentPt.x, currentPt.y)
+                    stroke.invalidateCache()
+                } else {
+                    stroke.points.add(DrawingPoint(currentPt.x, currentPt.y))
+                    stroke.invalidateCache()
+                }
+            } else if (activeEraserPoints.containsKey(pId)) {
+                val isPalm = activePalmPointers.containsKey(pId)
+                val eraseRadius = if (isPalm) (activePalmPointers[pId] ?: (55f * resources.displayMetrics.density / scaleFactor)) else toolState.eraserRadius
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    performErase(histPt, eraseRadius)
+                }
+                val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                activeEraserPoints[pId] = currentPt
+                performErase(currentPt, eraseRadius)
+            }
+        }
+    }
+
+    private fun handlePointerUp(pointerId: Int) {
+        finalizeStroke(pointerId)
+        activePalmPointers.remove(pointerId)
+        activeEraserPoints.remove(pointerId)
+        if (isSelectingLasso) {
+            if (toolState.toolType == ToolType.LASSO_SELECT) {
+                finalizeLassoSelectionGroup()
+            } else if (toolState.eraserMode == EraserMode.SELECTION) {
+                finalizeSelectionLasso()
+            }
+        } else if (activeEraserPoints.isEmpty()) {
+            finalizeDragEraserSession()
+        }
+    }
+
+    private fun handleAllPointersUp() {
+        for (pId in activeStrokes.keys.toList()) {
+            finalizeStroke(pId)
+        }
+        if (isSelectingLasso) {
+            if (toolState.toolType == ToolType.LASSO_SELECT) {
+                finalizeLassoSelectionGroup()
+            } else if (toolState.eraserMode == EraserMode.SELECTION) {
+                finalizeSelectionLasso()
+            }
+        } else {
+            finalizeDragEraserSession()
+        }
+        activePalmPointers.clear()
+        activeEraserPoints.clear()
+
+        // Handle transform undo recording for activeSelectionGroup
+        if (activeSelectionGroup != null && (groupTouchMode == ImageTouchMode.DRAG_MOVE || groupTouchMode == ImageTouchMode.DRAG_RESIZE || groupTouchMode == ImageTouchMode.DRAG_ROTATE)) {
+            val grp = activeSelectionGroup!!
+            if (initialGroupPos.x != grp.x || initialGroupPos.y != grp.y || initialGroupW != grp.width || initialGroupH != grp.height || initialGroupRot != grp.rotation) {
+                val oldStrokesPairs = grp.strokes.zip(initialGroupStrokes).map { (target, orig) -> Pair(target, orig.deepCopy()) }
+                val newStrokesPairs = grp.strokes.map { Pair(it, it.deepCopy()) }
+                val oldImagesStates = initialGroupImages.map { ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation) }
+                val newImagesStates = grp.images.map { ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation) }
+                undoStack.add(CanvasAction.TransformGroup(oldStrokesPairs, newStrokesPairs, oldImagesStates, newImagesStates))
+                redoStack.clear()
+            }
+        }
+        groupTouchMode = ImageTouchMode.NONE
+
+        // Handle transform undo recording for selectedImage
+        if (selectedImage != null && (imageTouchMode == ImageTouchMode.DRAG_MOVE || imageTouchMode == ImageTouchMode.DRAG_RESIZE || imageTouchMode == ImageTouchMode.DRAG_ROTATE)) {
+            if (initialImagePos.x != selectedImage!!.x || initialImagePos.y != selectedImage!!.y || initialImageW != selectedImage!!.width || initialImageH != selectedImage!!.height || initialImageRot != selectedImage!!.rotation) {
+                undoStack.add(CanvasAction.TransformImage(
+                    selectedImage!!,
+                    initialImagePos.x, initialImagePos.y, initialImageW, initialImageH, initialImageRot,
+                    selectedImage!!.x, selectedImage!!.y, selectedImage!!.width, selectedImage!!.height, selectedImage!!.rotation
+                ))
+                redoStack.clear()
+            }
+        }
+
+        imageTouchMode = ImageTouchMode.NONE
+        activeHandleType = ImageHandleType.NONE
+    }
+
+    private fun finalizeStroke(pointerId: Int) {
+        val stroke = activeStrokes.remove(pointerId) ?: return
+        if (stroke.points.isNotEmpty() || (stroke.startPoint != null && stroke.endPoint != null)) {
+            strokes.add(stroke)
+            undoStack.add(CanvasAction.AddStroke(stroke))
+            redoStack.clear()
+        }
+    }
+
+    private fun performErase(point: PointF, radius: Float) {
+        when (toolState.eraserMode) {
+            EraserMode.PIXEL -> erasePixelsAtPoint(point, radius)
+            EraserMode.ELEMENT -> eraseElementAtPoint(point, radius)
+            EraserMode.SELECTION -> erasePixelsAtPoint(point, radius)
+        }
+    }
+
+    private fun eraseElementAtPoint(point: PointF, radius: Float) {
+        val removed = mutableListOf<DrawingStroke>()
+        val it = strokes.iterator()
+        while (it.hasNext()) {
+            val stroke = it.next()
+            if (stroke.intersects(point, radius)) {
+                removed.add(stroke)
+                it.remove()
+            }
+        }
+
+        if (toolState.eraserEraseImages) {
+            val imgIt = images.iterator()
+            while (imgIt.hasNext()) {
+                val img = imgIt.next()
+                if (img.contains(point.x, point.y) || distanceToRect(point, img.getBounds()) <= radius) {
+                    undoStack.add(CanvasAction.RemoveImage(img))
+                    imgIt.remove()
+                    if (selectedImage == img) selectedImage = null
+                }
+            }
+        }
+
+        if (removed.isNotEmpty()) {
+            dragSessionRemovedStrokes.addAll(removed)
+            invalidate()
+        }
+    }
+
+    private fun erasePixelsAtPoint(point: PointF, radius: Float) {
+        val newStrokesToAdd = mutableListOf<DrawingStroke>()
+        val strokesToRemove = mutableListOf<DrawingStroke>()
+
+        val it = strokes.iterator()
+        while (it.hasNext()) {
+            val stroke = it.next()
+            val bounds = stroke.getBounds()
+            val pad = radius + stroke.strokeWidth / 2f
+            if (point.x < bounds.left - pad || point.x > bounds.right + pad ||
+                point.y < bounds.top - pad || point.y > bounds.bottom + pad) {
+                continue
+            }
+
+            if (stroke.toolType == ToolType.SHAPE) {
+                if (stroke.intersects(point, radius)) {
+                    strokesToRemove.add(stroke)
+                    it.remove()
+                }
+                continue
+            }
+
+            val pts = stroke.points
+            if (pts.isEmpty()) continue
+
+            var hit = false
+            val effR = radius + stroke.strokeWidth / 2f
+            val effRSq = effR * effR
+
+            for (p in pts) {
+                val dx = p.x - point.x
+                val dy = p.y - point.y
+                if (dx * dx + dy * dy <= effRSq) {
+                    hit = true
+                    break
+                }
+            }
+
+            if (!hit) {
+                for (j in 0 until pts.size - 1) {
+                    if (distToSegment(point, pts[j], pts[j + 1]) <= effR) {
+                        hit = true
+                        break
+                    }
+                }
+            }
+
+            if (hit) {
+                strokesToRemove.add(stroke)
+                it.remove()
+
+                // Split stroke into sub-segments using segment-level circle clipping
+                val subSegments = mutableListOf<MutableList<DrawingPoint>>()
+                var currentSub = mutableListOf<DrawingPoint>()
+
+                for (j in 0 until pts.size - 1) {
+                    val p0 = pts[j]
+                    val p1 = pts[j + 1]
+
+                    val dx = p1.x - p0.x
+                    val dy = p1.y - p0.y
+                    val vx = p0.x - point.x
+                    val vy = p0.y - point.y
+
+                    val p0Inside = (vx * vx + vy * vy) <= effRSq
+                    val p1Inside = ((p1.x - point.x) * (p1.x - point.x) + (p1.y - point.y) * (p1.y - point.y)) <= effRSq
+
+                    val a = dx * dx + dy * dy
+                    val b = 2f * (vx * dx + vy * dy)
+                    val c = vx * vx + vy * vy - effRSq
+                    val disc = b * b - 4f * a * c
+
+                    if (a > 0f && disc > 0f) {
+                        val sqrtD = kotlin.math.sqrt(disc.toDouble()).toFloat()
+                        val t1 = (-b - sqrtD) / (2f * a)
+                        val t2 = (-b + sqrtD) / (2f * a)
+
+                        val hasT1 = t1 > 0.001f && t1 < 0.999f
+                        val hasT2 = t2 > 0.001f && t2 < 0.999f
+
+                        if (!p0Inside && !p1Inside && hasT1 && hasT2 && t1 < t2) {
+                            currentSub.add(p0)
+                            currentSub.add(DrawingPoint(p0.x + t1 * dx, p0.y + t1 * dy))
+                            subSegments.add(currentSub)
+                            currentSub = mutableListOf(DrawingPoint(p0.x + t2 * dx, p0.y + t2 * dy))
+                            continue
+                        } else if (!p0Inside && p1Inside && hasT1) {
+                            currentSub.add(p0)
+                            currentSub.add(DrawingPoint(p0.x + t1 * dx, p0.y + t1 * dy))
+                            subSegments.add(currentSub)
+                            currentSub = mutableListOf()
+                            continue
+                        } else if (p0Inside && !p1Inside && hasT2) {
+                            currentSub = mutableListOf(DrawingPoint(p0.x + t2 * dx, p0.y + t2 * dy))
+                            continue
+                        }
+                    }
+
+                    if (!p0Inside) {
+                        if (currentSub.isEmpty() || currentSub.last() != p0) {
+                            currentSub.add(p0)
+                        }
+                    } else {
+                        if (currentSub.isNotEmpty()) {
+                            subSegments.add(currentSub)
+                            currentSub = mutableListOf()
+                        }
+                    }
+                }
+
+                val lastPt = pts.last()
+                val lastInside = ((lastPt.x - point.x) * (lastPt.x - point.x) + (lastPt.y - point.y) * (lastPt.y - point.y)) <= effRSq
+                if (!lastInside) {
+                    if (currentSub.isEmpty() || currentSub.last() != lastPt) {
+                        currentSub.add(lastPt)
+                    }
+                }
+                if (currentSub.isNotEmpty()) {
+                    subSegments.add(currentSub)
+                }
+
+                for (seg in subSegments) {
+                    if (seg.size >= 1) {
+                        val finalSeg = if (seg.size == 1) {
+                            mutableListOf(seg[0], DrawingPoint(seg[0].x + 0.1f, seg[0].y + 0.1f))
+                        } else seg
+                        val sub = DrawingStroke(
+                            points = finalSeg,
+                            color = stroke.color,
+                            strokeWidth = stroke.strokeWidth,
+                            toolType = stroke.toolType,
+                            penStyle = stroke.penStyle
+                        )
+                        newStrokesToAdd.add(sub)
+                    }
+                }
+            }
+        }
+
+        if (strokesToRemove.isNotEmpty() || newStrokesToAdd.isNotEmpty()) {
+            strokes.addAll(newStrokesToAdd)
+            for (rm in strokesToRemove) {
+                if (!dragSessionAddedStrokes.remove(rm)) {
+                    dragSessionRemovedStrokes.add(rm)
+                }
+            }
+            dragSessionAddedStrokes.addAll(newStrokesToAdd)
+            invalidate()
+        }
+    }
+
+    private fun finalizeDragEraserSession() {
+        if (dragSessionRemovedStrokes.isNotEmpty() || dragSessionAddedStrokes.isNotEmpty()) {
+            val netRemoved = dragSessionRemovedStrokes.distinct().filter { !dragSessionAddedStrokes.contains(it) }
+            val netAdded = dragSessionAddedStrokes.distinct().filter { strokes.contains(it) }
+            if (netRemoved.isNotEmpty() || netAdded.isNotEmpty()) {
+                undoStack.add(CanvasAction.ReplaceStrokes(netRemoved, netAdded))
+                redoStack.clear()
+            }
+            dragSessionRemovedStrokes.clear()
+            dragSessionAddedStrokes.clear()
+        }
+    }
+
+    private fun finalizeLassoSelectionGroup() {
+        isSelectingLasso = false
+        if (selectionLassoPoints.size >= 3) {
+            val polygon = selectionLassoPoints.toList()
+            val selectedStrokes = mutableListOf<DrawingStroke>()
+            for (stroke in strokes) {
+                var isInside = false
+                val bounds = stroke.getBounds()
+                val center = PointF(bounds.centerX(), bounds.centerY())
+                if (isPointInPolygon(center, polygon)) {
+                    isInside = true
+                } else if (stroke.points.isNotEmpty()) {
+                    for (p in stroke.points) {
+                        if (isPointInPolygon(PointF(p.x, p.y), polygon)) {
+                            isInside = true
+                            break
+                        }
+                    }
+                } else if (stroke.startPoint != null && stroke.endPoint != null) {
+                    val p1 = PointF(stroke.startPoint!!.x, stroke.startPoint!!.y)
+                    val p2 = PointF(stroke.endPoint!!.x, stroke.endPoint!!.y)
+                    if (isPointInPolygon(p1, polygon) || isPointInPolygon(p2, polygon)) {
+                        isInside = true
+                    }
+                }
+                if (isInside) {
+                    selectedStrokes.add(stroke)
+                }
+            }
+
+            val selectedImages = mutableListOf<WhiteboardImage>()
+            for (img in images) {
+                val center = PointF(img.x, img.y)
+                val dst = img.getDstRect()
+                if (isPointInPolygon(center, polygon) ||
+                    isPointInPolygon(PointF(dst.left, dst.top), polygon) ||
+                    isPointInPolygon(PointF(dst.right, dst.top), polygon) ||
+                    isPointInPolygon(PointF(dst.left, dst.bottom), polygon) ||
+                    isPointInPolygon(PointF(dst.right, dst.bottom), polygon)) {
+                    selectedImages.add(img)
+                }
+            }
+
+            if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty()) {
+                selectedImage?.isSelected = false
+                selectedImage = null
+                val group = WhiteboardSelectionGroup(
+                    strokes = selectedStrokes.toMutableList(),
+                    images = selectedImages.toMutableList()
+                )
+                group.calculateBounds()
+                activeSelectionGroup = group
+            } else {
+                activeSelectionGroup = null
+            }
+        } else {
+            activeSelectionGroup = null
+        }
+        selectionLassoPoints.clear()
+        invalidate()
+    }
+
+    private fun finalizeSelectionLasso() {
+        isSelectingLasso = false
+        if (selectionLassoPoints.size >= 3) {
+            val polygon = selectionLassoPoints.toList()
+            val removedStrokes = mutableListOf<DrawingStroke>()
+            val it = strokes.iterator()
+            while (it.hasNext()) {
+                val stroke = it.next()
+                var isInside = false
+                val bounds = stroke.getBounds()
+                val center = PointF(bounds.centerX(), bounds.centerY())
+                if (isPointInPolygon(center, polygon)) {
+                    isInside = true
+                } else if (stroke.points.isNotEmpty()) {
+                    for (p in stroke.points) {
+                        if (isPointInPolygon(PointF(p.x, p.y), polygon)) {
+                            isInside = true
+                            break
+                        }
+                    }
+                } else if (stroke.startPoint != null && stroke.endPoint != null) {
+                    val p1 = PointF(stroke.startPoint!!.x, stroke.startPoint!!.y)
+                    val p2 = PointF(stroke.endPoint!!.x, stroke.endPoint!!.y)
+                    if (isPointInPolygon(p1, polygon) || isPointInPolygon(p2, polygon)) {
+                        isInside = true
+                    }
+                }
+
+                if (isInside) {
+                    removedStrokes.add(stroke)
+                    it.remove()
+                }
+            }
+
+            val removedImages = mutableListOf<WhiteboardImage>()
+            if (toolState.eraserEraseImages) {
+                val imgIt = images.iterator()
+                while (imgIt.hasNext()) {
+                    val img = imgIt.next()
+                    if (isPointInPolygon(PointF(img.x, img.y), polygon)) {
+                        removedImages.add(img)
+                        imgIt.remove()
+                        if (selectedImage == img) selectedImage = null
+                    }
+                }
+            }
+
+            if (removedStrokes.isNotEmpty() || removedImages.isNotEmpty()) {
+                if (removedStrokes.isNotEmpty()) {
+                    undoStack.add(CanvasAction.RemoveStrokes(removedStrokes))
+                }
+                for (img in removedImages) {
+                    undoStack.add(CanvasAction.RemoveImage(img))
+                }
+                redoStack.clear()
+                val count = removedStrokes.size + removedImages.size
+                Toast.makeText(context, "$count item(s) erased", Toast.LENGTH_SHORT).show()
+            }
+        }
+        selectionLassoPoints.clear()
+        invalidate()
+    }
+
+    private fun isPointInPolygon(pt: PointF, polygon: List<PointF>): Boolean {
+        var inside = false
+        var j = polygon.size - 1
+        for (i in polygon.indices) {
+            val pi = polygon[i]
+            val pj = polygon[j]
+            if ((pi.y > pt.y) != (pj.y > pt.y) &&
+                (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 1e-6f) + pi.x)) {
+                inside = !inside
+            }
+            j = i
+        }
+        return inside
+    }
+
+    private fun distanceToRect(p: PointF, r: RectF): Float {
+        val dx = max(0f, max(r.left - p.x, p.x - r.right))
+        val dy = max(0f, max(r.top - p.y, p.y - r.bottom))
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    private fun distToSegment(p: PointF, v: DrawingPoint, w: DrawingPoint): Float {
+        val l2 = (w.x - v.x) * (w.x - v.x) + (w.y - v.y) * (w.y - v.y)
+        if (l2 == 0f) return kotlin.math.sqrt((p.x - v.x) * (p.x - v.x) + (p.y - v.y) * (p.y - v.y))
+        val t = max(0f, min(1f, ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2))
+        val projX = v.x + t * (w.x - v.x)
+        val projY = v.y + t * (w.y - v.y)
+        val dx = p.x - projX
+        val dy = p.y - projY
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        // 1. Draw Template Background
+        drawBackgroundTemplate(canvas)
+
+        // 2. Draw World Content with Matrix Transform
+        canvas.withMatrix(worldMatrix) {
+            // Draw PDF Page if available
+            pdfBitmap?.let { bmp ->
+                canvas.drawBitmap(bmp, 0f, 0f, imagePaint)
+            }
+
+            // Draw Images
+            for (img in images) {
+                val halfW = img.width / 2f
+                val halfH = img.height / 2f
+                val dstRect = RectF(img.x - halfW, img.y - halfH, img.x + halfW, img.y + halfH)
+
+                canvas.save()
+                if (img.rotation != 0f) {
+                    canvas.rotate(img.rotation, img.x, img.y)
+                }
+
+                // Draw Image Bitmap
+                canvas.drawBitmap(img.bitmap, null, dstRect, imagePaint)
+
+                if (img.isSelected) {
+                    // 1. Dashed Selection Border (Soft periwinkle)
+                    selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
+                    selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
+                    canvas.drawRect(dstRect, selectionDashedBorderPaint)
+
+                    // 2. 8 Circular Handle Dots (4 corners + 4 edge centers)
+                    val dotRadius = 6.5f / scaleFactor
+                    selectionHandleBorderPaint.strokeWidth = 2f / scaleFactor
+
+                    fun drawDot(cx: Float, cy: Float) {
+                        canvas.drawCircle(cx, cy, dotRadius, selectionHandleFillPaint)
+                        canvas.drawCircle(cx, cy, dotRadius, selectionHandleBorderPaint)
+                    }
+
+                    // 4 Corners
+                    drawDot(dstRect.left, dstRect.top)
+                    drawDot(dstRect.right, dstRect.top)
+                    drawDot(dstRect.left, dstRect.bottom)
+                    drawDot(dstRect.right, dstRect.bottom)
+
+                    // 4 Edge Centers
+                    drawDot(dstRect.centerX(), dstRect.top)
+                    drawDot(dstRect.right, dstRect.centerY())
+                    drawDot(dstRect.centerX(), dstRect.bottom)
+                    drawDot(dstRect.left, dstRect.centerY())
+
+                    // 3. Rotation Stem and Handle
+                    val stemLen = 24f / scaleFactor
+                    val rotCenter = PointF(dstRect.centerX(), dstRect.top - stemLen)
+                    selectionStemPaint.strokeWidth = 2f / scaleFactor
+                    canvas.drawLine(dstRect.centerX(), dstRect.top, rotCenter.x, rotCenter.y, selectionStemPaint)
+
+                    val rotRadius = 9.5f / scaleFactor
+                    canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleFillPaint)
+                    canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleBorderPaint)
+
+                    // Rotate Icon inside handle
+                    rotateIconDrawable?.let { d ->
+                        val iconR = 6f / scaleFactor
+                        d.setBounds(
+                            (rotCenter.x - iconR).toInt(),
+                            (rotCenter.y - iconR).toInt(),
+                            (rotCenter.x + iconR).toInt(),
+                            (rotCenter.y + iconR).toInt()
+                        )
+                        d.setTint(Color.parseColor("#818CF8"))
+                        d.draw(canvas)
+                    }
+
+                    // 4. Floating Action Menu Card (Delete & Copy)
+                    val cardRect = img.getActionMenuCardRect(scaleFactor)
+                    val cardRadius = 12f / scaleFactor
+
+                    // Soft drop shadow
+                    val shadowRect = RectF(
+                        cardRect.left,
+                        cardRect.top + 2f / scaleFactor,
+                        cardRect.right,
+                        cardRect.bottom + 3f / scaleFactor
+                    )
+                    canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
+
+                    // White card background and crisp border
+                    canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBgPaint)
+                    actionCardBorderPaint.strokeWidth = 1f / scaleFactor
+                    canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBorderPaint)
+
+                    // Row divider
+                    val midY = cardRect.top + cardRect.height() / 2f
+                    actionCardDividerPaint.strokeWidth = 1f / scaleFactor
+                    canvas.drawLine(
+                        cardRect.left + 8f / scaleFactor,
+                        midY,
+                        cardRect.right - 8f / scaleFactor,
+                        midY,
+                        actionCardDividerPaint
+                    )
+
+                    // Row 1: Delete
+                    val row1CenterY = cardRect.top + cardRect.height() * 0.25f
+                    val iconRadius = 8f / scaleFactor
+                    val iconCenterX = cardRect.left + 18f / scaleFactor
+                    val textStartX = cardRect.left + 34f / scaleFactor
+
+                    deleteIconDrawable?.let { d ->
+                        d.setBounds(
+                            (iconCenterX - iconRadius).toInt(),
+                            (row1CenterY - iconRadius).toInt(),
+                            (iconCenterX + iconRadius).toInt(),
+                            (row1CenterY + iconRadius).toInt()
+                        )
+                        d.setTint(Color.parseColor("#EF4444"))
+                        d.draw(canvas)
+                    }
+
+                    actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
+                    val textY1 = row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f
+                    canvas.drawText("Delete", textStartX, textY1, actionCardDeleteTextPaint)
+
+                    // Row 2: Copy
+                    val row2CenterY = cardRect.top + cardRect.height() * 0.75f
+                    duplicateIconDrawable?.let { d ->
+                        d.setBounds(
+                            (iconCenterX - iconRadius).toInt(),
+                            (row2CenterY - iconRadius).toInt(),
+                            (iconCenterX + iconRadius).toInt(),
+                            (row2CenterY + iconRadius).toInt()
+                        )
+                        d.setTint(Color.parseColor("#475569"))
+                        d.draw(canvas)
+                    }
+
+                    actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
+                    val textY2 = row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f
+                    canvas.drawText("Copy", textStartX, textY2, actionCardCopyTextPaint)
+                }
+
+                canvas.restore()
+            }
+
+            // Draw Finished Strokes
+            for (stroke in strokes) {
+                renderStroke(canvas, stroke)
+            }
+
+            // Draw Active Strokes (being drawn right now)
+            for (active in activeStrokes.values) {
+                renderStroke(canvas, active)
+            }
+
+            // Draw Active Eraser Rings or Selection Lasso
+            if (isSelectingLasso && selectionLassoPoints.size >= 2) {
+                if (toolState.toolType == ToolType.LASSO_SELECT) {
+                    lassoStrokePaint.color = Color.parseColor("#38BDF8")
+                    lassoFillPaint.color = Color.parseColor("#2238BDF8")
+                } else {
+                    lassoStrokePaint.color = Color.parseColor("#EF4444")
+                    lassoFillPaint.color = Color.parseColor("#22EF4444")
+                }
+                lassoStrokePaint.strokeWidth = 2.5f / scaleFactor
+                lassoStrokePaint.pathEffect = DashPathEffect(floatArrayOf(10f / scaleFactor, 7f / scaleFactor), 0f)
+                lassoRenderPath.reset()
+                lassoRenderPath.moveTo(selectionLassoPoints[0].x, selectionLassoPoints[0].y)
+                for (k in 1 until selectionLassoPoints.size) {
+                    lassoRenderPath.lineTo(selectionLassoPoints[k].x, selectionLassoPoints[k].y)
+                }
+                lassoRenderPath.close()
+                canvas.drawPath(lassoRenderPath, lassoFillPaint)
+                canvas.drawPath(lassoRenderPath, lassoStrokePaint)
+            } else if (activeEraserPoints.isNotEmpty()) {
+                for ((pId, eraserPt) in activeEraserPoints) {
+                    val isPalm = activePalmPointers.containsKey(pId)
+                    val radius = if (isPalm) (activePalmPointers[pId] ?: (55f * resources.displayMetrics.density / scaleFactor)) else toolState.eraserRadius
+                    if (isPalm) {
+                        palmIndicatorPaint.strokeWidth = 2.5f / scaleFactor
+                        palmIndicatorPaint.pathEffect = DashPathEffect(floatArrayOf(12f / scaleFactor, 8f / scaleFactor), 0f)
+                        canvas.drawCircle(eraserPt.x, eraserPt.y, radius, palmFillPaint)
+                        canvas.drawCircle(eraserPt.x, eraserPt.y, radius, palmIndicatorPaint)
+                        canvas.drawCircle(eraserPt.x, eraserPt.y, 6f / scaleFactor, palmIndicatorPaint)
+                    } else {
+                        when (toolState.eraserMode) {
+                            EraserMode.PIXEL -> {
+                                eraserIndicatorPaint.color = Color.parseColor("#38BDF8")
+                                eraserIndicatorPaint.pathEffect = DashPathEffect(floatArrayOf(8f, 6f), 0f)
+                                eraserFillPaint.color = Color.parseColor("#2238BDF8")
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, radius, eraserFillPaint)
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, radius, eraserIndicatorPaint)
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, 3f / scaleFactor, eraserIndicatorPaint)
+                            }
+                            EraserMode.ELEMENT -> {
+                                eraserIndicatorPaint.color = Color.parseColor("#F59E0B")
+                                eraserIndicatorPaint.pathEffect = null
+                                eraserFillPaint.color = Color.parseColor("#25F59E0B")
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, radius, eraserFillPaint)
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, radius, eraserIndicatorPaint)
+                            }
+                            EraserMode.SELECTION -> {
+                                eraserIndicatorPaint.color = Color.parseColor("#EF4444")
+                                eraserIndicatorPaint.pathEffect = DashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                canvas.drawCircle(eraserPt.x, eraserPt.y, radius, eraserIndicatorPaint)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Draw Active Laser Trail
+            drawLaserTrail(canvas)
+
+            // Draw Active Selection Group (Lasso selection overlay)
+            activeSelectionGroup?.let { group ->
+                canvas.save()
+                canvas.rotate(group.rotation, group.x, group.y)
+
+                val dstRect = group.getDstRect()
+
+                // 1. Dashed Selection Border (Soft periwinkle)
+                selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
+                selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
+                canvas.drawRect(dstRect, selectionDashedBorderPaint)
+
+                // 2. 8 Circular Handle Dots (4 corners + 4 edge centers)
+                val dotRadius = 6.5f / scaleFactor
+                selectionHandleBorderPaint.strokeWidth = 2f / scaleFactor
+
+                fun drawDot(cx: Float, cy: Float) {
+                    canvas.drawCircle(cx, cy, dotRadius, selectionHandleFillPaint)
+                    canvas.drawCircle(cx, cy, dotRadius, selectionHandleBorderPaint)
+                }
+
+                // 4 Corners
+                drawDot(dstRect.left, dstRect.top)
+                drawDot(dstRect.right, dstRect.top)
+                drawDot(dstRect.left, dstRect.bottom)
+                drawDot(dstRect.right, dstRect.bottom)
+
+                // 4 Edge Centers
+                drawDot(dstRect.centerX(), dstRect.top)
+                drawDot(dstRect.right, dstRect.centerY())
+                drawDot(dstRect.centerX(), dstRect.bottom)
+                drawDot(dstRect.left, dstRect.centerY())
+
+                // 3. Rotation Stem and Handle
+                val stemLen = 24f / scaleFactor
+                val rotCenter = PointF(dstRect.centerX(), dstRect.top - stemLen)
+                selectionStemPaint.strokeWidth = 2f / scaleFactor
+                canvas.drawLine(dstRect.centerX(), dstRect.top, rotCenter.x, rotCenter.y, selectionStemPaint)
+
+                val rotRadius = 9.5f / scaleFactor
+                canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleFillPaint)
+                canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleBorderPaint)
+
+                // Rotate Icon inside handle
+                rotateIconDrawable?.let { d ->
+                    val iconR = 6f / scaleFactor
+                    d.setBounds(
+                        (rotCenter.x - iconR).toInt(),
+                        (rotCenter.y - iconR).toInt(),
+                        (rotCenter.x + iconR).toInt(),
+                        (rotCenter.y + iconR).toInt()
+                    )
+                    d.setTint(Color.parseColor("#818CF8"))
+                    d.draw(canvas)
+                }
+
+                // 4. Floating Action Menu Card (Delete & Copy)
+                val cardRect = group.getActionMenuCardRect(scaleFactor)
+                val cardRadius = 12f / scaleFactor
+
+                // Soft drop shadow
+                val shadowRect = RectF(
+                    cardRect.left,
+                    cardRect.top + 2f / scaleFactor,
+                    cardRect.right,
+                    cardRect.bottom + 3f / scaleFactor
+                )
+                canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
+
+                // White card background and crisp border
+                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBgPaint)
+                actionCardBorderPaint.strokeWidth = 1f / scaleFactor
+                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBorderPaint)
+
+                // Row divider
+                val midY = cardRect.top + cardRect.height() / 2f
+                actionCardDividerPaint.strokeWidth = 1f / scaleFactor
+                canvas.drawLine(
+                    cardRect.left + 8f / scaleFactor,
+                    midY,
+                    cardRect.right - 8f / scaleFactor,
+                    midY,
+                    actionCardDividerPaint
+                )
+
+                // Row 1: Delete
+                val row1CenterY = cardRect.top + cardRect.height() * 0.25f
+                val iconRadius = 8f / scaleFactor
+                val iconCenterX = cardRect.left + 18f / scaleFactor
+                val textStartX = cardRect.left + 34f / scaleFactor
+
+                deleteIconDrawable?.let { d ->
+                    d.setBounds(
+                        (iconCenterX - iconRadius).toInt(),
+                        (row1CenterY - iconRadius).toInt(),
+                        (iconCenterX + iconRadius).toInt(),
+                        (row1CenterY + iconRadius).toInt()
+                    )
+                    d.setTint(Color.parseColor("#EF4444"))
+                    d.draw(canvas)
+                }
+
+                actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
+                val textY1 = row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f
+                canvas.drawText("Delete", textStartX, textY1, actionCardDeleteTextPaint)
+
+                // Row 2: Copy
+                val row2CenterY = cardRect.top + cardRect.height() * 0.75f
+                duplicateIconDrawable?.let { d ->
+                    d.setBounds(
+                        (iconCenterX - iconRadius).toInt(),
+                        (row2CenterY - iconRadius).toInt(),
+                        (iconCenterX + iconRadius).toInt(),
+                        (row2CenterY + iconRadius).toInt()
+                    )
+                    d.setTint(Color.parseColor("#475569"))
+                    d.draw(canvas)
+                }
+
+                actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
+                val textY2 = row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f
+                canvas.drawText("Copy", textStartX, textY2, actionCardCopyTextPaint)
+
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun drawLaserTrail(canvas: Canvas) {
+        if (activeLaserPoints.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val maxAge = 1200L
+
+        activeLaserPoints.removeAll { now - it.timestamp > maxAge }
+        if (activeLaserPoints.isEmpty()) return
+
+        val laserColor = toolState.laserColor
+        val baseWidth = toolState.laserWidth
+
+        for (i in 1 until activeLaserPoints.size) {
+            val p0 = activeLaserPoints[i - 1]
+            val p1 = activeLaserPoints[i]
+            val age = now - p1.timestamp
+            val fraction = (1f - age.toFloat() / maxAge).coerceIn(0f, 1f)
+            if (fraction <= 0f) continue
+
+            // 1. Outer glow halo
+            laserGlowPaint.color = laserColor
+            laserGlowPaint.alpha = (fraction * 120).toInt()
+            laserGlowPaint.strokeWidth = baseWidth * 2.4f
+            canvas.drawLine(p0.x, p0.y, p1.x, p1.y, laserGlowPaint)
+
+            // 2. Intense colored core
+            laserCorePaint.color = laserColor
+            laserCorePaint.alpha = (fraction * 255).toInt()
+            laserCorePaint.strokeWidth = baseWidth * 1.0f
+            canvas.drawLine(p0.x, p0.y, p1.x, p1.y, laserCorePaint)
+
+            // 3. Hot white center
+            laserCenterPaint.color = Color.WHITE
+            laserCenterPaint.alpha = (fraction * 230).toInt()
+            laserCenterPaint.strokeWidth = baseWidth * 0.4f
+            canvas.drawLine(p0.x, p0.y, p1.x, p1.y, laserCenterPaint)
+        }
+
+        // Draw glowing dot at laser pointer tip
+        if (activeLaserPoints.isNotEmpty()) {
+            val tip = activeLaserPoints.last()
+            val tipAge = now - tip.timestamp
+            val tipFraction = (1f - tipAge.toFloat() / maxAge).coerceIn(0f, 1f)
+
+            // Outer halo
+            laserDotPaint.color = laserColor
+            laserDotPaint.alpha = (tipFraction * 130).toInt()
+            canvas.drawCircle(tip.x, tip.y, baseWidth * 1.6f, laserDotPaint)
+
+            // Core dot
+            laserDotPaint.alpha = (tipFraction * 255).toInt()
+            canvas.drawCircle(tip.x, tip.y, baseWidth * 0.9f, laserDotPaint)
+
+            // White spark center
+            laserDotPaint.color = Color.WHITE
+            laserDotPaint.alpha = (tipFraction * 240).toInt()
+            canvas.drawCircle(tip.x, tip.y, baseWidth * 0.4f, laserDotPaint)
+        }
+
+        // Keep animating while laser points are fading
+        postInvalidateOnAnimation()
+    }
+
+    private fun renderStroke(canvas: Canvas, stroke: DrawingStroke) {
+        if (stroke.toolType == ToolType.SHAPE && stroke.isFilled && stroke.fillColor != Color.TRANSPARENT) {
+            shapeFillPaint.color = stroke.fillColor
+            canvas.drawPath(stroke.getPath(), shapeFillPaint)
+        }
+
+        val paint = if (stroke.toolType == ToolType.HIGHLIGHTER) highlighterPaint else strokePaint
+        paint.color = stroke.color
+        paint.strokeWidth = stroke.strokeWidth
+
+        if (stroke.toolType == ToolType.HIGHLIGHTER) {
+            paint.alpha = 110
+        } else {
+            paint.alpha = 255
+        }
+
+        if (stroke.penStyle == PenStyle.DOTTED) {
+            val dotInterval = max(stroke.strokeWidth * 2.2f, 16f)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.pathEffect = DashPathEffect(floatArrayOf(0.1f, dotInterval), 0f)
+        } else if (stroke.shapeType == ShapeType.DASHED_LINE) {
+            val dashLen = max(stroke.strokeWidth * 3f, 18f)
+            val dashGap = max(stroke.strokeWidth * 2f, 12f)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashGap), 0f)
+        } else {
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.pathEffect = null
+        }
+
+        canvas.drawPath(stroke.getPath(), paint)
+        paint.pathEffect = null
+    }
+
+    private fun drawBackgroundTemplate(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+
+        // 1. Draw Solid Canvas Background Color
+        canvas.drawColor(canvasBackgroundColor)
+
+        if (patternType == PatternType.NONE) return
+
+        // Compute contrast for dark vs light background
+        val r = Color.red(canvasBackgroundColor) / 255.0
+        val g = Color.green(canvasBackgroundColor) / 255.0
+        val b = Color.blue(canvasBackgroundColor) / 255.0
+        val isDark = (0.299 * r + 0.587 * g + 0.114 * b) < 0.5
+
+        val lineRuleColor = if (isDark) Color.argb(85, 226, 232, 240) else Color.parseColor("#BFDBFE")
+        val gridMinorColor = if (isDark) Color.argb(60, 255, 255, 255) else Color.parseColor("#E2E8F0")
+        val gridMajorColor = if (isDark) Color.argb(120, 255, 255, 255) else Color.parseColor("#CBD5E1")
+        val marginRedColor = if (isDark) Color.parseColor("#F43F5E") else Color.parseColor("#EF4444")
+        val dotColor = if (isDark) Color.argb(110, 255, 255, 255) else Color.parseColor("#94A3B8")
+
+        when (patternType) {
+            PatternType.NONE -> {
+                // Solid background only
+            }
+
+            PatternType.LINED_NOTEBOOK_MARGIN -> {
+                // 1. Horizontal ruled notebook lines
+                templateGridPaint.color = lineRuleColor
+                templateGridPaint.strokeWidth = 1.3f
+                templateGridPaint.style = Paint.Style.STROKE
+                val lineSpacing = 44f * scaleFactor
+                val startY = (transY % lineSpacing + lineSpacing) % lineSpacing
+
+                var y = startY
+                while (y < h) {
+                    canvas.drawLine(0f, y, w, y, templateGridPaint)
+                    y += lineSpacing
+                }
+
+                // 2. Top Header Margin Line
+                val headerY = 76f * scaleFactor + transY
+                templateMarginPaint.color = marginRedColor
+                templateMarginPaint.strokeWidth = 2.0f
+                if (headerY in 0f..h) {
+                    canvas.drawLine(0f, headerY, w, headerY, templateMarginPaint)
+                }
+
+                // 3. Vertical Left Margin Line (Classic Red Margin)
+                val marginX = 80f * scaleFactor + transX
+                if (marginX in 0f..w) {
+                    templateMarginPaint.strokeWidth = 2.5f
+                    canvas.drawLine(marginX, 0f, marginX, h, templateMarginPaint)
+
+                    // Secondary thin margin line (classic school notebook)
+                    val marginX2 = marginX - (4f * scaleFactor)
+                    if (marginX2 in 0f..w) {
+                        templateMarginPaint.strokeWidth = 1.0f
+                        canvas.drawLine(marginX2, 0f, marginX2, h, templateMarginPaint)
+                    }
+                }
+            }
+
+            PatternType.LINED_RULED -> {
+                // Continuous horizontal ruled lines across canvas without vertical margin
+                templateGridPaint.color = lineRuleColor
+                templateGridPaint.strokeWidth = 1.3f
+                templateGridPaint.style = Paint.Style.STROKE
+                val lineSpacing = 44f * scaleFactor
+                val startY = (transY % lineSpacing + lineSpacing) % lineSpacing
+
+                var y = startY
+                while (y < h) {
+                    canvas.drawLine(0f, y, w, y, templateGridPaint)
+                    y += lineSpacing
+                }
+            }
+
+            PatternType.GRID -> {
+                // Math graph paper with major & minor grid lines
+                templateGridPaint.style = Paint.Style.STROKE
+                val gridSpacing = 36f * scaleFactor
+                val startX = (transX % gridSpacing + gridSpacing) % gridSpacing
+                val startY = (transY % gridSpacing + gridSpacing) % gridSpacing
+
+                var x = startX
+                while (x < w) {
+                    val worldX = (x - transX) / scaleFactor
+                    val isMajor = kotlin.math.abs(Math.round(worldX)) % 180 < 3
+                    templateGridPaint.color = if (isMajor) gridMajorColor else gridMinorColor
+                    templateGridPaint.strokeWidth = if (isMajor) 2.0f else 1.0f
+                    canvas.drawLine(x, 0f, x, h, templateGridPaint)
+                    x += gridSpacing
+                }
+
+                var y = startY
+                while (y < h) {
+                    val worldY = (y - transY) / scaleFactor
+                    val isMajor = kotlin.math.abs(Math.round(worldY)) % 180 < 3
+                    templateGridPaint.color = if (isMajor) gridMajorColor else gridMinorColor
+                    templateGridPaint.strokeWidth = if (isMajor) 2.0f else 1.0f
+                    canvas.drawLine(0f, y, w, y, templateGridPaint)
+                    y += gridSpacing
+                }
+            }
+
+            PatternType.SMALL_GRID -> {
+                // Compact small square grid (fine squares with NO giant blocks)
+                templateGridPaint.style = Paint.Style.STROKE
+                val gridSpacing = 18f * scaleFactor
+                val startX = (transX % gridSpacing + gridSpacing) % gridSpacing
+                val startY = (transY % gridSpacing + gridSpacing) % gridSpacing
+
+                val fineGridColor = if (isDark) Color.argb(55, 255, 255, 255) else Color.parseColor("#E2E8F0")
+                templateGridPaint.color = fineGridColor
+                templateGridPaint.strokeWidth = 1.0f
+
+                var x = startX
+                while (x < w) {
+                    canvas.drawLine(x, 0f, x, h, templateGridPaint)
+                    x += gridSpacing
+                }
+
+                var y = startY
+                while (y < h) {
+                    canvas.drawLine(0f, y, w, y, templateGridPaint)
+                    y += gridSpacing
+                }
+            }
+
+            PatternType.DOTTED -> {
+                // Dot matrix for diagrams & bullet notes
+                templateGridPaint.color = dotColor
+                templateGridPaint.style = Paint.Style.FILL
+                val dotSpacing = 44f * scaleFactor
+                val startX = (transX % dotSpacing + dotSpacing) % dotSpacing
+                val startY = (transY % dotSpacing + dotSpacing) % dotSpacing
+
+                var x = startX
+                while (x < w) {
+                    var y = startY
+                    while (y < h) {
+                        canvas.drawCircle(x, y, 2.5f, templateGridPaint)
+                        y += dotSpacing
+                    }
+                    x += dotSpacing
+                }
+                templateGridPaint.style = Paint.Style.STROKE
+            }
+
+            PatternType.ISOMETRIC -> {
+                // Isometric 3D triangular perspective grid
+                templateGridPaint.color = dotColor
+                templateGridPaint.style = Paint.Style.FILL
+                val isoSpacing = 44f * scaleFactor
+                val rowH = (isoSpacing * 0.8660254f) // sqrt(3)/2
+                val startRow = (transY % rowH + rowH) % rowH
+                var rowIndex = (transY / rowH).toInt()
+                var y = startRow
+                while (y < h) {
+                    val xOffset = if (kotlin.math.abs(rowIndex) % 2 == 1) isoSpacing / 2f else 0f
+                    val startX = ((transX + xOffset) % isoSpacing + isoSpacing) % isoSpacing
+                    var x = startX
+                    while (x < w) {
+                        canvas.drawCircle(x, y, 2.5f, templateGridPaint)
+                        x += isoSpacing
+                    }
+                    y += rowH
+                    rowIndex++
+                }
+                templateGridPaint.style = Paint.Style.STROKE
+            }
+
+            PatternType.MUSIC_STAFF -> {
+                // 5-line musical staves
+                templateGridPaint.color = lineRuleColor
+                templateGridPaint.strokeWidth = 1.2f
+                templateGridPaint.style = Paint.Style.STROKE
+                val staffLineGap = 12f * scaleFactor
+                val staffTotalH = staffLineGap * 4
+                val staffGap = 46f * scaleFactor
+                val groupH = staffTotalH + staffGap
+                val startGroupY = (transY % groupH + groupH) % groupH
+                var gy = startGroupY
+                while (gy < h) {
+                    for (line in 0..4) {
+                        val ly = gy + line * staffLineGap
+                        if (ly in 0f..h) {
+                            canvas.drawLine(0f, ly, w, ly, templateGridPaint)
+                        }
+                    }
+                    gy += groupH
+                }
+            }
+
+            PatternType.HEXAGONAL -> {
+                // Chemistry honeycomb hexagonal matrix
+                templateGridPaint.color = dotColor
+                templateGridPaint.style = Paint.Style.FILL
+                val hexR = 30f * scaleFactor
+                val hexW = hexR * 1.7320508f
+                val hexH = hexR * 1.5f
+                val startY = (transY % hexH + hexH) % hexH
+                var rowIndex = (transY / hexH).toInt()
+                var y = startY
+                while (y < h) {
+                    val xOffset = if (kotlin.math.abs(rowIndex) % 2 == 1) hexW / 2f else 0f
+                    val startX = ((transX + xOffset) % hexW + hexW) % hexW
+                    var x = startX
+                    while (x < w) {
+                        canvas.drawCircle(x, y, 2.2f, templateGridPaint)
+                        x += hexW
+                    }
+                    y += hexH
+                    rowIndex++
+                }
+                templateGridPaint.style = Paint.Style.STROKE
+            }
+        }
+    }
+
+    // Public Image Action Menu (Redesigned Custom Styled Dialog)
+    fun showImageHamburgerMenu(image: WhiteboardImage) {
+        val dialog = android.app.Dialog(context)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_image_actions)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val ivThumb = dialog.findViewById<android.widget.ImageView>(R.id.ivActionThumb)
+        val tvDimensions = dialog.findViewById<android.widget.TextView>(R.id.tvActionDimensions)
+        val btnClose = dialog.findViewById<android.widget.ImageButton>(R.id.btnActionClose)
+
+        val btnPreset50 = dialog.findViewById<android.widget.Button>(R.id.btnPreset50)
+        val btnPreset75 = dialog.findViewById<android.widget.Button>(R.id.btnPreset75)
+        val btnPreset100 = dialog.findViewById<android.widget.Button>(R.id.btnPreset100)
+        val btnPreset150 = dialog.findViewById<android.widget.Button>(R.id.btnPreset150)
+        val btnPresetFit = dialog.findViewById<android.widget.Button>(R.id.btnPresetFit)
+
+        val rowDuplicate = dialog.findViewById<View>(R.id.rowDuplicate)
+        val rowRotate = dialog.findViewById<View>(R.id.rowRotate)
+        val rowBringFront = dialog.findViewById<View>(R.id.rowBringFront)
+        val rowSendBack = dialog.findViewById<View>(R.id.rowSendBack)
+        val rowDelete = dialog.findViewById<View>(R.id.rowDelete)
+
+        ivThumb.setImageBitmap(image.bitmap)
+        tvDimensions.text = "${image.width.toInt()} × ${image.height.toInt()} px"
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+
+        fun applyPresetScale(targetW: Float) {
+            val aspect = image.bitmap.width.toFloat() / max(1, image.bitmap.height).toFloat()
+            val newW = targetW.coerceIn(100f, 3500f)
+            val newH = newW / aspect
+            image.width = newW
+            image.height = newH
+            tvDimensions.text = "${newW.toInt()} × ${newH.toInt()} px"
+            invalidate()
+            Toast.makeText(context, "Resized to ${newW.toInt()} × ${newH.toInt()} px", Toast.LENGTH_SHORT).show()
+        }
+
+        val baseW = image.bitmap.width.toFloat().coerceAtMost(600f)
+        btnPreset50.setOnClickListener { applyPresetScale(baseW * 0.5f) }
+        btnPreset75.setOnClickListener { applyPresetScale(baseW * 0.75f) }
+        btnPreset100.setOnClickListener { applyPresetScale(baseW) }
+        btnPreset150.setOnClickListener { applyPresetScale(baseW * 1.5f) }
+        btnPresetFit.setOnClickListener { applyPresetScale(width * 0.85f) }
+
+        rowDuplicate.setOnClickListener {
+            duplicateImage(image)
+            dialog.dismiss()
+        }
+
+        rowRotate.setOnClickListener {
+            rotateImage90(image)
+            dialog.dismiss()
+        }
+
+        rowBringFront.setOnClickListener {
+            bringImageToFront(image)
+            dialog.dismiss()
+        }
+
+        rowSendBack.setOnClickListener {
+            sendImageToBack(image)
+            dialog.dismiss()
+        }
+
+        rowDelete.setOnClickListener {
+            deleteImage(image)
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun rotateImage90(image: WhiteboardImage) {
+        val oldW = image.width
+        val oldH = image.height
+        image.width = oldH
+        image.height = oldW
+        val matrix = android.graphics.Matrix().apply { postRotate(90f) }
+        image.bitmap = Bitmap.createBitmap(image.bitmap, 0, 0, image.bitmap.width, image.bitmap.height, matrix, true)
+        invalidate()
+        Toast.makeText(context, "Image rotated 90°", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun duplicateImage(image: WhiteboardImage) {
+        val clone = WhiteboardImage(
+            bitmap = image.bitmap,
+            x = image.x + 40f,
+            y = image.y + 40f,
+            width = image.width,
+            height = image.height,
+            rotation = image.rotation,
+            isSelected = true
+        )
+        image.isSelected = false
+        images.add(clone)
+        selectedImage = clone
+        undoStack.add(CanvasAction.AddImage(clone))
+        redoStack.clear()
+        invalidate()
+        Toast.makeText(context, "Image duplicated", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun deleteImage(image: WhiteboardImage) {
+        images.remove(image)
+        if (selectedImage == image) {
+            selectedImage = null
+        }
+        undoStack.add(CanvasAction.RemoveImage(image))
+        redoStack.clear()
+        invalidate()
+        Toast.makeText(context, "Image deleted", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun resetImageSize(image: WhiteboardImage) {
+        val maxDim = 600f
+        val scale = min(maxDim / image.bitmap.width, maxDim / image.bitmap.height).coerceAtMost(1.0f)
+        image.width = image.bitmap.width * scale
+        image.height = image.bitmap.height * scale
+        invalidate()
+        Toast.makeText(context, "Image size reset", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun bringImageToFront(image: WhiteboardImage) {
+        if (images.remove(image)) {
+            images.add(image)
+            invalidate()
+            Toast.makeText(context, "Brought to front", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun sendImageToBack(image: WhiteboardImage) {
+        if (images.remove(image)) {
+            images.add(0, image)
+            invalidate()
+            Toast.makeText(context, "Sent to back", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Public Canvas API
+    fun undo() {
+        if (undoStack.isEmpty()) return
+        val action = undoStack.removeAt(undoStack.size - 1)
+        redoStack.add(action)
+
+        when (action) {
+            is CanvasAction.AddStroke -> {
+                strokes.remove(action.stroke)
+            }
+            is CanvasAction.RemoveStrokes -> {
+                strokes.addAll(action.strokes)
+            }
+            is CanvasAction.ReplaceStrokes -> {
+                strokes.removeAll(action.added.toSet())
+                strokes.addAll(action.removed)
+            }
+            is CanvasAction.AddImage -> {
+                images.remove(action.image)
+                if (selectedImage == action.image) selectedImage = null
+            }
+            is CanvasAction.RemoveImage -> {
+                images.add(action.image)
+                action.image.isSelected = true
+                selectedImage = action.image
+            }
+            is CanvasAction.TransformImage -> {
+                action.image.x = action.oldX
+                action.image.y = action.oldY
+                action.image.width = action.oldW
+                action.image.height = action.oldH
+                action.image.rotation = action.oldRot
+                selectedImage?.isSelected = false
+                selectedImage = action.image
+                action.image.isSelected = true
+            }
+            is CanvasAction.ClearAll -> {
+                strokes.addAll(action.strokes)
+                images.addAll(action.images)
+            }
+            is CanvasAction.AddStrokesAndImages -> {
+                strokes.removeAll(action.strokes.toSet())
+                images.removeAll(action.images.toSet())
+                activeSelectionGroup = null
+            }
+            is CanvasAction.RemoveStrokesAndImages -> {
+                strokes.addAll(action.strokes)
+                images.addAll(action.images)
+                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList())
+                grp.calculateBounds()
+                activeSelectionGroup = grp
+            }
+            is CanvasAction.TransformGroup -> {
+                for ((target, oldCopy) in action.oldStrokes) {
+                    target.restoreFrom(oldCopy)
+                }
+                for (state in action.oldImages) {
+                    state.image.x = state.x
+                    state.image.y = state.y
+                    state.image.width = state.width
+                    state.image.height = state.height
+                    state.image.rotation = state.rotation
+                }
+                activeSelectionGroup?.calculateBounds()
+            }
+        }
+        invalidate()
+    }
+
+    fun redo() {
+        if (redoStack.isEmpty()) return
+        val action = redoStack.removeAt(redoStack.size - 1)
+        undoStack.add(action)
+
+        when (action) {
+            is CanvasAction.AddStroke -> {
+                strokes.add(action.stroke)
+            }
+            is CanvasAction.RemoveStrokes -> {
+                strokes.removeAll(action.strokes.toSet())
+            }
+            is CanvasAction.ReplaceStrokes -> {
+                strokes.removeAll(action.removed.toSet())
+                strokes.addAll(action.added)
+            }
+            is CanvasAction.AddImage -> {
+                images.add(action.image)
+                action.image.isSelected = true
+                selectedImage = action.image
+            }
+            is CanvasAction.RemoveImage -> {
+                images.remove(action.image)
+                if (selectedImage == action.image) selectedImage = null
+            }
+            is CanvasAction.TransformImage -> {
+                action.image.x = action.newX
+                action.image.y = action.newY
+                action.image.width = action.newW
+                action.image.height = action.newH
+                action.image.rotation = action.newRot
+                selectedImage?.isSelected = false
+                selectedImage = action.image
+                action.image.isSelected = true
+            }
+            is CanvasAction.AddStrokesAndImages -> {
+                strokes.addAll(action.strokes)
+                images.addAll(action.images)
+                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList())
+                grp.calculateBounds()
+                activeSelectionGroup = grp
+            }
+            is CanvasAction.RemoveStrokesAndImages -> {
+                strokes.removeAll(action.strokes.toSet())
+                images.removeAll(action.images.toSet())
+                activeSelectionGroup = null
+            }
+            is CanvasAction.TransformGroup -> {
+                for ((target, newCopy) in action.newStrokes) {
+                    target.restoreFrom(newCopy)
+                }
+                for (state in action.newImages) {
+                    state.image.x = state.x
+                    state.image.y = state.y
+                    state.image.width = state.width
+                    state.image.height = state.height
+                    state.image.rotation = state.rotation
+                }
+                activeSelectionGroup?.calculateBounds()
+            }
+            is CanvasAction.ClearAll -> {
+                strokes.clear()
+                images.clear()
+                selectedImage = null
+                activeSelectionGroup = null
+            }
+        }
+        invalidate()
+    }
+
+    fun clearCanvas() {
+        if (strokes.isEmpty() && images.isEmpty()) return
+        val savedStrokes = strokes.toList()
+        val savedImages = images.toList()
+        undoStack.add(CanvasAction.ClearAll(savedStrokes, savedImages))
+        redoStack.clear()
+
+        strokes.clear()
+        images.clear()
+        selectedImage?.isSelected = false
+        selectedImage = null
+        activeSelectionGroup = null
+        invalidate()
+    }
+
+    fun clearSelection() {
+        activeSelectionGroup = null
+        selectedImage?.isSelected = false
+        selectedImage = null
+        invalidate()
+    }
+
+    fun addImageAtCenter(bitmap: Bitmap) {
+        val trimmedBitmap = com.techno.whiteboard.elements.ExcalidrawLibraryParser.trimTransparentBorders(bitmap, 4)
+        val centerX = width / 2f
+        val centerY = height / 2f
+        val worldCenter = screenToWorld(centerX, centerY)
+
+        // Calculate aspect ratio: max initial dimension 220px for icons/stickers, 600px for large photos
+        val maxDim = if (trimmedBitmap.width <= 400 && trimmedBitmap.height <= 400) 220f else 600f
+        val scale = min(maxDim / trimmedBitmap.width, maxDim / trimmedBitmap.height).coerceAtMost(1.0f)
+        val w = trimmedBitmap.width * scale
+        val h = trimmedBitmap.height * scale
+
+        selectedImage?.isSelected = false
+
+        val image = WhiteboardImage(
+            bitmap = trimmedBitmap,
+            x = worldCenter.x,
+            y = worldCenter.y,
+            width = w,
+            height = h,
+            isSelected = true
+        )
+        images.add(image)
+        selectedImage = image
+        undoStack.add(CanvasAction.AddImage(image))
+        redoStack.clear()
+        invalidate()
+    }
+
+    fun getZoomFactor(): Float = scaleFactor
+
+    fun setZoomFactor(newScale: Float, focusX: Float = width / 2f, focusY: Float = height / 2f) {
+        val targetScale = newScale.coerceIn(0.2f, 5.0f)
+        val cx = if (focusX <= 0f && width > 0) width / 2f else focusX
+        val cy = if (focusY <= 0f && height > 0) height / 2f else focusY
+        transX = cx - (cx - transX) * (targetScale / scaleFactor)
+        transY = cy - (cy - transY) * (targetScale / scaleFactor)
+        scaleFactor = targetScale
+        updateMatrix()
+        invalidate()
+        onZoomChangeListener?.invoke(scaleFactor)
+    }
+
+    fun zoomIn(step: Float = 1.25f) {
+        setZoomFactor(scaleFactor * step)
+    }
+
+    fun zoomOut(step: Float = 1.25f) {
+        setZoomFactor(scaleFactor / step)
+    }
+
+    fun resetView() {
+        transX = 0f
+        transY = 0f
+        scaleFactor = 1.0f
+        updateMatrix()
+        invalidate()
+        onZoomChangeListener?.invoke(scaleFactor)
+    }
+
+    fun fitContentToScreen() {
+        if (strokes.isEmpty() && images.isEmpty()) {
+            resetView()
+            return
+        }
+        val bounds = RectF()
+        var hasContent = false
+        for (stroke in strokes) {
+            val r = RectF()
+            stroke.getPath().computeBounds(r, true)
+            if (!hasContent) {
+                bounds.set(r)
+                hasContent = true
+            } else {
+                bounds.union(r)
+            }
+        }
+        for (img in images) {
+            val halfW = img.width / 2f
+            val halfH = img.height / 2f
+            val r = RectF(img.x - halfW, img.y - halfH, img.x + halfW, img.y + halfH)
+            if (!hasContent) {
+                bounds.set(r)
+                hasContent = true
+            } else {
+                bounds.union(r)
+            }
+        }
+        if (hasContent && width > 0 && height > 0 && bounds.width() > 0 && bounds.height() > 0) {
+            val padding = 60f
+            val scaleX = (width - padding * 2) / bounds.width()
+            val scaleY = (height - padding * 2) / bounds.height()
+            val targetScale = minOf(scaleX, scaleY).coerceIn(0.2f, 3.0f)
+            scaleFactor = targetScale
+            transX = (width - bounds.width() * targetScale) / 2f - bounds.left * targetScale
+            transY = (height - bounds.height() * targetScale) / 2f - bounds.top * targetScale
+            updateMatrix()
+            invalidate()
+            onZoomChangeListener?.invoke(scaleFactor)
+        } else {
+            resetView()
+        }
+    }
+
+    fun exportToBitmap(): Bitmap {
+        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        draw(c)
+        return bmp
+    }
+}

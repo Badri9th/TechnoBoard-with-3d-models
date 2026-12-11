@@ -1,0 +1,825 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootView"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F172A">
+
+    <!-- Split Board Canvas Host (Full, 2-Way, 3-Way, 4-Way) -->
+    <com.techno.whiteboard.ui.SplitBoardContainer
+        android:id="@+id/splitBoardContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Top PDF Navigation Bar (Visible only when PDF is active) -->
+    <LinearLayout
+        android:id="@+id/llPdfControls"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_toolbar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btnPdfPrev"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="◀ Prev"
+            android:textColor="#FFFFFF" />
+
+        <TextView
+            android:id="@+id/tvPdfPageIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:text="Page 1 / 1"
+            android:textColor="#38BDF8"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnPdfNext"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Next ▶"
+            android:textColor="#FFFFFF" />
+
+        <ImageButton
+            android:id="@+id/btnPdfClose"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Close PDF"
+            android:src="@drawable/ic_close"
+            app:tint="#EF4444" />
+    </LinearLayout>
+
+    <!-- Global Floating Top/Side Toolbar (FULL SCREEN MODE - VERTICAL DOCK) -->
+    <LinearLayout
+        android:id="@+id/llGlobalToolbar"
+        android:layout_width="44dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_toolbar"
+        android:elevation="50dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="4dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="5dp">
+
+        <!-- Top Drag Grip Handle -->
+        <ImageView
+            android:id="@+id/ivGlobalToolbarDragHandle"
+            android:layout_width="22dp"
+            android:layout_height="10dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="3dp"
+            android:contentDescription="Drag toolbar"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_drag_handle"
+            app:tint="#64748B" />
+
+        <!-- Split Screen Selector -->
+        <ImageButton
+            android:id="@+id/btnGlobalSplit"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/split_mode"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_split"
+            app:tint="#38BDF8" />
+
+        <!-- Template Selector -->
+        <ImageButton
+            android:id="@+id/btnGlobalTemplates"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/templates"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_template"
+            app:tint="#FBBF24" />
+
+        <!-- Floating Web Browser Toggle -->
+        <ImageButton
+            android:id="@+id/btnGlobalBrowser"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/floating_browser"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_browser"
+            app:tint="#60A5FA" />
+
+        <!-- Floating Timer & Stopwatch -->
+        <ImageButton
+            android:id="@+id/btnGlobalTimer"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/timer"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_timer"
+            app:tint="#FB923C" />
+
+        <!-- Scoreboard (Unified & Per-Zone Split) -->
+        <ImageButton
+            android:id="@+id/btnGlobalScoreboard"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Scoreboard"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_trophy"
+            app:tint="#FBBF24" />
+
+        <!-- PDF Import -->
+        <ImageButton
+            android:id="@+id/btnGlobalPdf"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/import_pdf"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_pdf"
+            app:tint="#EC4899" />
+
+
+        <!-- Export Whiteboard -->
+        <ImageButton
+            android:id="@+id/btnGlobalExport"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/export"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_export"
+            app:tint="#A78BFA" />
+
+        <!-- Settings -->
+        <ImageButton
+            android:id="@+id/btnGlobalSettings"
+            android:layout_width="31dp"
+            android:layout_height="31dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Settings"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_settings"
+            app:tint="#94A3B8" />
+
+        <!-- Bottom Drag Grip Handle -->
+        <ImageView
+            android:id="@+id/ivGlobalToolbarDragHandleBottom"
+            android:layout_width="22dp"
+            android:layout_height="10dp"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="2dp"
+            android:contentDescription="Drag toolbar"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_drag_handle"
+            app:tint="#64748B" />
+    </LinearLayout>
+
+    <!-- DEDICATED SPLIT SCREEN TOP TOOLBAR (SPLIT MODE) -->
+    <LinearLayout
+        android:id="@+id/llSplitTopToolbar"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_toolbar"
+        android:elevation="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:visibility="gone">
+
+        <!-- Split Mode Selector -->
+        <LinearLayout
+            android:id="@+id/btnSplitModeSelect"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_timer_size_badge"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="Split Mode"
+                android:src="@drawable/ic_split"
+                app:tint="#38BDF8" />
+
+            <TextView
+                android:id="@+id/tvSplitModeTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="2-Way ▾"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#334155" />
+
+        <!-- Multi-Zone Floating Web Browser Menu -->
+        <LinearLayout
+            android:id="@+id/btnSplitBrowserMenu"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="Floating Browser"
+                android:src="@drawable/ic_browser"
+                app:tint="#60A5FA" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="Web ▾"
+                android:textColor="#38BDF8"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#334155" />
+
+        <!-- Separate Toolbars Toggle (Turn On / Off) -->
+        <LinearLayout
+            android:id="@+id/btnSplitToolbarsToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <ImageView
+                android:id="@+id/ivSplitToolbarsIcon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="Toolbars Mode"
+                android:src="@drawable/ic_toolbar_toggle"
+                app:tint="#A78BFA" />
+
+            <TextView
+                android:id="@+id/tvSplitToolbarsStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="1 Bottom"
+                android:textColor="#E2E8F0"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#334155" />
+
+        <!-- Active Zone Switcher Badge -->
+        <Button
+            android:id="@+id/btnSplitActiveZoneToggle"
+            style="@style/Widget.MaterialComponents.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:backgroundTint="#1E293B"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:text="🎯 Z1"
+            android:textAllCaps="false"
+            android:textColor="#38BDF8"
+            android:textSize="10sp"
+            app:cornerRadius="6dp"
+            app:strokeColor="#0284C7"
+            app:strokeWidth="1dp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#334155" />
+
+        <!-- Template Selector for Split Mode -->
+        <ImageButton
+            android:id="@+id/btnSplitTemplates"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/templates"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_template"
+            app:tint="#FBBF24" />
+
+        <!-- Floating Timer & Stopwatch for Split Mode -->
+        <ImageButton
+            android:id="@+id/btnSplitTimer"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/timer"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_timer"
+            app:tint="#FB923C" />
+
+        <!-- Scoreboard for Split Mode -->
+        <ImageButton
+            android:id="@+id/btnSplitScoreboard"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Scoreboard"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_trophy"
+            app:tint="#FBBF24" />
+
+        <!-- Pan / Zoom for Split Mode -->
+        <ImageButton
+            android:id="@+id/btnSplitPanZoom"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/pan_zoom"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_pan_zoom"
+            app:tint="#E2E8F0" />
+
+        <!-- Clear Board -->
+        <ImageButton
+            android:id="@+id/btnSplitClearAll"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Clear"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_clear"
+            app:tint="#EF4444" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:background="#334155" />
+
+        <!-- Settings for Split Mode -->
+        <ImageButton
+            android:id="@+id/btnSplitSettings"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Settings"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_settings"
+            app:tint="#94A3B8" />
+
+        <!-- Exit Split Screen Button -->
+        <ImageButton
+            android:id="@+id/btnSplitExitToFull"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Exit Split Mode"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_close"
+            app:tint="#EF4444" />
+    </LinearLayout>
+
+    <!-- UNIFIED SINGLE BOTTOM TOOLBAR (CONTROLS ACTIVE ZONE OR FULL CANVAS) -->
+    <LinearLayout
+        android:id="@+id/llUnifiedBottomToolbar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_toolbar"
+        android:elevation="50dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="4dp">
+
+        <!-- Active Zone Badge (in Split Mode) -->
+        <TextView
+            android:id="@+id/tvUnifiedActiveZoneBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_menu_card"
+            android:gravity="center"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="Z1"
+            android:textColor="#38BDF8"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Free Move / Hand Tool -->
+        <ImageButton
+            android:id="@+id/btnUnifiedHand"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Free Move / Hand"
+            android:src="@drawable/ic_hand"
+            app:tint="#94A3B8" />
+
+        <!-- Pen Button -->
+        <ImageButton
+            android:id="@+id/btnUnifiedPen"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/pen"
+            android:src="@drawable/ic_pen"
+            app:tint="#3B82F6" />
+
+        <!-- Color Indicator / Quick Switch -->
+        <View
+            android:id="@+id/viewUnifiedColorDot"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_color_dot" />
+
+        <!-- Highlighter Button -->
+        <ImageButton
+            android:id="@+id/btnUnifiedHighlighter"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/highlighter"
+            android:src="@drawable/ic_highlighter"
+            app:tint="#94A3B8" />
+
+        <!-- Eraser Button -->
+        <ImageButton
+            android:id="@+id/btnUnifiedEraser"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/eraser"
+            android:src="@drawable/ic_eraser"
+            app:tint="#94A3B8" />
+
+        <!-- Shapes Button -->
+        <ImageButton
+            android:id="@+id/btnUnifiedShapes"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/shapes"
+            android:src="@drawable/ic_shapes"
+            app:tint="#94A3B8" />
+
+        <!-- Elements (3D Objects & Icons) -->
+        <ImageButton
+            android:id="@+id/btnUnifiedElements"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/elements"
+            android:src="@drawable/ic_elements"
+            app:tint="#38BDF8" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#475569" />
+
+        <!-- Undo -->
+        <ImageButton
+            android:id="@+id/btnUnifiedUndo"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/undo"
+            android:src="@drawable/ic_undo"
+            app:tint="#E2E8F0" />
+
+        <!-- Redo -->
+        <ImageButton
+            android:id="@+id/btnUnifiedRedo"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/redo"
+            android:src="@drawable/ic_redo"
+            app:tint="#E2E8F0" />
+
+        <!-- Clear (Removed from bottom toolbar, accessible via Eraser popup) -->
+        <ImageButton
+            android:id="@+id/btnUnifiedClear"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/clear"
+            android:src="@drawable/ic_clear"
+            app:tint="#EF4444" />
+
+        <View
+            android:id="@+id/viewUnifiedSplitDivider"
+            android:layout_width="1dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:background="#475569"
+            android:visibility="gone" />
+
+        <!-- Quick Toggle for Separate Zone Toolbars (in Split Mode) -->
+        <ImageButton
+            android:id="@+id/btnUnifiedToolbarsToggle"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Toggle Separate Toolbars"
+            android:src="@drawable/ic_toolbar_toggle"
+            app:tint="#A78BFA"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- Bottom-Right Floating Minimal Zoom Controls (Movable & Swipeable) -->
+    <com.techno.whiteboard.ui.DraggableZoomLayout
+        android:id="@+id/llBottomRightZoomControls"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_gravity="top|start"
+        android:background="@drawable/bg_toolbar"
+        android:elevation="52dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <!-- Collapse / Drag Handle Button -->
+        <ImageButton
+            android:id="@+id/btnZoomCollapse"
+            android:layout_width="22dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Hide Zoom Bar"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="#64748B" />
+
+        <!-- Zoom Out Button -->
+        <ImageButton
+            android:id="@+id/btnZoomOut"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Zoom Out"
+            android:src="@drawable/ic_minus"
+            app:tint="#94A3B8" />
+
+        <!-- Zoom Percentage Text / Preset Trigger -->
+        <TextView
+            android:id="@+id/tvZoomPercent"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="44dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="100%"
+            android:textColor="#E2E8F0"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <!-- Zoom In Button -->
+        <ImageButton
+            android:id="@+id/btnZoomIn"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Zoom In"
+            android:src="@drawable/ic_plus"
+            app:tint="#94A3B8" />
+
+        <!-- Divider -->
+        <View
+            android:layout_width="1dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="#334155" />
+
+        <!-- Reset Zoom (100% / Center) -->
+        <ImageButton
+            android:id="@+id/btnZoomReset"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Reset Zoom (100%)"
+            android:src="@drawable/ic_reset"
+            app:tint="#38BDF8" />
+
+    </com.techno.whiteboard.ui.DraggableZoomLayout>
+
+    <!-- Small Unhide Zoom Option (Only Logo + Expand Button, No Number) -->
+    <LinearLayout
+        android:id="@+id/llZoomUnhideOption"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="top|start"
+        android:background="@drawable/bg_toolbar"
+        android:clickable="true"
+        android:elevation="50dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:visibility="visible">
+
+        <!-- Logo / Minimize Option Button (Opens / Toggles Zoom Pan Tool) -->
+        <ImageButton
+            android:id="@+id/btnZoomLogo"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Pan &amp; Zoom Tool"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_pan_zoom"
+            app:tint="#38BDF8" />
+
+        <!-- Vertical Divider -->
+        <View
+            android:layout_width="1dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:background="#334155" />
+
+        <!-- Expand Button (&lt;): Opens Zoom Options Bar -->
+        <ImageButton
+            android:id="@+id/btnZoomExpand"
+            android:layout_width="24dp"
+            android:layout_height="28dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Expand Zoom Options"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_chevron_left"
+            app:tint="#94A3B8" />
+    </LinearLayout>
+
+    <!-- Container for Interactive 3D Models on Canvas -->
+    <FrameLayout
+        android:id="@+id/flFloating3DContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="20dp" />
+
+    <!-- Container for Multiple Draggable & Resizable Floating Web Browsers -->
+    <FrameLayout
+        android:id="@+id/flFloatingBrowserContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="25dp" />
+
+    <!-- Container for Single Floating Draggable & Resizable Timer -->
+    <FrameLayout
+        android:id="@+id/flFloatingTimerContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="30dp" />
+
+    <!-- Container for Floating Scoreboards (Unified & Split Zones) - Always on Top of Canvas/Browsers/Timers, Under Toolbars -->
+    <FrameLayout
+        android:id="@+id/flFloatingScoreboardContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:elevation="42dp" />
+
+    <!-- Full-Screen Native Splash Overlay (Controlled via Andy Admin settings) -->
+    <FrameLayout
+        android:id="@+id/flSplashScreenOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FFFFFF"
+        android:clickable="true"
+        android:focusable="true"
+        android:elevation="100dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/ivSplashLogo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:adjustViewBounds="true"
+            android:maxWidth="520dp"
+            android:maxHeight="520dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="Techno Board"
+            android:src="@drawable/img_splash_logo" />
+    </FrameLayout>
+
+</FrameLayout>

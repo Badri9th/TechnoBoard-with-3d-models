@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Techno Board</string>
+    <string name="pen">Pen</string>
+    <string name="highlighter">Highlighter</string>
+    <string name="eraser">Eraser</string>
+    <string name="shapes">Shapes</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="clear">Clear</string>
+    <string name="split_mode">Split Screen</string>
+    <string name="templates">Templates</string>
+    <string name="search_images">Web Search</string>
+    <string name="elements">Elements</string>
+    <string name="floating_browser">Mini Browser</string>
+    <string name="import_pdf">PDF</string>
+    <string name="export">Export</string>
+    <string name="pan_zoom">Move / Zoom</string>
+    <string name="timer">Timer</string>
+</resources>

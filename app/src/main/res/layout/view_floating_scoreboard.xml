@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/llScoreboardPanelRoot"
+    android:layout_width="wrap_content"
+    android:layout_height="32dp"
+    android:background="@drawable/bg_unified_scoreboard_pill"
+    android:elevation="12dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="5dp"
+    android:paddingBottom="2dp">
+
+    <!-- Trophy Drag Icon / Mode Toggle -->
+    <ImageView
+        android:id="@+id/ivTrophyDrag"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="Scoreboard"
+        android:src="@drawable/ic_trophy"
+        app:tint="#FBBF24" />
+
+    <!-- Switch to Per-Zone Mode (Mode 2) Button -->
+    <Button
+        android:id="@+id/btnSwitchToSeparate"
+        style="@style/Widget.MaterialComponents.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="22dp"
+        android:backgroundTint="#1E293B"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
+        android:text="Per-Zone ⇋"
+        android:textAllCaps="false"
+        android:textColor="#38BDF8"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        app:cornerRadius="5dp"
+        app:strokeColor="#38BDF8"
+        app:strokeWidth="1dp" />
+
+    <!-- Divider -->
+    <View
+        android:layout_width="1dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="#334155" />
+
+    <!-- ZONE 1 -->
+    <LinearLayout
+        android:id="@+id/colZone1"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvUnifiedBadgeZ1"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:backgroundTint="#38BDF8"
+            android:gravity="center"
+            android:text="Z1"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedMinusZ1"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Decrease Zone 1"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_minus"
+            app:tint="#F87171" />
+
+        <TextView
+            android:id="@+id/tvUnifiedScoreZ1"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:text="0"
+            android:textColor="#FFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedPlusZ1"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Increase Zone 1"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_plus"
+            app:tint="#34D399" />
+    </LinearLayout>
+
+    <!-- Divider Z1 - Z2 -->
+    <View
+        android:id="@+id/divZone2"
+        android:layout_width="1dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="#334155" />
+
+    <!-- ZONE 2 -->
+    <LinearLayout
+        android:id="@+id/colZone2"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvUnifiedBadgeZ2"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:gravity="center"
+            android:text="Z2"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedMinusZ2"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Decrease Zone 2"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_minus"
+            app:tint="#F87171" />
+
+        <TextView
+            android:id="@+id/tvUnifiedScoreZ2"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:text="0"
+            android:textColor="#FFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedPlusZ2"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Increase Zone 2"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_plus"
+            app:tint="#34D399" />
+    </LinearLayout>
+
+    <!-- Divider Z2 - Z3 -->
+    <View
+        android:id="@+id/divZone3"
+        android:layout_width="1dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="#334155"
+        android:visibility="gone" />
+
+    <!-- ZONE 3 -->
+    <LinearLayout
+        android:id="@+id/colZone3"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvUnifiedBadgeZ3"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:gravity="center"
+            android:text="Z3"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedMinusZ3"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Decrease Zone 3"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_minus"
+            app:tint="#F87171" />
+
+        <TextView
+            android:id="@+id/tvUnifiedScoreZ3"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:text="0"
+            android:textColor="#FFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedPlusZ3"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Increase Zone 3"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_plus"
+            app:tint="#34D399" />
+    </LinearLayout>
+
+    <!-- Divider Z3 - Z4 -->
+    <View
+        android:id="@+id/divZone4"
+        android:layout_width="1dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="#334155"
+        android:visibility="gone" />
+
+    <!-- ZONE 4 -->
+    <LinearLayout
+        android:id="@+id/colZone4"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvUnifiedBadgeZ4"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:gravity="center"
+            android:text="Z4"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedMinusZ4"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Decrease Zone 4"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_minus"
+            app:tint="#F87171" />
+
+        <TextView
+            android:id="@+id/tvUnifiedScoreZ4"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:text="0"
+            android:textColor="#FFFFFF"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnUnifiedPlusZ4"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/bg_score_circle_btn"
+            android:contentDescription="Increase Zone 4"
+            android:padding="3dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_plus"
+            app:tint="#34D399" />
+    </LinearLayout>
+
+    <!-- Divider to actions -->
+    <View
+        android:layout_width="1dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="3dp"
+        android:background="#334155" />
+
+    <!-- Reset All Scores Button -->
+    <ImageButton
+        android:id="@+id/btnScoreboardResetAll"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Reset All Scores"
+        android:padding="3dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_reset"
+        app:tint="#94A3B8" />
+
+    <!-- Close Scoreboard Button -->
+    <ImageButton
+        android:id="@+id/btnCloseScoreboard"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="2dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Close Scoreboard"
+        android:padding="3dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_close"
+        app:tint="#EF4444" />
+
+</LinearLayout>

@@ -1,0 +1,1066 @@
+package com.techno.whiteboard.model
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RectF
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+enum class ToolType {
+    PEN,
+    HIGHLIGHTER,
+    LASER_PEN,
+    ERASER_STROKE,
+    ERASER_AREA,
+    SHAPE,
+    PAN_ZOOM,
+    LASSO_SELECT
+}
+
+enum class PenStyle {
+    NORMAL,
+    DOTTED,
+    WAVY
+}
+
+enum class ShapeType {
+    NONE,
+    // 2D Shapes
+    RECTANGLE,
+    ROUNDED_RECTANGLE,
+    SQUARE,
+    CIRCLE,
+    TRIANGLE,
+    RIGHT_TRIANGLE,
+    DIAMOND,
+    PARALLELOGRAM,
+    TRAPEZOID,
+    PENTAGON,
+    HEXAGON,
+    STAR,
+    HEART,
+    // Lines & Arrows
+    LINE,
+    ARROW,
+    DOUBLE_ARROW,
+    CURVED_ARROW,
+    DASHED_LINE,
+    // 3D Solids
+    CUBE,
+    CYLINDER,
+    CONE,
+    SPHERE,
+    PYRAMID,
+    // Math & Charts
+    COORDINATE_AXES,
+    NUMBER_LINE
+}
+
+enum class TemplateType {
+    PLAIN_WHITE,
+    BLACKBOARD,
+    GREEN_CHALKBOARD,
+    MATH_GRID,
+    LINED_NOTEBOOK,
+    DOTTED
+}
+
+enum class PatternType {
+    NONE,
+    LINED_NOTEBOOK_MARGIN,
+    LINED_RULED,
+    GRID,
+    SMALL_GRID,
+    DOTTED,
+    ISOMETRIC,
+    MUSIC_STAFF,
+    HEXAGONAL
+}
+
+enum class SplitMode {
+    FULL_SCREEN,
+    SPLIT_2,
+    SPLIT_3,
+    SPLIT_4
+}
+
+data class DrawingPoint(
+    val x: Float,
+    val y: Float,
+    val pressure: Float = 1.0f,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+data class DrawingStroke(
+    val id: String = UUID.randomUUID().toString(),
+    val points: MutableList<DrawingPoint> = mutableListOf(),
+    var color: Int = Color.WHITE,
+    var strokeWidth: Float = 8f,
+    var toolType: ToolType = ToolType.PEN,
+    var penStyle: PenStyle = PenStyle.NORMAL,
+    var shapeType: ShapeType = ShapeType.NONE,
+    var startPoint: DrawingPoint? = null,
+    var endPoint: DrawingPoint? = null,
+    var isFilled: Boolean = false,
+    var fillColor: Int = Color.TRANSPARENT
+) {
+    @Transient
+    private var cachedPath: Path? = null
+    @Transient
+    private var cachedBounds: RectF? = null
+
+    fun invalidateCache() {
+        cachedPath = null
+        cachedBounds = null
+    }
+
+    fun getPath(): Path {
+        cachedPath?.let { return it }
+
+        val path = Path()
+        if (toolType == ToolType.SHAPE && startPoint != null && endPoint != null) {
+            if (penStyle == PenStyle.WAVY && shapeType == ShapeType.LINE) {
+                buildWavyStrokePath(path, listOf(startPoint!!, endPoint!!))
+            } else {
+                buildShapePath(path, startPoint!!, endPoint!!, shapeType)
+            }
+        } else if (points.isNotEmpty()) {
+            if (penStyle == PenStyle.WAVY) {
+                buildWavyStrokePath(path, points)
+            } else {
+                buildSmoothedStrokePath(path, points)
+            }
+        }
+        cachedPath = path
+        return path
+    }
+
+    private fun buildWavyStrokePath(path: Path, pts: List<DrawingPoint>) {
+        if (pts.isEmpty()) return
+        if (pts.size == 1) {
+            val p = pts[0]
+            path.moveTo(p.x, p.y)
+            path.lineTo(p.x + 0.5f, p.y + 0.5f)
+            return
+        }
+
+        val wavelength = max(24f, strokeWidth * 3.5f + 14f)
+        val amplitude = max(6f, strokeWidth * 1.2f)
+        val step = 4f
+        var totalDist = 0f
+        var isFirst = true
+
+        for (i in 1 until pts.size) {
+            val p0 = pts[i - 1]
+            val p1 = pts[i]
+            val dx = p1.x - p0.x
+            val dy = p1.y - p0.y
+            val segLen = sqrt(dx * dx + dy * dy)
+            if (segLen < 1e-3f) continue
+
+            val tx = dx / segLen
+            val ty = dy / segLen
+            val nx = -ty
+            val ny = tx
+
+            val numSteps = max(1, (segLen / step).toInt())
+            for (s in 0 until numSteps) {
+                val d = (s.toFloat() / numSteps) * segLen
+                val cumDist = totalDist + d
+                val offset = amplitude * sin(2.0 * Math.PI * cumDist / wavelength).toFloat()
+                val xw = p0.x + tx * d + nx * offset
+                val yw = p0.y + ty * d + ny * offset
+
+                if (isFirst) {
+                    path.moveTo(xw, yw)
+                    isFirst = false
+                } else {
+                    path.lineTo(xw, yw)
+                }
+            }
+            totalDist += segLen
+        }
+
+        if (isFirst) {
+            path.moveTo(pts[0].x, pts[0].y)
+        }
+        path.lineTo(pts.last().x, pts.last().y)
+    }
+
+    private fun buildSmoothedStrokePath(path: Path, pts: List<DrawingPoint>) {
+        if (pts.isEmpty()) return
+        if (pts.size == 1) {
+            val p = pts[0]
+            path.moveTo(p.x, p.y)
+            path.lineTo(p.x + 0.5f, p.y + 0.5f)
+            return
+        }
+
+        path.moveTo(pts[0].x, pts[0].y)
+        var previousPoint = pts[0]
+
+        for (i in 1 until pts.size) {
+            val currentPoint = pts[i]
+            val midX = (previousPoint.x + currentPoint.x) / 2f
+            val midY = (previousPoint.y + currentPoint.y) / 2f
+            path.quadTo(previousPoint.x, previousPoint.y, midX, midY)
+            previousPoint = currentPoint
+        }
+        path.lineTo(pts.last().x, pts.last().y)
+    }
+
+    private fun buildShapePath(path: Path, start: DrawingPoint, end: DrawingPoint, shape: ShapeType) {
+        val left = min(start.x, end.x)
+        val right = max(start.x, end.x)
+        val top = min(start.y, end.y)
+        val bottom = max(start.y, end.y)
+        val w = right - left
+        val h = bottom - top
+
+        when (shape) {
+            ShapeType.RECTANGLE -> {
+                path.addRect(left, top, right, bottom, Path.Direction.CW)
+            }
+            ShapeType.ROUNDED_RECTANGLE -> {
+                val cr = min(28f, min(w, h) * 0.2f)
+                path.addRoundRect(RectF(left, top, right, bottom), cr, cr, Path.Direction.CW)
+            }
+            ShapeType.SQUARE -> {
+                val size = min(w, h)
+                val sRight = if (end.x >= start.x) start.x + size else start.x - size
+                val sBottom = if (end.y >= start.y) start.y + size else start.y - size
+                path.addRect(min(start.x, sRight), min(start.y, sBottom), max(start.x, sRight), max(start.y, sBottom), Path.Direction.CW)
+            }
+            ShapeType.CIRCLE -> {
+                path.addOval(RectF(left, top, right, bottom), Path.Direction.CW)
+            }
+            ShapeType.TRIANGLE -> {
+                path.moveTo((start.x + end.x) / 2f, top)
+                path.lineTo(right, bottom)
+                path.lineTo(left, bottom)
+                path.close()
+            }
+            ShapeType.RIGHT_TRIANGLE -> {
+                val origX = if (end.x >= start.x) left else right
+                val oppX = if (end.x >= start.x) right else left
+                val origY = if (end.y >= start.y) bottom else top
+                val topY = if (end.y >= start.y) top else bottom
+                path.moveTo(origX, topY)
+                path.lineTo(origX, origY)
+                path.lineTo(oppX, origY)
+                path.close()
+            }
+            ShapeType.DIAMOND -> {
+                val midX = (left + right) / 2f
+                val midY = (top + bottom) / 2f
+                path.moveTo(midX, top)
+                path.lineTo(right, midY)
+                path.lineTo(midX, bottom)
+                path.lineTo(left, midY)
+                path.close()
+            }
+            ShapeType.PARALLELOGRAM -> {
+                val slant = w * 0.22f
+                path.moveTo(left + slant, top)
+                path.lineTo(right, top)
+                path.lineTo(right - slant, bottom)
+                path.lineTo(left, bottom)
+                path.close()
+            }
+            ShapeType.TRAPEZOID -> {
+                val inset = w * 0.22f
+                path.moveTo(left + inset, top)
+                path.lineTo(right - inset, top)
+                path.lineTo(right, bottom)
+                path.lineTo(left, bottom)
+                path.close()
+            }
+            ShapeType.PENTAGON -> {
+                val cx = (left + right) / 2f
+                val cy = (top + bottom) / 2f
+                val rx = w / 2f
+                val ry = h / 2f
+                for (i in 0..4) {
+                    val angle = -Math.PI / 2.0 + i * 2.0 * Math.PI / 5.0
+                    val px = (cx + rx * cos(angle)).toFloat()
+                    val py = (cy + ry * sin(angle)).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+            }
+            ShapeType.HEXAGON -> {
+                val cx = (left + right) / 2f
+                val cy = (top + bottom) / 2f
+                val rx = w / 2f
+                val ry = h / 2f
+                for (i in 0..5) {
+                    val angle = -Math.PI / 2.0 + i * 2.0 * Math.PI / 6.0
+                    val px = (cx + rx * cos(angle)).toFloat()
+                    val py = (cy + ry * sin(angle)).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+            }
+            ShapeType.STAR -> {
+                val cx = (left + right) / 2f
+                val cy = (top + bottom) / 2f
+                val rx = w / 2f
+                val ry = h / 2f
+                for (i in 0..9) {
+                    val factor = if (i % 2 == 0) 1.0 else 0.42
+                    val angle = -Math.PI / 2.0 + i * 2.0 * Math.PI / 10.0
+                    val px = (cx + rx * factor * cos(angle)).toFloat()
+                    val py = (cy + ry * factor * sin(angle)).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+            }
+            ShapeType.HEART -> {
+                val cx = (left + right) / 2f
+                path.moveTo(cx, top + h * 0.28f)
+                path.cubicTo(left, top, left, top + h * 0.62f, cx, bottom)
+                path.cubicTo(right, top + h * 0.62f, right, top, cx, top + h * 0.28f)
+                path.close()
+            }
+            ShapeType.LINE, ShapeType.DASHED_LINE -> {
+                path.moveTo(start.x, start.y)
+                path.lineTo(end.x, end.y)
+            }
+            ShapeType.ARROW -> {
+                path.moveTo(start.x, start.y)
+                path.lineTo(end.x, end.y)
+                val angle = atan2((end.y - start.y).toDouble(), (end.x - start.x).toDouble())
+                val arrowHeadLen = max(24f, strokeWidth * 3.5f)
+                val arrowAngle = Math.toRadians(28.0)
+                val x1 = (end.x - arrowHeadLen * cos(angle - arrowAngle)).toFloat()
+                val y1 = (end.y - arrowHeadLen * sin(angle - arrowAngle)).toFloat()
+                val x2 = (end.x - arrowHeadLen * cos(angle + arrowAngle)).toFloat()
+                val y2 = (end.y - arrowHeadLen * sin(angle + arrowAngle)).toFloat()
+                path.moveTo(end.x, end.y)
+                path.lineTo(x1, y1)
+                path.moveTo(end.x, end.y)
+                path.lineTo(x2, y2)
+            }
+            ShapeType.DOUBLE_ARROW -> {
+                path.moveTo(start.x, start.y)
+                path.lineTo(end.x, end.y)
+                val angle = atan2((end.y - start.y).toDouble(), (end.x - start.x).toDouble())
+                val arrowHeadLen = max(24f, strokeWidth * 3.5f)
+                val arrowAngle = Math.toRadians(28.0)
+                // End arrow
+                path.moveTo(end.x, end.y)
+                path.lineTo((end.x - arrowHeadLen * cos(angle - arrowAngle)).toFloat(), (end.y - arrowHeadLen * sin(angle - arrowAngle)).toFloat())
+                path.moveTo(end.x, end.y)
+                path.lineTo((end.x - arrowHeadLen * cos(angle + arrowAngle)).toFloat(), (end.y - arrowHeadLen * sin(angle + arrowAngle)).toFloat())
+                // Start arrow
+                path.moveTo(start.x, start.y)
+                path.lineTo((start.x + arrowHeadLen * cos(angle - arrowAngle)).toFloat(), (start.y + arrowHeadLen * sin(angle - arrowAngle)).toFloat())
+                path.moveTo(start.x, start.y)
+                path.lineTo((start.x + arrowHeadLen * cos(angle + arrowAngle)).toFloat(), (start.y + arrowHeadLen * sin(angle + arrowAngle)).toFloat())
+            }
+            ShapeType.CURVED_ARROW -> {
+                val midX = (start.x + end.x) / 2f
+                val midY = (start.y + end.y) / 2f
+                val dx = end.x - start.x
+                val dy = end.y - start.y
+                val dist = sqrt(dx * dx + dy * dy)
+                val perpX = -dy / max(1f, dist)
+                val perpY = dx / max(1f, dist)
+                val ctrlDist = dist * 0.28f
+                val ctrlX = midX + perpX * ctrlDist
+                val ctrlY = midY + perpY * ctrlDist
+                path.moveTo(start.x, start.y)
+                path.quadTo(ctrlX, ctrlY, end.x, end.y)
+                val endAngle = atan2((end.y - ctrlY).toDouble(), (end.x - ctrlX).toDouble())
+                val arrowHeadLen = max(24f, strokeWidth * 3.5f)
+                val arrowAngle = Math.toRadians(28.0)
+                path.moveTo(end.x, end.y)
+                path.lineTo((end.x - arrowHeadLen * cos(endAngle - arrowAngle)).toFloat(), (end.y - arrowHeadLen * sin(endAngle - arrowAngle)).toFloat())
+                path.moveTo(end.x, end.y)
+                path.lineTo((end.x - arrowHeadLen * cos(endAngle + arrowAngle)).toFloat(), (end.y - arrowHeadLen * sin(endAngle + arrowAngle)).toFloat())
+            }
+            ShapeType.CUBE -> {
+                val depthX = w * 0.28f
+                val depthY = h * 0.24f
+                val fL = left
+                val fR = right - depthX
+                val fT = top + depthY
+                val fB = bottom
+                path.moveTo(fL, fT)
+                path.lineTo(fR, fT)
+                path.lineTo(fR, fB)
+                path.lineTo(fL, fB)
+                path.close()
+                path.moveTo(fL, fT)
+                path.lineTo(fL + depthX, top)
+                path.lineTo(right, top)
+                path.lineTo(fR, fT)
+                path.moveTo(right, top)
+                path.lineTo(right, fB - depthY)
+                path.lineTo(fR, fB)
+            }
+            ShapeType.CYLINDER -> {
+                val ry = min(28f, h * 0.16f)
+                path.addOval(RectF(left, top, right, top + ry * 2f), Path.Direction.CW)
+                path.moveTo(left, top + ry)
+                path.lineTo(left, bottom - ry)
+                path.moveTo(right, top + ry)
+                path.lineTo(right, bottom - ry)
+                path.arcTo(RectF(left, bottom - ry * 2f, right, bottom), 0f, 180f, false)
+            }
+            ShapeType.CONE -> {
+                val ry = min(28f, h * 0.16f)
+                val apexX = (left + right) / 2f
+                path.moveTo(apexX, top)
+                path.lineTo(left, bottom - ry)
+                path.arcTo(RectF(left, bottom - ry * 2f, right, bottom), 180f, -180f, false)
+                path.lineTo(apexX, top)
+            }
+            ShapeType.SPHERE -> {
+                val cx = (left + right) / 2f
+                val cy = (top + bottom) / 2f
+                val radius = min(w, h) / 2f
+                path.addCircle(cx, cy, radius, Path.Direction.CW)
+                val eqRy = radius * 0.35f
+                path.addOval(RectF(cx - radius, cy - eqRy, cx + radius, cy + eqRy), Path.Direction.CW)
+            }
+            ShapeType.PYRAMID -> {
+                val apexX = (left + right) / 2f
+                val baseY = bottom - h * 0.12f
+                val baseMidX = left + w * 0.38f
+                path.moveTo(apexX, top)
+                path.lineTo(left, baseY)
+                path.lineTo(baseMidX, bottom)
+                path.lineTo(right, baseY)
+                path.lineTo(apexX, top)
+                path.moveTo(apexX, top)
+                path.lineTo(baseMidX, bottom)
+            }
+            ShapeType.COORDINATE_AXES -> {
+                val midX = (start.x + end.x) / 2f
+                val midY = (start.y + end.y) / 2f
+                val arrowLen = max(18f, strokeWidth * 2.5f)
+                // X-Axis
+                path.moveTo(left, midY)
+                path.lineTo(right, midY)
+                path.lineTo(right - arrowLen, midY - arrowLen * 0.6f)
+                path.moveTo(right, midY)
+                path.lineTo(right - arrowLen, midY + arrowLen * 0.6f)
+                // Y-Axis
+                path.moveTo(midX, bottom)
+                path.lineTo(midX, top)
+                path.lineTo(midX - arrowLen * 0.6f, top + arrowLen)
+                path.moveTo(midX, top)
+                path.lineTo(midX + arrowLen * 0.6f, top + arrowLen)
+                // Tick marks on X and Y
+                val tickSize = max(6f, strokeWidth * 0.9f)
+                val xStep = max(30f, (right - left) / 8f)
+                var tx = midX + xStep
+                while (tx < right - arrowLen) {
+                    path.moveTo(tx, midY - tickSize); path.lineTo(tx, midY + tickSize)
+                    tx += xStep
+                }
+                tx = midX - xStep
+                while (tx > left) {
+                    path.moveTo(tx, midY - tickSize); path.lineTo(tx, midY + tickSize)
+                    tx -= xStep
+                }
+                val yStep = max(30f, (bottom - top) / 8f)
+                var ty = midY - yStep
+                while (ty > top + arrowLen) {
+                    path.moveTo(midX - tickSize, ty); path.lineTo(midX + tickSize, ty)
+                    ty -= yStep
+                }
+                ty = midY + yStep
+                while (ty < bottom) {
+                    path.moveTo(midX - tickSize, ty); path.lineTo(midX + tickSize, ty)
+                    ty += yStep
+                }
+            }
+            ShapeType.NUMBER_LINE -> {
+                val midY = (start.y + end.y) / 2f
+                val arrowLen = max(18f, strokeWidth * 2.5f)
+                path.moveTo(left, midY)
+                path.lineTo(right, midY)
+                path.lineTo(left + arrowLen, midY - arrowLen * 0.6f)
+                path.moveTo(left, midY)
+                path.lineTo(left + arrowLen, midY + arrowLen * 0.6f)
+                path.moveTo(right, midY)
+                path.lineTo(right - arrowLen, midY - arrowLen * 0.6f)
+                path.moveTo(right, midY)
+                path.lineTo(right - arrowLen, midY + arrowLen * 0.6f)
+                val tickLen = max(8f, strokeWidth * 1.2f)
+                val step = max(32f, (right - left) / 10f)
+                var x = left + arrowLen * 1.5f
+                while (x < right - arrowLen * 1.5f) {
+                    path.moveTo(x, midY - tickLen)
+                    path.lineTo(x, midY + tickLen)
+                    x += step
+                }
+            }
+            else -> {}
+        }
+    }
+
+    fun getBounds(): RectF {
+        cachedBounds?.let { return it }
+        val rect = RectF()
+        getPath().computeBounds(rect, true)
+        // Inflate by stroke width for hit-testing
+        val pad = max(strokeWidth / 2f, 15f)
+        rect.inset(-pad, -pad)
+        cachedBounds = rect
+        return rect
+    }
+
+    fun intersects(point: PointF, thresholdRadius: Float): Boolean {
+        val bounds = getBounds()
+        if (!bounds.contains(point.x, point.y)) {
+            // Early exit if outside bounding box
+            val distToBox = distanceToRect(point, bounds)
+            if (distToBox > thresholdRadius) return false
+        }
+
+        // Detailed distance check against points and stroke segments
+        val thresh = thresholdRadius + strokeWidth / 2f
+        val thresholdSq = thresh * thresh
+        if (points.isNotEmpty()) {
+            for (p in points) {
+                val dx = p.x - point.x
+                val dy = p.y - point.y
+                if (dx * dx + dy * dy <= thresholdSq) {
+                    return true
+                }
+            }
+            for (i in 0 until points.size - 1) {
+                if (distToSegment(point, points[i], points[i + 1]) <= thresh) {
+                    return true
+                }
+            }
+        } else if (startPoint != null && endPoint != null) {
+            val dist = distToSegment(point, startPoint!!, endPoint!!)
+            if (dist <= thresh) return true
+        }
+        return false
+    }
+
+    private fun distanceToRect(p: PointF, r: RectF): Float {
+        val dx = max(0f, max(r.left - p.x, p.x - r.right))
+        val dy = max(0f, max(r.top - p.y, p.y - r.bottom))
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun distToSegment(p: PointF, v: DrawingPoint, w: DrawingPoint): Float {
+        val l2 = (w.x - v.x) * (w.x - v.x) + (w.y - v.y) * (w.y - v.y)
+        if (l2 == 0f) return sqrt((p.x - v.x) * (p.x - v.x) + (p.y - v.y) * (p.y - v.y))
+        val t = max(0f, min(1f, ((p.x - v.x) * (w.x - v.x) + (p.y - v.y) * (w.y - v.y)) / l2))
+        val projectionX = v.x + t * (w.x - v.x)
+        val projectionY = v.y + t * (w.y - v.y)
+        val dx = p.x - projectionX
+        val dy = p.y - projectionY
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    fun translate(dx: Float, dy: Float) {
+        if (points.isNotEmpty()) {
+            for (i in points.indices) {
+                val p = points[i]
+                points[i] = DrawingPoint(p.x + dx, p.y + dy, p.pressure, p.timestamp)
+            }
+        }
+        if (startPoint != null) {
+            startPoint = DrawingPoint(startPoint!!.x + dx, startPoint!!.y + dy, startPoint!!.pressure, startPoint!!.timestamp)
+        }
+        if (endPoint != null) {
+            endPoint = DrawingPoint(endPoint!!.x + dx, endPoint!!.y + dy, endPoint!!.pressure, endPoint!!.timestamp)
+        }
+        invalidateCache()
+    }
+
+    fun scale(scaleX: Float, scaleY: Float, anchorX: Float, anchorY: Float) {
+        if (points.isNotEmpty()) {
+            for (i in points.indices) {
+                val p = points[i]
+                points[i] = DrawingPoint(
+                    anchorX + (p.x - anchorX) * scaleX,
+                    anchorY + (p.y - anchorY) * scaleY,
+                    p.pressure,
+                    p.timestamp
+                )
+            }
+        }
+        if (startPoint != null) {
+            startPoint = DrawingPoint(
+                anchorX + (startPoint!!.x - anchorX) * scaleX,
+                anchorY + (startPoint!!.y - anchorY) * scaleY,
+                startPoint!!.pressure,
+                startPoint!!.timestamp
+            )
+        }
+        if (endPoint != null) {
+            endPoint = DrawingPoint(
+                anchorX + (endPoint!!.x - anchorX) * scaleX,
+                anchorY + (endPoint!!.y - anchorY) * scaleY,
+                endPoint!!.pressure,
+                endPoint!!.timestamp
+            )
+        }
+        strokeWidth = (strokeWidth * ((scaleX + scaleY) / 2f)).coerceIn(1f, 100f)
+        invalidateCache()
+    }
+
+    fun rotate(angleDeg: Float, anchorX: Float, anchorY: Float) {
+        if (angleDeg == 0f) return
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val cosA = cos(rad).toFloat()
+        val sinA = sin(rad).toFloat()
+
+        fun rotPoint(x: Float, y: Float): PointF {
+            val dx = x - anchorX
+            val dy = y - anchorY
+            return PointF(anchorX + dx * cosA - dy * sinA, anchorY + dx * sinA + dy * cosA)
+        }
+
+        if (points.isNotEmpty()) {
+            for (i in points.indices) {
+                val p = points[i]
+                val np = rotPoint(p.x, p.y)
+                points[i] = DrawingPoint(np.x, np.y, p.pressure, p.timestamp)
+            }
+        }
+        if (startPoint != null) {
+            val np = rotPoint(startPoint!!.x, startPoint!!.y)
+            startPoint = DrawingPoint(np.x, np.y, startPoint!!.pressure, startPoint!!.timestamp)
+        }
+        if (endPoint != null) {
+            val np = rotPoint(endPoint!!.x, endPoint!!.y)
+            endPoint = DrawingPoint(np.x, np.y, endPoint!!.pressure, endPoint!!.timestamp)
+        }
+        invalidateCache()
+    }
+
+    fun deepCopy(): DrawingStroke {
+        val newPoints = points.map { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) }.toMutableList()
+        val newStart = startPoint?.let { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) }
+        val newEnd = endPoint?.let { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) }
+        return DrawingStroke(
+            id = UUID.randomUUID().toString(),
+            points = newPoints,
+            color = color,
+            strokeWidth = strokeWidth,
+            toolType = toolType,
+            penStyle = penStyle,
+            shapeType = shapeType,
+            startPoint = newStart,
+            endPoint = newEnd,
+            isFilled = isFilled,
+            fillColor = fillColor
+        )
+    }
+
+    fun restoreFrom(other: DrawingStroke) {
+        points.clear()
+        points.addAll(other.points.map { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) })
+        startPoint = other.startPoint?.let { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) }
+        endPoint = other.endPoint?.let { DrawingPoint(it.x, it.y, it.pressure, it.timestamp) }
+        strokeWidth = other.strokeWidth
+        color = other.color
+        toolType = other.toolType
+        penStyle = other.penStyle
+        shapeType = other.shapeType
+        isFilled = other.isFilled
+        fillColor = other.fillColor
+        invalidateCache()
+    }
+}
+
+enum class ImageHandleType {
+    NONE,
+    TOP_LEFT,
+    TOP_CENTER,
+    TOP_RIGHT,
+    RIGHT_CENTER,
+    BOTTOM_RIGHT,
+    BOTTOM_CENTER,
+    BOTTOM_LEFT,
+    LEFT_CENTER,
+    ROTATION,
+    ACTION_DELETE,
+    ACTION_COPY
+}
+
+data class WhiteboardImage(
+    val id: String = UUID.randomUUID().toString(),
+    var bitmap: Bitmap,
+    var x: Float, // Center X
+    var y: Float, // Center Y
+    var width: Float,
+    var height: Float,
+    var rotation: Float = 0f,
+    var isSelected: Boolean = false
+) {
+    companion object {
+        fun unrotatePoint(px: Float, py: Float, cx: Float, cy: Float, angleDeg: Float): PointF {
+            if (angleDeg == 0f) return PointF(px, py)
+            val rad = Math.toRadians(angleDeg.toDouble())
+            val cosA = cos(rad).toFloat()
+            val sinA = sin(rad).toFloat()
+            val dx = px - cx
+            val dy = py - cy
+            return PointF(
+                cx + dx * cosA - dy * sinA,
+                cy + dx * sinA + dy * cosA
+            )
+        }
+    }
+
+    fun contains(worldX: Float, worldY: Float): Boolean {
+        val local = unrotatePoint(worldX, worldY, x, y, -rotation)
+        val halfW = width / 2f
+        val halfH = height / 2f
+        return local.x in (x - halfW)..(x + halfW) && local.y in (y - halfH)..(y + halfH)
+    }
+
+    fun getDstRect(): RectF {
+        val halfW = width / 2f
+        val halfH = height / 2f
+        return RectF(x - halfW, y - halfH, x + halfW, y + halfH)
+    }
+
+    fun getBounds(): RectF = getDstRect()
+
+    fun getActionMenuCardRect(scaleFactor: Float): RectF {
+        val dst = getDstRect()
+        val cardMargin = 12f / scaleFactor
+        val cardWidth = 105f / scaleFactor
+        val cardHeight = 76f / scaleFactor
+        val cardLeft = dst.right + cardMargin
+        val cardTop = dst.top
+        return RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight)
+    }
+
+    fun getDeleteRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        return RectF(card.left, card.top, card.right, card.top + card.height() / 2f)
+    }
+
+    fun getCopyRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        return RectF(card.left, card.top + card.height() / 2f, card.right, card.bottom)
+    }
+
+    fun getRotationHandlePos(scaleFactor: Float): PointF {
+        val dst = getDstRect()
+        val stemLen = 24f / scaleFactor
+        return PointF(dst.centerX(), dst.top - stemLen)
+    }
+
+    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType {
+        val local = unrotatePoint(worldX, worldY, x, y, -rotation)
+        val dst = getDstRect()
+
+        // 1. Action Card: Delete & Copy rows
+        val cardRect = getActionMenuCardRect(scaleFactor)
+        val pad = 6f / scaleFactor
+        val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
+        if (paddedCard.contains(local.x, local.y)) {
+            val midY = cardRect.top + cardRect.height() / 2f
+            return if (local.y <= midY) ImageHandleType.ACTION_DELETE else ImageHandleType.ACTION_COPY
+        }
+
+        // 2. Rotation Handle
+        val rotCenter = getRotationHandlePos(scaleFactor)
+        val rotHitRadius = max(24f / scaleFactor, 36f)
+        val dxRot = local.x - rotCenter.x
+        val dyRot = local.y - rotCenter.y
+        if (dxRot * dxRot + dyRot * dyRot <= rotHitRadius * rotHitRadius) {
+            return ImageHandleType.ROTATION
+        }
+
+        // 3. 8 Resize Handles
+        val handleHitRadius = max(20f / scaleFactor, 32f)
+        val handleRadiusSq = handleHitRadius * handleHitRadius
+
+        fun isNear(hx: Float, hy: Float): Boolean {
+            val dx = local.x - hx
+            val dy = local.y - hy
+            return (dx * dx + dy * dy) <= handleRadiusSq
+        }
+
+        // Corners first (higher precedence)
+        if (isNear(dst.left, dst.top)) return ImageHandleType.TOP_LEFT
+        if (isNear(dst.right, dst.top)) return ImageHandleType.TOP_RIGHT
+        if (isNear(dst.left, dst.bottom)) return ImageHandleType.BOTTOM_LEFT
+        if (isNear(dst.right, dst.bottom)) return ImageHandleType.BOTTOM_RIGHT
+
+        // Edge centers
+        if (isNear(dst.centerX(), dst.top)) return ImageHandleType.TOP_CENTER
+        if (isNear(dst.right, dst.centerY())) return ImageHandleType.RIGHT_CENTER
+        if (isNear(dst.centerX(), dst.bottom)) return ImageHandleType.BOTTOM_CENTER
+        if (isNear(dst.left, dst.centerY())) return ImageHandleType.LEFT_CENTER
+
+        return ImageHandleType.NONE
+    }
+
+    fun getResizeHandlePos(): PointF {
+        return PointF(x + width / 2f, y + height / 2f)
+    }
+
+    fun isResizeHandleHit(worldX: Float, worldY: Float, hitRadius: Float = 120f): Boolean {
+        val h = getResizeHandlePos()
+        val dx = worldX - h.x
+        val dy = worldY - h.y
+        val r = max(hitRadius, 100f)
+        if ((dx * dx + dy * dy) <= (r * r)) return true
+
+        // Also hit if within corner quadrant (near bottom-right)
+        val halfW = width / 2f
+        val halfH = height / 2f
+        val cornerW = min(width * 0.4f, r * 1.3f)
+        val cornerH = min(height * 0.4f, r * 1.3f)
+        val inCornerX = worldX in (x + halfW - cornerW)..(x + halfW + r)
+        val inCornerY = worldY in (y + halfH - cornerH)..(y + halfH + r)
+        return inCornerX && inCornerY
+    }
+
+    fun getMenuButtonPos(): PointF {
+        return PointF(x + width / 2f, y - height / 2f)
+    }
+
+    fun isMenuButtonHit(worldX: Float, worldY: Float, hitRadius: Float = 120f): Boolean {
+        val m = getMenuButtonPos()
+        val dx = worldX - m.x
+        val dy = worldY - m.y
+        val r = max(hitRadius, 100f)
+        if ((dx * dx + dy * dy) <= (r * r)) return true
+
+        // Also hit if within corner quadrant (near top-right)
+        val halfW = width / 2f
+        val halfH = height / 2f
+        val cornerW = min(width * 0.4f, r * 1.3f)
+        val cornerH = min(height * 0.4f, r * 1.3f)
+        val inCornerX = worldX in (x + halfW - cornerW)..(x + halfW + r)
+        val inCornerY = worldY in (y - halfH - r)..(y - halfH + cornerH)
+        return inCornerX && inCornerY
+    }
+
+    fun translate(dx: Float, dy: Float) {
+        x += dx
+        y += dy
+    }
+
+    fun scale(scaleX: Float, scaleY: Float, anchorX: Float, anchorY: Float) {
+        val newCenterX = anchorX + (x - anchorX) * scaleX
+        val newCenterY = anchorY + (y - anchorY) * scaleY
+        x = newCenterX
+        y = newCenterY
+        width = (width * scaleX).coerceIn(40f, 6000f)
+        height = (height * scaleY).coerceIn(40f, 6000f)
+    }
+
+    fun rotateAround(angleDeg: Float, anchorX: Float, anchorY: Float) {
+        if (angleDeg == 0f) return
+        val rad = Math.toRadians(angleDeg.toDouble())
+        val cosA = cos(rad).toFloat()
+        val sinA = sin(rad).toFloat()
+        val dx = x - anchorX
+        val dy = y - anchorY
+        x = anchorX + dx * cosA - dy * sinA
+        y = anchorY + dx * sinA + dy * cosA
+        rotation = (rotation + angleDeg) % 360f
+        if (rotation < 0f) rotation += 360f
+    }
+
+    fun deepCopy(): WhiteboardImage {
+        return WhiteboardImage(
+            id = UUID.randomUUID().toString(),
+            bitmap = bitmap,
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            rotation = rotation,
+            isSelected = false
+        )
+    }
+}
+
+data class ImageTransformState(
+    val image: WhiteboardImage,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val rotation: Float
+)
+
+data class WhiteboardSelectionGroup(
+    val strokes: MutableList<DrawingStroke> = mutableListOf(),
+    val images: MutableList<WhiteboardImage> = mutableListOf(),
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var width: Float = 0f,
+    var height: Float = 0f,
+    var rotation: Float = 0f
+) {
+    fun calculateBounds() {
+        if (strokes.isEmpty() && images.isEmpty()) {
+            width = 0f
+            height = 0f
+            return
+        }
+
+        var minX = Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+
+        for (s in strokes) {
+            val b = s.getBounds()
+            minX = min(minX, b.left)
+            minY = min(minY, b.top)
+            maxX = max(maxX, b.right)
+            maxY = max(maxY, b.bottom)
+        }
+
+        for (img in images) {
+            val b = img.getDstRect()
+            minX = min(minX, b.left)
+            minY = min(minY, b.top)
+            maxX = max(maxX, b.right)
+            maxY = max(maxY, b.bottom)
+        }
+
+        val pad = 16f
+        minX -= pad
+        minY -= pad
+        maxX += pad
+        maxY += pad
+
+        width = max(60f, maxX - minX)
+        height = max(60f, maxY - minY)
+        x = minX + width / 2f
+        y = minY + height / 2f
+        rotation = 0f
+    }
+
+    fun contains(worldX: Float, worldY: Float): Boolean {
+        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
+        val halfW = width / 2f
+        val halfH = height / 2f
+        return local.x in (x - halfW)..(x + halfW) && local.y in (y - halfH)..(y + halfH)
+    }
+
+    fun getDstRect(): RectF {
+        val halfW = width / 2f
+        val halfH = height / 2f
+        return RectF(x - halfW, y - halfH, x + halfW, y + halfH)
+    }
+
+    fun getBounds(): RectF = getDstRect()
+
+    fun getActionMenuCardRect(scaleFactor: Float): RectF {
+        val dst = getDstRect()
+        val cardMargin = 12f / scaleFactor
+        val cardWidth = 105f / scaleFactor
+        val cardHeight = 76f / scaleFactor
+        val cardLeft = dst.right + cardMargin
+        val cardTop = dst.top
+        return RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight)
+    }
+
+    fun getDeleteRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        return RectF(card.left, card.top, card.right, card.top + card.height() / 2f)
+    }
+
+    fun getCopyRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        return RectF(card.left, card.top + card.height() / 2f, card.right, card.bottom)
+    }
+
+    fun getRotationHandlePos(scaleFactor: Float): PointF {
+        val dst = getDstRect()
+        val stemLen = 24f / scaleFactor
+        return PointF(dst.centerX(), dst.top - stemLen)
+    }
+
+    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType {
+        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
+        val dst = getDstRect()
+
+        // 1. Action Card: Delete & Copy rows
+        val cardRect = getActionMenuCardRect(scaleFactor)
+        val pad = 6f / scaleFactor
+        val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
+        if (paddedCard.contains(local.x, local.y)) {
+            val midY = cardRect.top + cardRect.height() / 2f
+            return if (local.y <= midY) ImageHandleType.ACTION_DELETE else ImageHandleType.ACTION_COPY
+        }
+
+        // 2. Rotation Handle
+        val rotCenter = getRotationHandlePos(scaleFactor)
+        val rotHitRadius = max(24f / scaleFactor, 36f)
+        val dxRot = local.x - rotCenter.x
+        val dyRot = local.y - rotCenter.y
+        if (dxRot * dxRot + dyRot * dyRot <= rotHitRadius * rotHitRadius) {
+            return ImageHandleType.ROTATION
+        }
+
+        // 3. 8 Resize Handles
+        val handleHitRadius = max(20f / scaleFactor, 32f)
+        val handleRadiusSq = handleHitRadius * handleHitRadius
+
+        fun isNear(hx: Float, hy: Float): Boolean {
+            val dx = local.x - hx
+            val dy = local.y - hy
+            return (dx * dx + dy * dy) <= handleRadiusSq
+        }
+
+        // Corners first
+        if (isNear(dst.left, dst.top)) return ImageHandleType.TOP_LEFT
+        if (isNear(dst.right, dst.top)) return ImageHandleType.TOP_RIGHT
+        if (isNear(dst.left, dst.bottom)) return ImageHandleType.BOTTOM_LEFT
+        if (isNear(dst.right, dst.bottom)) return ImageHandleType.BOTTOM_RIGHT
+
+        // Edge centers
+        if (isNear(dst.centerX(), dst.top)) return ImageHandleType.TOP_CENTER
+        if (isNear(dst.right, dst.centerY())) return ImageHandleType.RIGHT_CENTER
+        if (isNear(dst.centerX(), dst.bottom)) return ImageHandleType.BOTTOM_CENTER
+        if (isNear(dst.left, dst.centerY())) return ImageHandleType.LEFT_CENTER
+
+        return ImageHandleType.NONE
+    }
+}
+
+enum class EraserMode {
+    PIXEL,
+    ELEMENT,
+    SELECTION
+}
+
+data class UserToolState(
+    var toolType: ToolType = ToolType.PEN,
+    var penStyle: PenStyle = PenStyle.NORMAL,
+    var color: Int = Color.WHITE,
+    var strokeWidth: Float = 8f,
+    var highlighterColor: Int = Color.parseColor("#FACC15"),
+    var highlighterWidth: Float = 32f,
+    var highlighterStyle: PenStyle = PenStyle.NORMAL,
+    var laserColor: Int = Color.parseColor("#EF4444"),
+    var laserWidth: Float = 14f,
+    var shapeType: ShapeType = ShapeType.NONE,
+    var shapeFilled: Boolean = false,
+    var shapeFillColor: Int = Color.TRANSPARENT,
+    var eraserRadius: Float = 35f,
+    var eraserMode: EraserMode = EraserMode.PIXEL,
+    var eraserEraseImages: Boolean = false
+)

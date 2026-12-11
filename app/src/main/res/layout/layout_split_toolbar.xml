@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/splitToolbarScroll"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginBottom="8dp"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
+    android:background="@drawable/bg_toolbar"
+    android:clipToOutline="true"
+    android:elevation="50dp"
+    android:overScrollMode="never"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/splitToolbarRoot"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="2dp">
+
+        <!-- Free Move / Hand Tool -->
+        <ImageButton
+            android:id="@+id/btnSplitHand"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Free Move / Hand"
+            android:src="@drawable/ic_hand"
+            android:tint="#94A3B8" />
+
+        <!-- Pen Button -->
+        <ImageButton
+            android:id="@+id/btnSplitPen"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/pen"
+            android:src="@drawable/ic_pen"
+            android:tint="#3B82F6" />
+
+        <!-- Color Indicator / Quick Switch -->
+        <View
+            android:id="@+id/viewSplitColorDot"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="5dp"
+            android:background="@drawable/bg_color_dot" />
+
+        <!-- Highlighter Button -->
+        <ImageButton
+            android:id="@+id/btnSplitHighlighter"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/highlighter"
+            android:src="@drawable/ic_highlighter"
+            android:tint="#94A3B8" />
+
+        <!-- Eraser Button -->
+        <ImageButton
+            android:id="@+id/btnSplitEraser"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/eraser"
+            android:src="@drawable/ic_eraser"
+            android:tint="#94A3B8" />
+
+        <!-- Shapes Button -->
+        <ImageButton
+            android:id="@+id/btnSplitShapes"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/shapes"
+            android:src="@drawable/ic_shapes"
+            android:tint="#94A3B8" />
+
+        <!-- Elements (3D Objects & Icons) -->
+        <ImageButton
+            android:id="@+id/btnSplitSearch"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/elements"
+            android:src="@drawable/ic_elements"
+            android:tint="#38BDF8" />
+
+        <View
+            android:id="@+id/viewSplitDivider"
+            android:layout_width="1dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
+            android:background="#475569" />
+
+        <!-- Undo -->
+        <ImageButton
+            android:id="@+id/btnSplitUndo"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/undo"
+            android:src="@drawable/ic_undo"
+            android:tint="#E2E8F0" />
+
+        <!-- Redo -->
+        <ImageButton
+            android:id="@+id/btnSplitRedo"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:padding="5dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/redo"
+            android:src="@drawable/ic_redo"
+            android:tint="#E2E8F0" />
+
+        <!-- Clear (Removed from zone toolbar, accessible via Eraser popup) -->
+        <ImageButton
+            android:id="@+id/btnSplitClear"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:visibility="gone"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/clear"
+            android:src="@drawable/ic_clear"
+            android:tint="#EF4444" />
+
+    </LinearLayout>
+</HorizontalScrollView>

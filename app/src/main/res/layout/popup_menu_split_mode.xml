@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="#1A1F2C"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="24dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <!-- 1: Full Canvas (Single) -->
+        <LinearLayout
+            android:id="@+id/btnSplitModeFull"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_menu_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Full Canvas"
+                android:src="@drawable/ic_board_app_icon"
+                app:tint="#A78BFA" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:singleLine="true"
+                android:text="Full Canvas"
+                android:textColor="#E2E8F0"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivCheckSplitFull"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Selected"
+                android:src="@drawable/ic_check"
+                android:visibility="invisible"
+                app:tint="#22C55E" />
+        </LinearLayout>
+
+        <!-- 2: 2-Way Split Screen -->
+        <LinearLayout
+            android:id="@+id/btnSplitMode2"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_menu_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="2-Way Split"
+                android:src="@drawable/ic_split"
+                app:tint="#38BDF8" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:singleLine="true"
+                android:text="2-Way Split"
+                android:textColor="#E2E8F0"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivCheckSplit2"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Selected"
+                android:src="@drawable/ic_check"
+                android:visibility="invisible"
+                app:tint="#22C55E" />
+        </LinearLayout>
+
+        <!-- 3: 3-Way Split Screen -->
+        <LinearLayout
+            android:id="@+id/btnSplitMode3"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_menu_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="3-Way Split"
+                android:src="@drawable/ic_split"
+                app:tint="#34D399" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:singleLine="true"
+                android:text="3-Way Split"
+                android:textColor="#E2E8F0"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivCheckSplit3"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Selected"
+                android:src="@drawable/ic_check"
+                android:visibility="invisible"
+                app:tint="#22C55E" />
+        </LinearLayout>
+
+        <!-- 4: 4-Way Split Screen -->
+        <LinearLayout
+            android:id="@+id/btnSplitMode4"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_menu_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="4-Way Split"
+                android:src="@drawable/ic_split"
+                app:tint="#FBBF24" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:singleLine="true"
+                android:text="4-Way Split"
+                android:textColor="#E2E8F0"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/ivCheckSplit4"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:contentDescription="Selected"
+                android:src="@drawable/ic_check"
+                android:visibility="invisible"
+                app:tint="#22C55E" />
+        </LinearLayout>
+
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

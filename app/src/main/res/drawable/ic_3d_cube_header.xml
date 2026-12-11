@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Rounded background badge -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M6,2h20a4,4 0 0,1 4,4v20a4,4 0 0,1 -4,4h-20a4,4 0 0,1 -4,-4v-20a4,4 0 0,1 4,-4z" />
+    <!-- 3D Cube Icon -->
+    <path
+        android:strokeColor="#0284C7"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16,7 L24,11.5 L24,20.5 L16,25 L8,20.5 L8,11.5 Z" />
+    <path
+        android:strokeColor="#0284C7"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16,7 L16,16 L24,11.5 M16,16 L8,11.5 M16,16 L16,25" />
+</vector>

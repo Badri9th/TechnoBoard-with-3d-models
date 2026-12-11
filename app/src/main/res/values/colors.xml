@@ -1,0 +1,33 @@
+<resources>
+    <color name="primary">#1E293B</color>
+    <color name="primary_variant">#0F172A</color>
+    <color name="secondary">#2563EB</color>
+    <color name="accent">#38BDF8</color>
+    
+    <!-- Background Board Colors -->
+    <color name="board_white">#F8FAFC</color>
+    <color name="board_black">#121212</color>
+    <color name="board_green">#1B4332</color>
+    <color name="board_dark_slate">#1E293B</color>
+    <color name="grid_line_light">#E2E8F0</color>
+    <color name="grid_line_dark">#2A374A</color>
+    <color name="grid_line_green">#2D6A4F</color>
+    <color name="margin_line_red">#FCA5A5</color>
+    
+    <!-- Pen Colors -->
+    <color name="pen_black">#000000</color>
+    <color name="pen_white">#FFFFFF</color>
+    <color name="pen_red">#EF4444</color>
+    <color name="pen_blue">#3B82F6</color>
+    <color name="pen_green">#10B981</color>
+    <color name="pen_yellow">#FBBF24</color>
+    <color name="pen_orange">#F97316</color>
+    <color name="pen_purple">#8B5CF6</color>
+    <color name="pen_pink">#EC4899</color>
+    
+    <!-- UI Surface Colors -->
+    <color name="toolbar_bg">#EE1E293B</color>
+    <color name="toolbar_item_active">#2563EB</color>
+    <color name="toolbar_item_inactive">#475569</color>
+    <color name="divider_color">#64748B</color>
+</resources>

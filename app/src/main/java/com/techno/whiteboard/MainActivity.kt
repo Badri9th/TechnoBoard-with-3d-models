@@ -1,0 +1,4410 @@
+package com.techno.whiteboard
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.SweepGradient
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Log
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlin.math.abs
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.techno.whiteboard.canvas.WhiteboardCanvasView
+import com.techno.whiteboard.model.EraserMode
+import com.techno.whiteboard.model.PatternType
+import com.techno.whiteboard.model.PenStyle
+import com.techno.whiteboard.model.ScoreboardManager
+import com.techno.whiteboard.model.ScoreboardMode
+import com.techno.whiteboard.model.ShapeType
+import com.techno.whiteboard.model.SplitMode
+import com.techno.whiteboard.elements.ElementsDialog
+import com.techno.whiteboard.elements.ElementsManager
+import com.techno.whiteboard.elements.Floating3DModelView
+import com.techno.whiteboard.elements.Sketchfab3DDialog
+import com.techno.whiteboard.elements.SketchfabModelItem
+import com.techno.whiteboard.model.TemplateType
+import com.techno.whiteboard.model.ToolType
+import com.techno.whiteboard.pdf.PdfAnnotationHelper
+import com.techno.whiteboard.search.FloatingBrowserView
+import com.techno.whiteboard.search.ImageSearchDialog
+import com.techno.whiteboard.ui.FloatingScoreboardView
+import com.techno.whiteboard.ui.FloatingTimerView
+import com.techno.whiteboard.ui.SplitBoardContainer
+import com.techno.whiteboard.ui.TooltipHelper
+import kotlinx.coroutines.launch
+import java.io.OutputStream
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var splitBoardContainer: SplitBoardContainer
+    private lateinit var flFloating3DContainer: FrameLayout
+    private val active3DModels = mutableListOf<Floating3DModelView>()
+    private var activeSketchfabDialog: Sketchfab3DDialog? = null
+    private lateinit var flFloatingBrowserContainer: FrameLayout
+    private lateinit var flFloatingTimerContainer: FrameLayout
+    private var activeTimerView: FloatingTimerView? = null
+    private lateinit var flFloatingScoreboardContainer: FrameLayout
+    private var activeScoreboardView: FloatingScoreboardView? = null
+    private var isAndyAdminUnlocked = false
+    private var flSplashScreenOverlay: FrameLayout? = null
+    private var ivSplashLogo: ImageView? = null
+
+    // Top Toolbars
+    private lateinit var llGlobalToolbar: LinearLayout
+    private lateinit var ivGlobalToolbarDragHandle: ImageView
+    private lateinit var ivGlobalToolbarDragHandleBottom: ImageView
+    private lateinit var llSplitTopToolbar: LinearLayout
+    private lateinit var tvSplitModeTitle: TextView
+    private lateinit var btnSplitModeSelect: View
+    private lateinit var btnSplitBrowserMenu: View
+    private lateinit var btnSplitToolbarsToggle: View
+    private lateinit var tvSplitToolbarsStatus: TextView
+    private lateinit var ivSplitToolbarsIcon: ImageView
+    private lateinit var btnSplitActiveZoneToggle: Button
+    private lateinit var btnSplitTemplates: ImageButton
+    private lateinit var btnSplitPanZoom: ImageButton
+    private lateinit var btnSplitClearAll: ImageButton
+    private lateinit var btnSplitExitToFull: ImageButton
+
+    // Unified Single Bottom Toolbar
+    private lateinit var llUnifiedBottomToolbar: LinearLayout
+    private lateinit var tvUnifiedActiveZoneBadge: TextView
+    private lateinit var btnUnifiedPen: ImageButton
+    private lateinit var viewUnifiedColorDot: View
+    private lateinit var btnUnifiedHighlighter: ImageButton
+    private lateinit var btnUnifiedEraser: ImageButton
+    private lateinit var btnUnifiedShapes: ImageButton
+    private lateinit var btnUnifiedHand: ImageButton
+    private lateinit var btnUnifiedElements: ImageButton
+    private lateinit var btnUnifiedUndo: ImageButton
+    private lateinit var btnUnifiedRedo: ImageButton
+    private lateinit var btnUnifiedClear: ImageButton
+    private lateinit var viewUnifiedSplitDivider: View
+    private lateinit var btnUnifiedToolbarsToggle: ImageButton
+
+    // Bottom Right Zoom Controls
+    private lateinit var llBottomRightZoomControls: com.techno.whiteboard.ui.DraggableZoomLayout
+    private lateinit var btnZoomCollapse: ImageButton
+    private lateinit var btnZoomOut: ImageButton
+    private lateinit var tvZoomPercent: TextView
+    private lateinit var btnZoomIn: ImageButton
+    private lateinit var btnZoomReset: ImageButton
+    private lateinit var llZoomUnhideOption: LinearLayout
+    private lateinit var btnZoomLogo: ImageButton
+    private lateinit var btnZoomExpand: ImageButton
+
+    // Top PDF Navigation Bar
+    private lateinit var llPdfControls: LinearLayout
+    private lateinit var tvPdfPageIndicator: TextView
+    private lateinit var btnPdfPrev: Button
+    private lateinit var btnPdfNext: Button
+    private lateinit var btnPdfClose: ImageButton
+
+    private lateinit var pdfHelper: PdfAnnotationHelper
+
+    // Active floating browser instances
+    private val activeBrowsers = mutableListOf<FloatingBrowserView>()
+
+    private var currentHandToolType: ToolType = ToolType.PAN_ZOOM
+    private var lastHandClickTime = 0L
+    private val handDoubleClickHandler = Handler(Looper.getMainLooper())
+    private var pendingHandSingleClickRunnable: Runnable? = null
+
+    // Quick colors for unified toolbar
+    private val quickColors = intArrayOf(
+        Color.WHITE,
+        Color.parseColor("#EF4444"), // Red
+        Color.parseColor("#3B82F6"), // Blue
+        Color.parseColor("#10B981"), // Green
+        Color.parseColor("#FBBF24"), // Yellow
+        Color.BLACK
+    )
+    private var unifiedColorIndex = 0
+    private var toolbarScale = 1.0f
+    private var topToolbarSide = "left"
+    val currentToolbarSide: String get() = topToolbarSide
+    private var timerScale = 1.0f
+
+    // PDF file picker
+    private val openPdfLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            loadPdfDocument(uri)
+        }
+    }
+
+    private var activeElementsDialog: ElementsDialog? = null
+
+    // Elements Excalidraw library picker (.excalidrawlib, .json)
+    private val importLibraryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            val libName = ElementsManager.importLibraryFromUri(this, uri)
+            if (libName != null) {
+                Toast.makeText(this, "Imported library: $libName", Toast.LENGTH_SHORT).show()
+                activeElementsDialog?.refreshIconsData()
+            } else {
+                Toast.makeText(this, "Could not import library", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // Elements 3D model picker (.glb, .obj)
+    private val import3DLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val bytes = inputStream.readBytes()
+                    val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                    activeElementsDialog?.loadCustomGLBIntoViewer(base64)
+                    Toast.makeText(this, "Loaded 3D model into viewer!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                Toast.makeText(this, "Failed to load 3D model: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        hideSystemUI()
+
+        pdfHelper = PdfAnnotationHelper(this)
+
+        initViews()
+        setupListeners()
+        loadSavedTheme()
+        applySavedToolDefaults()
+        updateLayoutForSplitMode(splitBoardContainer.splitMode)
+        setupSplashScreen()
+    }
+
+    private fun setupSplashScreen() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val splashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
+        val splashDuration = prefs.getLong(KEY_SPLASH_DURATION, 1500L)
+
+        val flSplash = flSplashScreenOverlay ?: return
+        val ivSplash = ivSplashLogo
+
+        if (splashEnabled) {
+            flSplash.visibility = View.VISIBLE
+            flSplash.alpha = 1f
+
+            ivSplash?.alpha = 0f
+            ivSplash?.scaleX = 0.90f
+            ivSplash?.scaleY = 0.90f
+            ivSplash?.animate()
+                ?.alpha(1f)
+                ?.scaleX(1f)
+                ?.scaleY(1f)
+                ?.setDuration(450)
+                ?.setInterpolator(android.view.animation.DecelerateInterpolator())
+                ?.start()
+
+            // Tap anywhere on splash to dismiss immediately
+            flSplash.setOnClickListener {
+                flSplash.animate()
+                    .alpha(0f)
+                    .setDuration(250)
+                    .withEndAction { flSplash.visibility = View.GONE }
+                    .start()
+            }
+
+            val dismissRunnable = Runnable {
+                if (flSplash.visibility == View.VISIBLE) {
+                    flSplash.animate()
+                        .alpha(0f)
+                        .setDuration(350)
+                        .withEndAction { flSplash.visibility = View.GONE }
+                        .start()
+                }
+            }
+
+            // Start timer from the moment window focus is gained so duration is exact on screen
+            if (hasWindowFocus()) {
+                flSplash.postDelayed(dismissRunnable, splashDuration)
+            } else {
+                flSplash.viewTreeObserver.addOnWindowFocusChangeListener(object : android.view.ViewTreeObserver.OnWindowFocusChangeListener {
+                    override fun onWindowFocusChanged(hasFocus: Boolean) {
+                        if (hasFocus) {
+                            try {
+                                flSplash.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                            } catch (e: Exception) {}
+                            flSplash.postDelayed(dismissRunnable, splashDuration)
+                        }
+                    }
+                })
+            }
+        } else {
+            flSplash.visibility = View.GONE
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemUI()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val active = splitBoardContainer.getActiveCanvas()
+        saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+    }
+
+    private fun loadSavedTheme() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedTheme = prefs.getString(KEY_THEME_MODE, "dark") ?: "dark"
+        val defaultBg = if (savedTheme == "light") Color.WHITE else Color.parseColor("#164E3D")
+        val savedBgColor = prefs.getInt(KEY_BG_COLOR, defaultBg)
+        val defaultPattern = if (savedTheme == "light") PatternType.NONE.name else PatternType.GRID.name
+        val savedPatternStr = prefs.getString(KEY_PATTERN_TYPE, defaultPattern) ?: defaultPattern
+        val savedPattern = try {
+            PatternType.valueOf(savedPatternStr)
+        } catch (e: Exception) {
+            if (savedTheme == "light") PatternType.NONE else PatternType.GRID
+        }
+
+        splitBoardContainer.setGlobalBackgroundColor(savedBgColor)
+        splitBoardContainer.setGlobalPattern(savedPattern)
+    }
+
+    private fun applySavedToolDefaults() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedTheme = prefs.getString(KEY_THEME_MODE, "dark") ?: "dark"
+        val penStyleStr = prefs.getString(KEY_DEFAULT_PEN_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
+        val penStyle = try { PenStyle.valueOf(penStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        val penSize = prefs.getFloat(KEY_DEFAULT_PEN_SIZE, 8f)
+        val defaultPenColor = if (savedTheme == "light") Color.BLACK else Color.WHITE
+        var penColor = prefs.getInt(KEY_DEFAULT_PEN_COLOR, defaultPenColor)
+        if (savedTheme == "light" && penColor == Color.WHITE) {
+            penColor = Color.BLACK
+        } else if (savedTheme == "dark" && penColor == Color.BLACK) {
+            penColor = Color.WHITE
+        }
+
+        val hlStyleStr = prefs.getString(KEY_DEFAULT_HL_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
+        val hlStyle = try { PenStyle.valueOf(hlStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        val hlIsLaser = prefs.getBoolean(KEY_DEFAULT_HL_IS_LASER, false)
+        val hlSize = prefs.getFloat(KEY_DEFAULT_HL_SIZE, 28f)
+        val hlColor = prefs.getInt(KEY_DEFAULT_HL_COLOR, Color.parseColor("#FACC15"))
+
+        val eraserModeStr = prefs.getString(KEY_DEFAULT_ERASER_MODE, EraserMode.PIXEL.name) ?: EraserMode.PIXEL.name
+        val eraserMode = try { EraserMode.valueOf(eraserModeStr) } catch (e: Exception) { EraserMode.PIXEL }
+        val eraserSize = prefs.getFloat(KEY_DEFAULT_ERASER_SIZE, 32f)
+
+        fun applyToCanvas(canvas: WhiteboardCanvasView) {
+            canvas.toolState.toolType = ToolType.PEN
+            canvas.toolState.penStyle = penStyle
+            canvas.toolState.strokeWidth = penSize
+            canvas.toolState.color = penColor
+            canvas.toolState.highlighterStyle = hlStyle
+            canvas.toolState.highlighterWidth = hlSize
+            canvas.toolState.highlighterColor = hlColor
+            canvas.toolState.eraserMode = eraserMode
+            canvas.toolState.eraserRadius = eraserSize
+            if (hlIsLaser) {
+                canvas.toolState.laserWidth = hlSize
+                canvas.toolState.laserColor = hlColor
+            }
+            canvas.isDualTipStylusEnabled = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
+            canvas.isPalmToEraseEnabled = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
+        }
+
+        val dualTipEnabled = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
+        splitBoardContainer.setDualTipStylusEnabled(dualTipEnabled)
+        val palmToEraseEnabled = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
+        splitBoardContainer.setPalmToEraseEnabled(palmToEraseEnabled)
+
+        topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
+        updateTopToolbarPosition(topToolbarSide, animate = false)
+
+        toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
+        applyToolbarScale(toolbarScale)
+
+        timerScale = prefs.getFloat(KEY_TIMER_SCALE, 1.0f)
+        activeTimerView?.applyScale(timerScale)
+
+        applyToCanvas(splitBoardContainer.getActiveCanvas())
+        syncUnifiedToolbarState(splitBoardContainer.getActiveCanvas())
+    }
+
+    private fun updateTopToolbarPosition(side: String, animate: Boolean = false) {
+        topToolbarSide = if (side == "right") "right" else "left"
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_TOP_TOOLBAR_SIDE, topToolbarSide).apply()
+
+        val dm = resources.displayMetrics
+        val margin = (12 * dm.density).toInt()
+        val topMargin = (8 * dm.density).toInt()
+
+        fun applyGravityDirectly() {
+            val params = llGlobalToolbar.layoutParams as FrameLayout.LayoutParams
+            if (topToolbarSide == "left") {
+                params.gravity = Gravity.TOP or Gravity.START
+                params.marginStart = margin
+                params.marginEnd = 0
+            } else {
+                params.gravity = Gravity.TOP or Gravity.END
+                params.marginStart = 0
+                params.marginEnd = margin
+            }
+            params.topMargin = topMargin
+            llGlobalToolbar.layoutParams = params
+            llGlobalToolbar.translationX = 0f
+            llGlobalToolbar.translationY = 0f
+
+            llGlobalToolbar.post {
+                llGlobalToolbar.pivotX = if (topToolbarSide == "right") llGlobalToolbar.width.toFloat() else 0f
+                llGlobalToolbar.pivotY = 0f
+                llGlobalToolbar.scaleX = toolbarScale
+                llGlobalToolbar.scaleY = toolbarScale
+
+                // Re-clamp active floating windows so docked toolbar never overlaps them
+                activeTimerView?.let { timer ->
+                    val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(timer, timer.width * timer.scaleX, timer.height * timer.scaleY)
+                    timer.x = timer.x.coerceIn(bounds.minX, bounds.maxX)
+                    timer.y = timer.y.coerceIn(bounds.minY, bounds.maxY)
+                }
+                for (b in activeBrowsers) {
+                    val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(b, b.width.toFloat(), b.height.toFloat())
+                    b.x = b.x.coerceIn(bounds.minX, bounds.maxX)
+                    b.y = b.y.coerceIn(bounds.minY, bounds.maxY)
+                }
+                activeScoreboardView?.let { sb ->
+                    val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(sb, sb.width.toFloat(), sb.height.toFloat())
+                    sb.x = sb.x.coerceIn(bounds.minX, bounds.maxX)
+                    sb.y = sb.y.coerceIn(bounds.minY, bounds.maxY)
+                }
+            }
+        }
+
+        if (animate && llGlobalToolbar.isAttachedToWindow && llGlobalToolbar.width > 0) {
+            val screenWidth = dm.widthPixels
+            val targetX = if (topToolbarSide == "left") {
+                margin.toFloat()
+            } else {
+                (screenWidth - llGlobalToolbar.width - margin).toFloat()
+            }
+            val targetY = topMargin.toFloat()
+
+            llGlobalToolbar.animate()
+                .x(targetX)
+                .y(targetY)
+                .setDuration(240)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction {
+                    applyGravityDirectly()
+                }
+                .start()
+        } else {
+            applyGravityDirectly()
+        }
+    }
+
+    private fun applyToolbarScale(scale: Float) {
+        toolbarScale = scale.coerceIn(0.40f, 1.45f)
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_TOOLBAR_SCALE, toolbarScale).apply()
+
+        llGlobalToolbar.post {
+            llGlobalToolbar.pivotX = if (topToolbarSide == "right") llGlobalToolbar.width.toFloat() else 0f
+            llGlobalToolbar.pivotY = 0f
+            llGlobalToolbar.scaleX = toolbarScale
+            llGlobalToolbar.scaleY = toolbarScale
+        }
+
+        llSplitTopToolbar.post {
+            llSplitTopToolbar.pivotX = llSplitTopToolbar.width / 2f
+            llSplitTopToolbar.pivotY = 0f
+            llSplitTopToolbar.scaleX = toolbarScale
+            llSplitTopToolbar.scaleY = toolbarScale
+        }
+
+        llUnifiedBottomToolbar.post {
+            llUnifiedBottomToolbar.pivotX = llUnifiedBottomToolbar.width / 2f
+            llUnifiedBottomToolbar.pivotY = llUnifiedBottomToolbar.height.toFloat()
+            llUnifiedBottomToolbar.scaleX = toolbarScale
+            llUnifiedBottomToolbar.scaleY = toolbarScale
+        }
+
+        splitBoardContainer.setToolbarsScale(toolbarScale)
+    }
+
+    private fun saveThemePreferences(color: Int, pattern: PatternType) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_BG_COLOR, color)
+            .putString(KEY_PATTERN_TYPE, pattern.name)
+            .apply()
+    }
+
+    private fun hideSystemUI() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun setupToolbarDrag() {
+        var startRawX = 0f
+        var startRawY = 0f
+        var initialViewX = 0f
+        var initialViewY = 0f
+        var isDragging = false
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+
+        val dragListener = View.OnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startRawX = event.rawX
+                    startRawY = event.rawY
+                    initialViewX = llGlobalToolbar.x
+                    initialViewY = llGlobalToolbar.y
+                    isDragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - startRawX
+                    val dy = event.rawY - startRawY
+                    if (!isDragging && kotlin.math.hypot(dx, dy) > touchSlop) {
+                        isDragging = true
+                        llGlobalToolbar.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (isDragging) {
+                        val screenWidth = resources.displayMetrics.widthPixels
+                        val screenHeight = resources.displayMetrics.heightPixels
+                        val maxMarginX = (screenWidth - llGlobalToolbar.width).toFloat()
+                        val maxMarginY = (screenHeight - llGlobalToolbar.height).toFloat()
+
+                        llGlobalToolbar.x = (initialViewX + dx).coerceIn(0f, maxMarginX)
+                        llGlobalToolbar.y = (initialViewY + dy).coerceIn(0f, maxMarginY)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (isDragging) {
+                        val screenWidth = resources.displayMetrics.widthPixels
+                        val centerX = llGlobalToolbar.x + (llGlobalToolbar.width / 2f)
+                        val targetSide = if (centerX < screenWidth / 2f) "left" else "right"
+                        updateTopToolbarPosition(targetSide, animate = true)
+                    }
+                    isDragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+
+        ivGlobalToolbarDragHandle.setOnTouchListener(dragListener)
+        ivGlobalToolbarDragHandleBottom.setOnTouchListener(dragListener)
+    }
+
+    private fun initViews() {
+        splitBoardContainer = findViewById(R.id.splitBoardContainer)
+        flFloating3DContainer = findViewById(R.id.flFloating3DContainer)
+        flFloatingBrowserContainer = findViewById(R.id.flFloatingBrowserContainer)
+        flFloatingTimerContainer = findViewById(R.id.flFloatingTimerContainer)
+        flFloatingScoreboardContainer = findViewById(R.id.flFloatingScoreboardContainer)
+        flSplashScreenOverlay = findViewById(R.id.flSplashScreenOverlay)
+        ivSplashLogo = findViewById(R.id.ivSplashLogo)
+
+        // Top Full Toolbar (Vertical Dock)
+        llGlobalToolbar = findViewById(R.id.llGlobalToolbar)
+        ivGlobalToolbarDragHandle = findViewById(R.id.ivGlobalToolbarDragHandle)
+        ivGlobalToolbarDragHandleBottom = findViewById(R.id.ivGlobalToolbarDragHandleBottom)
+
+        // Top Split Toolbar
+        llSplitTopToolbar = findViewById(R.id.llSplitTopToolbar)
+        btnSplitModeSelect = findViewById(R.id.btnSplitModeSelect)
+        tvSplitModeTitle = findViewById(R.id.tvSplitModeTitle)
+        btnSplitBrowserMenu = findViewById(R.id.btnSplitBrowserMenu)
+        btnSplitToolbarsToggle = findViewById(R.id.btnSplitToolbarsToggle)
+        tvSplitToolbarsStatus = findViewById(R.id.tvSplitToolbarsStatus)
+        ivSplitToolbarsIcon = findViewById(R.id.ivSplitToolbarsIcon)
+        btnSplitActiveZoneToggle = findViewById(R.id.btnSplitActiveZoneToggle)
+        btnSplitTemplates = findViewById(R.id.btnSplitTemplates)
+        btnSplitPanZoom = findViewById(R.id.btnSplitPanZoom)
+        btnSplitClearAll = findViewById(R.id.btnSplitClearAll)
+        btnSplitExitToFull = findViewById(R.id.btnSplitExitToFull)
+
+        // Unified Bottom Toolbar
+        llUnifiedBottomToolbar = findViewById(R.id.llUnifiedBottomToolbar)
+        tvUnifiedActiveZoneBadge = findViewById(R.id.tvUnifiedActiveZoneBadge)
+        btnUnifiedPen = findViewById(R.id.btnUnifiedPen)
+        viewUnifiedColorDot = findViewById(R.id.viewUnifiedColorDot)
+        btnUnifiedHighlighter = findViewById(R.id.btnUnifiedHighlighter)
+        btnUnifiedEraser = findViewById(R.id.btnUnifiedEraser)
+        btnUnifiedShapes = findViewById(R.id.btnUnifiedShapes)
+        btnUnifiedHand = findViewById(R.id.btnUnifiedHand)
+        btnUnifiedElements = findViewById(R.id.btnUnifiedElements)
+        btnUnifiedUndo = findViewById(R.id.btnUnifiedUndo)
+        btnUnifiedRedo = findViewById(R.id.btnUnifiedRedo)
+        btnUnifiedClear = findViewById(R.id.btnUnifiedClear)
+        viewUnifiedSplitDivider = findViewById(R.id.viewUnifiedSplitDivider)
+        btnUnifiedToolbarsToggle = findViewById(R.id.btnUnifiedToolbarsToggle)
+
+        // PDF Controls
+        llPdfControls = findViewById(R.id.llPdfControls)
+        tvPdfPageIndicator = findViewById(R.id.tvPdfPageIndicator)
+        btnPdfPrev = findViewById(R.id.btnPdfPrev)
+        btnPdfNext = findViewById(R.id.btnPdfNext)
+        btnPdfClose = findViewById(R.id.btnPdfClose)
+
+        // Bottom Right Zoom Controls
+        llBottomRightZoomControls = findViewById(R.id.llBottomRightZoomControls)
+        btnZoomCollapse = findViewById(R.id.btnZoomCollapse)
+        btnZoomOut = findViewById(R.id.btnZoomOut)
+        tvZoomPercent = findViewById(R.id.tvZoomPercent)
+        btnZoomIn = findViewById(R.id.btnZoomIn)
+        btnZoomReset = findViewById(R.id.btnZoomReset)
+        llZoomUnhideOption = findViewById(R.id.llZoomUnhideOption)
+        btnZoomLogo = findViewById(R.id.btnZoomLogo)
+        btnZoomExpand = findViewById(R.id.btnZoomExpand)
+    }
+
+    private fun setupListeners() {
+        setupToolbarDrag()
+
+        // --- Full Screen Top Toolbar Listeners ---
+        findViewById<ImageButton>(R.id.btnGlobalSplit).setOnClickListener { v ->
+            showSplitModeSelector(v)
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalTemplates).setOnClickListener {
+            showTemplateDialog()
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalBrowser).setOnClickListener {
+            openFloatingBrowser(null)
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalTimer).setOnClickListener {
+            toggleFloatingTimer()
+        }
+
+        val btnScoreboard = findViewById<ImageButton>(R.id.btnGlobalScoreboard)
+        btnScoreboard.setOnClickListener {
+            if (ScoreboardManager.mode == ScoreboardMode.SEPARATE) {
+                closeAllScoreboards()
+            } else {
+                showSeparateScoreboards()
+            }
+        }
+        btnScoreboard.setOnLongClickListener { v ->
+            showScoreboardMenu(v)
+            true
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalPdf).setOnClickListener {
+            openPdfLauncher.launch("application/pdf")
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalExport).setOnClickListener {
+            saveWhiteboardImage()
+        }
+
+        findViewById<ImageButton>(R.id.btnGlobalSettings).setOnClickListener {
+            showSettingsDialog()
+        }
+
+        // --- Split Screen Top Toolbar Listeners ---
+        btnSplitModeSelect.setOnClickListener { v ->
+            showSplitModeSelector(v)
+        }
+
+        btnSplitBrowserMenu.setOnClickListener { v ->
+            showSplitBrowserMenu(v)
+        }
+
+        btnSplitToolbarsToggle.setOnClickListener {
+            toggleSeparateToolbars()
+        }
+
+        btnSplitActiveZoneToggle.setOnClickListener {
+            val count = splitBoardContainer.getVisibleZoneCount()
+            val nextZone = (splitBoardContainer.activeZoneIndex + 1) % count
+            splitBoardContainer.setActiveZone(nextZone)
+        }
+
+        btnSplitTemplates.setOnClickListener {
+            showTemplateDialog()
+        }
+
+        findViewById<ImageButton>(R.id.btnSplitTimer).setOnClickListener {
+            toggleFloatingTimer()
+        }
+
+        val btnSplitScoreboard = findViewById<ImageButton>(R.id.btnSplitScoreboard)
+        btnSplitScoreboard.setOnClickListener {
+            if (ScoreboardManager.mode == ScoreboardMode.SEPARATE) {
+                closeAllScoreboards()
+            } else {
+                showSeparateScoreboards()
+            }
+        }
+        btnSplitScoreboard.setOnLongClickListener { v ->
+            showScoreboardMenu(v)
+            true
+        }
+
+        splitBoardContainer.onScoreboardModeChangeRequested = { mode ->
+            when (mode) {
+                ScoreboardMode.UNIFIED -> showUnifiedScoreboard()
+                ScoreboardMode.SEPARATE -> showSeparateScoreboards()
+                ScoreboardMode.OFF -> closeAllScoreboards()
+            }
+        }
+
+        btnSplitPanZoom.setOnClickListener {
+            togglePanZoom(splitBoardContainer.getActiveCanvas())
+        }
+
+        btnSplitClearAll.setOnClickListener { v ->
+            val popup = PopupMenu(this, v)
+            val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
+            popup.menu.add(0, 1, 0, "Clear Active Zone ($activeZoneNum)")
+            popup.menu.add(0, 2, 1, "Clear All Split Zones")
+            popup.setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> {
+                        splitBoardContainer.getActiveCanvas().clearCanvas()
+                        Toast.makeText(this, "Zone $activeZoneNum cleared", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> {
+                        for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                            splitBoardContainer.getCanvasForZone(i).clearCanvas()
+                        }
+                        Toast.makeText(this, "All split zones cleared", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                true
+            }
+            popup.show()
+        }
+
+        btnSplitExitToFull.setOnClickListener {
+            splitBoardContainer.setSplitMode(SplitMode.FULL_SCREEN)
+            updateLayoutForSplitMode(SplitMode.FULL_SCREEN)
+            Toast.makeText(this, "Exited to Full Canvas", Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<ImageButton>(R.id.btnSplitSettings).setOnClickListener {
+            showSettingsDialog()
+        }
+
+        // --- SplitBoardContainer Callbacks ---
+        splitBoardContainer.onActiveZoneChanged = { zoneIdx, canvas ->
+            val zoneLabel = "Zone ${zoneIdx + 1}"
+            tvUnifiedActiveZoneBadge.text = "Z${zoneIdx + 1}"
+            btnSplitActiveZoneToggle.text = "🎯 Z${zoneIdx + 1}"
+            syncUnifiedToolbarState(canvas)
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            canvas.onZoomChangeListener = { factor ->
+                updateZoomPercentDisplay(factor)
+            }
+        }
+
+        splitBoardContainer.onSearchRequested = { targetCanvas ->
+            showElementsOptionPicker()
+        }
+
+        splitBoardContainer.onColorPickerRequested = { targetCanvas ->
+            showColorPickerDialog(targetCanvas)
+        }
+        splitBoardContainer.onPenCustomizeRequested = { targetCanvas ->
+            showPenCustomizerDialog(targetCanvas)
+        }
+        splitBoardContainer.onHighlighterCustomizeRequested = { targetCanvas ->
+            showHighlighterCustomizerDialog(targetCanvas)
+        }
+        splitBoardContainer.onEraserCustomizeRequested = { targetCanvas ->
+            showEraserCustomizerDialog(targetCanvas)
+        }
+        splitBoardContainer.onShapeCustomizeRequested = { targetCanvas ->
+            showShapeCustomizerDialog(targetCanvas)
+        }
+        splitBoardContainer.scoreboardOverlayHost = flFloatingScoreboardContainer
+        splitBoardContainer.onCustomColorWheelRequested = { initialColor, title, anchorX, onColorSelected ->
+            showCustomColorWheelDialog(initialColor, title, anchorX, onColorSelected)
+        }
+
+        // --- Unified Bottom Toolbar Listeners ---
+        btnUnifiedPen.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            if (canvas.toolState.toolType == ToolType.PEN) {
+                showPenCustomizerDialog(canvas)
+            } else {
+                canvas.toolState.toolType = ToolType.PEN
+                syncUnifiedToolbarState(canvas)
+            }
+        }
+
+        btnUnifiedPen.setOnLongClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.toolState.toolType = ToolType.PEN
+            syncUnifiedToolbarState(canvas)
+            showPenCustomizerDialog(canvas)
+            true
+        }
+
+        btnUnifiedHighlighter.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            if (canvas.toolState.toolType == ToolType.HIGHLIGHTER || canvas.toolState.toolType == ToolType.LASER_PEN) {
+                showHighlighterCustomizerDialog(canvas)
+            } else {
+                canvas.toolState.toolType = ToolType.HIGHLIGHTER
+                syncUnifiedToolbarState(canvas)
+            }
+        }
+
+        btnUnifiedHighlighter.setOnLongClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            if (canvas.toolState.toolType != ToolType.HIGHLIGHTER && canvas.toolState.toolType != ToolType.LASER_PEN) {
+                canvas.toolState.toolType = ToolType.HIGHLIGHTER
+            }
+            syncUnifiedToolbarState(canvas)
+            showHighlighterCustomizerDialog(canvas)
+            true
+        }
+
+        btnUnifiedEraser.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            if (canvas.toolState.toolType == ToolType.ERASER_STROKE || canvas.toolState.toolType == ToolType.ERASER_AREA) {
+                showEraserCustomizerDialog(canvas)
+            } else {
+                canvas.toolState.toolType = ToolType.ERASER_STROKE
+                syncUnifiedToolbarState(canvas)
+            }
+        }
+
+        btnUnifiedEraser.setOnLongClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.toolState.toolType = ToolType.ERASER_STROKE
+            syncUnifiedToolbarState(canvas)
+            showEraserCustomizerDialog(canvas)
+            true
+        }
+
+        viewUnifiedColorDot.setOnClickListener {
+            showColorPickerDialog(splitBoardContainer.getActiveCanvas())
+        }
+
+        viewUnifiedColorDot.setOnLongClickListener {
+            showColorPickerDialog(splitBoardContainer.getActiveCanvas())
+            true
+        }
+
+        btnUnifiedShapes.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            if (canvas.toolState.toolType == ToolType.SHAPE) {
+                showShapeCustomizerDialog(canvas)
+            } else {
+                canvas.toolState.toolType = ToolType.SHAPE
+                if (canvas.toolState.shapeType == ShapeType.NONE) {
+                    canvas.toolState.shapeType = ShapeType.RECTANGLE
+                }
+                syncUnifiedToolbarState(canvas)
+                showShapeCustomizerDialog(canvas)
+            }
+        }
+        btnUnifiedShapes.setOnLongClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.toolState.toolType = ToolType.SHAPE
+            if (canvas.toolState.shapeType == ShapeType.NONE) {
+                canvas.toolState.shapeType = ShapeType.RECTANGLE
+            }
+            syncUnifiedToolbarState(canvas)
+            showShapeCustomizerDialog(canvas)
+            true
+        }
+
+        btnUnifiedHand.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            val now = System.currentTimeMillis()
+            val isCurrentlyHandOrLasso = (canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT)
+
+            if (now - lastHandClickTime < 320L) {
+                // Double click: switch between Hand / Pan and Lasso Select
+                pendingHandSingleClickRunnable?.let { handDoubleClickHandler.removeCallbacks(it) }
+                pendingHandSingleClickRunnable = null
+                lastHandClickTime = 0L
+
+                if (currentHandToolType == ToolType.LASSO_SELECT) {
+                    currentHandToolType = ToolType.PAN_ZOOM
+                    canvas.toolState.toolType = ToolType.PAN_ZOOM
+                    canvas.clearSelection()
+                    btnUnifiedHand.setImageResource(R.drawable.ic_hand)
+                    Toast.makeText(this, "Hand / Pan", Toast.LENGTH_SHORT).show()
+                } else {
+                    currentHandToolType = ToolType.LASSO_SELECT
+                    canvas.toolState.toolType = ToolType.LASSO_SELECT
+                    btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
+                    Toast.makeText(this, "Lasso Select", Toast.LENGTH_SHORT).show()
+                }
+                syncUnifiedToolbarState(canvas)
+            } else {
+                lastHandClickTime = now
+                if (isCurrentlyHandOrLasso) {
+                    // Wait briefly to differentiate single-click from double-click
+                    pendingHandSingleClickRunnable?.let { handDoubleClickHandler.removeCallbacks(it) }
+                    val runnable = Runnable {
+                        if (canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT) {
+                            canvas.toolState.toolType = ToolType.PEN
+                            canvas.clearSelection()
+                            syncUnifiedToolbarState(canvas)
+                        }
+                    }
+                    pendingHandSingleClickRunnable = runnable
+                    handDoubleClickHandler.postDelayed(runnable, 220L)
+                } else {
+                    // Immediately activate current hand tool
+                    canvas.toolState.toolType = currentHandToolType
+                    btnUnifiedHand.setImageResource(
+                        if (currentHandToolType == ToolType.LASSO_SELECT) R.drawable.ic_lasso else R.drawable.ic_hand
+                    )
+                    syncUnifiedToolbarState(canvas)
+                }
+            }
+        }
+
+        btnUnifiedHand.setOnLongClickListener {
+            showHandToolsPopup(btnUnifiedHand)
+            true
+        }
+
+        btnUnifiedElements.setOnClickListener {
+            showElementsOptionPicker()
+        }
+
+        btnUnifiedUndo.setOnClickListener {
+            splitBoardContainer.getActiveCanvas().undo()
+        }
+
+        btnUnifiedRedo.setOnClickListener {
+            splitBoardContainer.getActiveCanvas().redo()
+        }
+
+        btnUnifiedClear.setOnClickListener {
+            splitBoardContainer.getActiveCanvas().clearCanvas()
+        }
+
+        btnUnifiedToolbarsToggle.setOnClickListener {
+            toggleSeparateToolbars()
+        }
+
+        // --- PDF Controls ---
+        btnPdfPrev.setOnClickListener {
+            if (pdfHelper.previousPage()) updatePdfDisplay()
+        }
+
+        btnPdfNext.setOnClickListener {
+            if (pdfHelper.nextPage()) updatePdfDisplay()
+        }
+
+        btnPdfClose.setOnClickListener {
+            pdfHelper.close()
+            llPdfControls.visibility = View.GONE
+            splitBoardContainer.getActiveCanvas().pdfBitmap = null
+            splitBoardContainer.getActiveCanvas().invalidate()
+        }
+
+        setupTooltips()
+        setupZoomControls()
+    }
+
+    private fun showSplitModeSelector(anchor: View) {
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_split_mode, null)
+        val menuWidth = (144 * resources.displayMetrics.density).toInt()
+        val popupWindow = PopupWindow(
+            popupView,
+            menuWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 20f * resources.displayMetrics.density
+        }
+
+        // Highlight currently active split mode
+        val currentMode = splitBoardContainer.splitMode
+        val ivCheckSplitFull = popupView.findViewById<ImageView>(R.id.ivCheckSplitFull)
+        val ivCheckSplit2 = popupView.findViewById<ImageView>(R.id.ivCheckSplit2)
+        val ivCheckSplit3 = popupView.findViewById<ImageView>(R.id.ivCheckSplit3)
+        val ivCheckSplit4 = popupView.findViewById<ImageView>(R.id.ivCheckSplit4)
+
+        ivCheckSplitFull.visibility = if (currentMode == SplitMode.FULL_SCREEN) View.VISIBLE else View.INVISIBLE
+        ivCheckSplit2.visibility = if (currentMode == SplitMode.SPLIT_2) View.VISIBLE else View.INVISIBLE
+        ivCheckSplit3.visibility = if (currentMode == SplitMode.SPLIT_3) View.VISIBLE else View.INVISIBLE
+        ivCheckSplit4.visibility = if (currentMode == SplitMode.SPLIT_4) View.VISIBLE else View.INVISIBLE
+
+        fun selectMode(mode: SplitMode) {
+            splitBoardContainer.setSplitMode(mode)
+            updateLayoutForSplitMode(mode)
+            popupWindow.dismiss()
+        }
+
+        popupView.findViewById<View>(R.id.btnSplitModeFull).setOnClickListener {
+            selectMode(SplitMode.FULL_SCREEN)
+        }
+        popupView.findViewById<View>(R.id.btnSplitMode2).setOnClickListener {
+            selectMode(SplitMode.SPLIT_2)
+        }
+        popupView.findViewById<View>(R.id.btnSplitMode3).setOnClickListener {
+            selectMode(SplitMode.SPLIT_3)
+        }
+        popupView.findViewById<View>(R.id.btnSplitMode4).setOnClickListener {
+            selectMode(SplitMode.SPLIT_4)
+        }
+
+        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+            val xOffset = if (topToolbarSide == "left") {
+                anchor.width + (8 * resources.displayMetrics.density).toInt()
+            } else {
+                -menuWidth - (8 * resources.displayMetrics.density).toInt()
+            }
+            popupWindow.showAsDropDown(anchor, xOffset, -anchor.height)
+        } else {
+            val yOffset = (4 * resources.displayMetrics.density).toInt()
+            popupWindow.showAsDropDown(anchor, 0, yOffset)
+        }
+    }
+
+    private fun setupZoomControls() {
+        val currentCanvas = splitBoardContainer.getActiveCanvas()
+        updateZoomPercentDisplay(currentCanvas.getZoomFactor())
+        currentCanvas.onZoomChangeListener = { factor ->
+            updateZoomPercentDisplay(factor)
+        }
+
+        btnZoomOut.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.zoomOut(1.2f)
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+        }
+
+        btnZoomIn.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.zoomIn(1.2f)
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+        }
+
+        btnZoomReset.setOnClickListener {
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.resetView()
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+        }
+
+        tvZoomPercent.setOnClickListener { v ->
+            showZoomPresetsMenu(v)
+        }
+
+        // Direct tap on collapse chevron button
+        btnZoomCollapse.setOnClickListener {
+            hideZoomControls()
+        }
+
+        // Swipe left or moved to corner triggers hide
+        llBottomRightZoomControls.onHideRequested = {
+            hideZoomControls()
+        }
+
+        // Expand button (<): expands full zoom options bar
+        btnZoomExpand.setOnClickListener {
+            unhideZoomControls()
+        }
+
+        // Logo button (Pan & Zoom tool): activates zoom / pan mode on canvas
+        btnZoomLogo.setOnClickListener {
+            togglePanZoom(splitBoardContainer.getActiveCanvas())
+        }
+
+        // Make the minimized zoom pill draggable
+        var unhideDownX = 0f
+        var unhideDownY = 0f
+        var unhideInitX = 0f
+        var unhideInitY = 0f
+        var isUnhideDragging = false
+
+        llZoomUnhideOption.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    unhideDownX = event.rawX
+                    unhideDownY = event.rawY
+                    unhideInitX = v.x
+                    unhideInitY = v.y
+                    isUnhideDragging = false
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - unhideDownX
+                    val dy = event.rawY - unhideDownY
+                    if (!isUnhideDragging && (abs(dx) > 10 || abs(dy) > 10)) {
+                        isUnhideDragging = true
+                    }
+                    if (isUnhideDragging) {
+                        val parentView = v.parent as? View
+                        if (parentView != null && parentView.width > 0 && parentView.height > 0) {
+                            val maxX = (parentView.width - v.width).toFloat().coerceAtLeast(0f)
+                            val maxY = (parentView.height - v.height).toFloat().coerceAtLeast(0f)
+                            v.x = (unhideInitX + dx).coerceIn(0f, maxX)
+                            v.y = (unhideInitY + dy).coerceIn(0f, maxY)
+                        }
+                        true
+                    } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (isUnhideDragging) {
+                        isUnhideDragging = false
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
+
+        // By default zoom option stays in minimized form docked at bottom-right
+        llBottomRightZoomControls.visibility = View.GONE
+        llZoomUnhideOption.visibility = View.VISIBLE
+
+        val dm = resources.displayMetrics
+        val initPillW = 68f * dm.density
+        val initPillH = 36f * dm.density
+        llZoomUnhideOption.x = (dm.widthPixels - initPillW - 24f * dm.density).coerceAtLeast(0f)
+        llZoomUnhideOption.y = (dm.heightPixels - initPillH - 14f * dm.density).coerceAtLeast(0f)
+
+        llZoomUnhideOption.post {
+            val parentView = llZoomUnhideOption.parent as? View
+            val parentW = parentView?.width?.toFloat() ?: (resources.displayMetrics.widthPixels.toFloat())
+            val parentH = parentView?.height?.toFloat() ?: (resources.displayMetrics.heightPixels.toFloat())
+            if (llZoomUnhideOption.width == 0) {
+                llZoomUnhideOption.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+            }
+            val pillW = if (llZoomUnhideOption.width > 0) llZoomUnhideOption.width.toFloat()
+                        else (llZoomUnhideOption.measuredWidth.toFloat().takeIf { it > 0 } ?: (68f * dm.density))
+            val pillH = if (llZoomUnhideOption.height > 0) llZoomUnhideOption.height.toFloat()
+                        else (llZoomUnhideOption.measuredHeight.toFloat().takeIf { it > 0 } ?: (36f * dm.density))
+            val marginEnd = 24f * dm.density
+            val marginBottom = 14f * dm.density
+            llZoomUnhideOption.x = (parentW - pillW - marginEnd).coerceAtLeast(0f)
+            llZoomUnhideOption.y = (parentH - pillH - marginBottom).coerceAtLeast(0f)
+        }
+    }
+
+    private fun hideZoomControls() {
+        if (llBottomRightZoomControls.visibility != View.VISIBLE) return
+
+        val parentView = llBottomRightZoomControls.parent as? View
+        val currentX = llBottomRightZoomControls.x
+        val currentY = llBottomRightZoomControls.y
+
+        if (parentView != null && parentView.width > 0 && parentView.height > 0) {
+            val dm = resources.displayMetrics
+            val pillW = 68f * dm.density
+            val pillH = 36f * dm.density
+            val dockX = if (currentX < parentView.width / 2) {
+                16f * dm.density
+            } else {
+                (parentView.width - pillW - (16f * dm.density)).coerceAtLeast(0f)
+            }
+            val dockY = currentY.coerceIn(
+                16f * dm.density,
+                (parentView.height - pillH - (16f * dm.density)).coerceAtLeast(0f)
+            )
+            llZoomUnhideOption.x = dockX
+            llZoomUnhideOption.y = dockY
+        }
+
+        llBottomRightZoomControls.animate()
+            .alpha(0f)
+            .scaleX(0.7f)
+            .scaleY(0.7f)
+            .setDuration(180)
+            .withEndAction {
+                llBottomRightZoomControls.visibility = View.GONE
+                llBottomRightZoomControls.alpha = 1f
+                llBottomRightZoomControls.scaleX = 1f
+                llBottomRightZoomControls.scaleY = 1f
+
+                llZoomUnhideOption.alpha = 0f
+                llZoomUnhideOption.scaleX = 0.7f
+                llZoomUnhideOption.scaleY = 0.7f
+                llZoomUnhideOption.visibility = View.VISIBLE
+                llZoomUnhideOption.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(150)
+                    .start()
+            }
+            .start()
+    }
+
+    private fun unhideZoomControls() {
+        if (llZoomUnhideOption.visibility != View.VISIBLE) return
+
+        val parentView = llBottomRightZoomControls.parent as? View
+        val unhideX = llZoomUnhideOption.x
+        val unhideY = llZoomUnhideOption.y
+
+        if (parentView != null && parentView.width > 0 && parentView.height > 0) {
+            val dm = resources.displayMetrics
+            if (llBottomRightZoomControls.width == 0) {
+                llBottomRightZoomControls.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+            }
+            val effW = if (llBottomRightZoomControls.width > 0) llBottomRightZoomControls.width.toFloat()
+                       else (llBottomRightZoomControls.measuredWidth.toFloat().takeIf { it > 0 } ?: (180f * dm.density))
+            val effH = if (llBottomRightZoomControls.height > 0) llBottomRightZoomControls.height.toFloat()
+                       else (llBottomRightZoomControls.measuredHeight.toFloat().takeIf { it > 0 } ?: (40f * dm.density))
+            val pillW = if (llZoomUnhideOption.width > 0) llZoomUnhideOption.width.toFloat() else (68f * dm.density)
+            val pillH = if (llZoomUnhideOption.height > 0) llZoomUnhideOption.height.toFloat() else (36f * dm.density)
+
+            val targetX = if (unhideX > parentView.width / 2) {
+                (unhideX + pillW - effW).coerceIn(0f, (parentView.width - effW).coerceAtLeast(0f))
+            } else {
+                unhideX.coerceIn(0f, (parentView.width - effW).coerceAtLeast(0f))
+            }
+            val targetY = (unhideY + (pillH - effH) / 2f).coerceIn(0f, (parentView.height.toFloat() - effH).coerceAtLeast(0f))
+            llBottomRightZoomControls.x = targetX
+            llBottomRightZoomControls.y = targetY
+        }
+
+        llZoomUnhideOption.animate()
+            .alpha(0f)
+            .scaleX(0.7f)
+            .scaleY(0.7f)
+            .setDuration(150)
+            .withEndAction {
+                llZoomUnhideOption.visibility = View.GONE
+                llZoomUnhideOption.alpha = 1f
+                llZoomUnhideOption.scaleX = 1f
+                llZoomUnhideOption.scaleY = 1f
+
+                llBottomRightZoomControls.alpha = 0f
+                llBottomRightZoomControls.scaleX = 0.7f
+                llBottomRightZoomControls.scaleY = 0.7f
+                llBottomRightZoomControls.visibility = View.VISIBLE
+                llBottomRightZoomControls.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180)
+                    .start()
+            }
+            .start()
+    }
+
+    private fun updateZoomPercentDisplay(factor: Float) {
+        val percent = (factor * 100).toInt()
+        tvZoomPercent.text = "$percent%"
+    }
+
+    private fun showZoomPresetsMenu(anchor: View) {
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_zoom_presets, null)
+        val menuWidth = (148 * resources.displayMetrics.density).toInt()
+        val popupWindow = PopupWindow(
+            popupView,
+            menuWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 20f * resources.displayMetrics.density
+        }
+
+        val canvas = splitBoardContainer.getActiveCanvas()
+        val currentFactor = canvas.getZoomFactor()
+        val percent = (currentFactor * 100).toInt()
+
+        val ivCheckZoom50 = popupView.findViewById<ImageView>(R.id.ivCheckZoom50)
+        val ivCheckZoom75 = popupView.findViewById<ImageView>(R.id.ivCheckZoom75)
+        val ivCheckZoom100 = popupView.findViewById<ImageView>(R.id.ivCheckZoom100)
+        val ivCheckZoom150 = popupView.findViewById<ImageView>(R.id.ivCheckZoom150)
+        val ivCheckZoom200 = popupView.findViewById<ImageView>(R.id.ivCheckZoom200)
+
+        ivCheckZoom50.visibility = if (percent == 50) View.VISIBLE else View.INVISIBLE
+        ivCheckZoom75.visibility = if (percent == 75) View.VISIBLE else View.INVISIBLE
+        ivCheckZoom100.visibility = if (percent == 100) View.VISIBLE else View.INVISIBLE
+        ivCheckZoom150.visibility = if (percent == 150) View.VISIBLE else View.INVISIBLE
+        ivCheckZoom200.visibility = if (percent == 200) View.VISIBLE else View.INVISIBLE
+
+        fun applyZoom(targetFactor: Float) {
+            canvas.setZoomFactor(targetFactor)
+            updateZoomPercentDisplay(targetFactor)
+            popupWindow.dismiss()
+        }
+
+        popupView.findViewById<View>(R.id.btnZoom50).setOnClickListener { applyZoom(0.5f) }
+        popupView.findViewById<View>(R.id.btnZoom75).setOnClickListener { applyZoom(0.75f) }
+        popupView.findViewById<View>(R.id.btnZoom100).setOnClickListener {
+            canvas.resetView()
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            popupWindow.dismiss()
+        }
+        popupView.findViewById<View>(R.id.btnZoom150).setOnClickListener { applyZoom(1.5f) }
+        popupView.findViewById<View>(R.id.btnZoom200).setOnClickListener { applyZoom(2.0f) }
+        popupView.findViewById<View>(R.id.btnZoomFit).setOnClickListener {
+            canvas.fitContentToScreen()
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            popupWindow.dismiss()
+        }
+
+        popupView.measure(
+            View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val xOffset = -((menuWidth - anchor.width) / 2)
+        val yOffset = -(popupView.measuredHeight + (10 * resources.displayMetrics.density).toInt())
+        popupWindow.showAsDropDown(anchor, xOffset, yOffset)
+    }
+
+    private fun showSplitBrowserMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
+        val visibleZones = splitBoardContainer.getVisibleZoneCount()
+
+        popup.menu.add(0, 100, 0, "🌐 Browser for Active Zone ($activeZoneNum)")
+        for (i in 0 until visibleZones) {
+            val label = when (visibleZones) {
+                2 -> if (i == 0) "Zone 1 (Left)" else "Zone 2 (Right)"
+                3 -> when (i) {
+                    0 -> "Zone 1 (Left)"
+                    1 -> "Zone 2 (Middle)"
+                    else -> "Zone 3 (Right)"
+                }
+                4 -> when (i) {
+                    0 -> "Zone 1 (Col 1)"
+                    1 -> "Zone 2 (Col 2)"
+                    2 -> "Zone 3 (Col 3)"
+                    else -> "Zone 4 (Col 4)"
+                }
+                else -> "Zone ${i + 1}"
+            }
+            popup.menu.add(0, i + 1, i + 1, "🌐 Open Browser for $label")
+        }
+        popup.menu.add(0, 999, visibleZones + 2, "➕ Open Another Floating Browser")
+
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                100 -> openFloatingBrowser(splitBoardContainer.activeZoneIndex)
+                999 -> openFloatingBrowser(splitBoardContainer.activeZoneIndex)
+                else -> {
+                    val zoneIdx = item.itemId - 1
+                    if (zoneIdx in 0 until visibleZones) {
+                        openFloatingBrowser(zoneIdx)
+                    }
+                }
+            }
+            true
+        }
+        popup.show()
+    }
+
+    /**
+     * Spawns a dedicated draggable, resizable FloatingBrowserView instance
+     * bound to a specific split-screen zone. Multiple browsers can run at once!
+     */
+    fun openFloatingBrowser(targetZoneIndex: Int?) {
+        val zoneIdx = targetZoneIndex ?: splitBoardContainer.activeZoneIndex
+        val targetCanvas = splitBoardContainer.getCanvasForZone(zoneIdx)
+        val zoneName = "Zone ${zoneIdx + 1}"
+
+        val browser = FloatingBrowserView(this)
+        browser.setTargetZone(zoneName)
+
+        val dm = resources.displayMetrics
+        val screenW = dm.widthPixels
+        val screenH = dm.heightPixels
+
+        // Dynamic positioning so multiple browsers for each split screen don't overlap!
+        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+            val offset = (activeBrowsers.size * 20 * dm.density).toInt()
+
+            // Calculate height so it stops cleanly above bottom toolbar with zero overlap
+            val bottomToolbar = findViewById<View>(R.id.llUnifiedBottomToolbar)
+            val tbBottomTop = if (bottomToolbar != null && bottomToolbar.y > 0) bottomToolbar.y else (screenH - 72f * dm.density)
+            val startY = 12f * dm.density
+            val maxAllowedHeight = (tbBottomTop - startY - (12f * dm.density)).toInt()
+
+            val browserW = (screenW * 0.36f).toInt().coerceIn((290 * dm.density).toInt(), (480 * dm.density).toInt())
+            val browserH = (maxAllowedHeight * 0.96f).toInt().coerceIn((200 * dm.density).toInt(), maxAllowedHeight)
+            browser.setCustomDimensions(browserW, browserH)
+
+            // Add view to container first so its parent and root view hierarchy are established
+            flFloatingBrowserContainer.addView(browser)
+
+            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(browser, browserW.toFloat(), browserH.toFloat())
+
+            // Clean dock to the right of left toolbar with a tight, neat gap (6dp) so there is not too much gap
+            val globalToolbar = findViewById<View>(R.id.llGlobalToolbar)
+            val tbRightRel = if (globalToolbar != null && globalToolbar.visibility == View.VISIBLE) {
+                val tbScaleX = if (globalToolbar.scaleX > 0) globalToolbar.scaleX else 1.0f
+                val w = if (globalToolbar.width > 0) globalToolbar.width.toFloat() else (44f * dm.density)
+                globalToolbar.x + (w * tbScaleX)
+            } else {
+                72f * dm.density
+            }
+            val startX = maxOf(bounds.minX, tbRightRel + (6f * dm.density))
+
+            browser.x = (startX + offset).coerceAtMost(bounds.maxX)
+            browser.y = (startY + offset).coerceIn(bounds.minY, bounds.maxY)
+        } else {
+            val browserW = when (splitBoardContainer.splitMode) {
+                SplitMode.SPLIT_4 -> (screenW * 0.26f).toInt()
+                SplitMode.SPLIT_3 -> (screenW * 0.28f).toInt()
+                else -> (screenW * 0.32f).toInt()
+            }
+            val browserH = (screenH * 0.84f).toInt()
+            browser.setCustomDimensions(browserW, browserH)
+
+            flFloatingBrowserContainer.addView(browser)
+
+            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(browser, browserW.toFloat(), browserH.toFloat())
+
+            when (zoneIdx) {
+                0 -> {
+                    browser.x = bounds.minX
+                    browser.y = (screenH * 0.12f).coerceIn(bounds.minY, bounds.maxY)
+                }
+                1 -> {
+                    val targetX = if (splitBoardContainer.splitMode == SplitMode.SPLIT_4) screenW * 0.26f else screenW * 0.50f
+                    browser.x = targetX.coerceIn(bounds.minX, bounds.maxX)
+                    browser.y = (screenH * 0.12f).coerceIn(bounds.minY, bounds.maxY)
+                }
+                2 -> {
+                    val targetX = if (splitBoardContainer.splitMode == SplitMode.SPLIT_4) screenW * 0.50f else screenW * 0.58f
+                    browser.x = targetX.coerceIn(bounds.minX, bounds.maxX)
+                    browser.y = (screenH * 0.14f).coerceIn(bounds.minY, bounds.maxY)
+                }
+                3 -> {
+                    browser.x = (screenW * 0.63f).coerceIn(bounds.minX, bounds.maxX)
+                    browser.y = (screenH * 0.14f).coerceIn(bounds.minY, bounds.maxY)
+                }
+                else -> {
+                    val offset = (activeBrowsers.size * 25 * dm.density).toInt()
+                    browser.x = ((screenW * 0.1f) + offset).coerceIn(bounds.minX, bounds.maxX)
+                    browser.y = ((screenH * 0.14f) + offset).coerceIn(bounds.minY, bounds.maxY)
+                }
+            }
+        }
+
+        // Configure Maximize Bounds: Covers full canvas avoiding toolbars in single-screen,
+        // or covers exact zone full screen in split-screen mode
+        browser.onMaximizeBoundsProvider = {
+            val dMetrics = resources.displayMetrics
+            val sW = dMetrics.widthPixels.toFloat()
+            val sH = dMetrics.heightPixels.toFloat()
+            if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+                val globalToolbar = findViewById<View>(R.id.llGlobalToolbar)
+                val bottomToolbar = findViewById<View>(R.id.llUnifiedBottomToolbar)
+
+                val isDockedLeft = if (globalToolbar != null && globalToolbar.visibility == View.VISIBLE && globalToolbar.width > 0) {
+                    val tbScaleX = if (globalToolbar.scaleX > 0) globalToolbar.scaleX else 1.0f
+                    val tbWidth = globalToolbar.width * tbScaleX
+                    (globalToolbar.x + tbWidth / 2f) < (sW / 2f)
+                } else {
+                    currentToolbarSide == "left"
+                }
+
+                val left = if (globalToolbar != null && globalToolbar.visibility == View.VISIBLE && isDockedLeft) {
+                    val tbScaleX = if (globalToolbar.scaleX > 0) globalToolbar.scaleX else 1.0f
+                    val w = if (globalToolbar.width > 0) globalToolbar.width.toFloat() else (44f * dMetrics.density)
+                    globalToolbar.x + (w * tbScaleX) + (4f * dMetrics.density)
+                } else {
+                    4f * dMetrics.density
+                }
+
+                val right = if (globalToolbar != null && globalToolbar.visibility == View.VISIBLE && !isDockedLeft) {
+                    globalToolbar.x - (4f * dMetrics.density)
+                } else {
+                    sW - (4f * dMetrics.density)
+                }
+
+                val top = 4f * dMetrics.density
+
+                val bottom = if (bottomToolbar != null && bottomToolbar.visibility == View.VISIBLE && bottomToolbar.y > 0) {
+                    bottomToolbar.y - (4f * dMetrics.density)
+                } else {
+                    sH - (64f * dMetrics.density)
+                }
+
+                android.graphics.RectF(left, top, right, bottom)
+            } else {
+                val zoneBounds = splitBoardContainer.getZoneBounds(zoneIdx)
+                val splitToolbar = findViewById<View>(R.id.llSplitTopToolbar)
+                val bottomToolbar = findViewById<View>(R.id.llUnifiedBottomToolbar)
+
+                var top = zoneBounds.top + (4f * dMetrics.density)
+                if (splitToolbar != null && splitToolbar.visibility == View.VISIBLE && splitToolbar.height > 0) {
+                    val tbScaleY = if (splitToolbar.scaleY > 0) splitToolbar.scaleY else 1.0f
+                    val tbBottom = splitToolbar.y + (splitToolbar.height * tbScaleY)
+                    top = maxOf(top, tbBottom + (4f * dMetrics.density))
+                }
+
+                var bottom = zoneBounds.bottom - (4f * dMetrics.density)
+                if (bottomToolbar != null && bottomToolbar.visibility == View.VISIBLE && bottomToolbar.y > 0) {
+                    bottom = minOf(bottom, bottomToolbar.y - (4f * dMetrics.density))
+                }
+
+                android.graphics.RectF(
+                    zoneBounds.left + (4f * dMetrics.density),
+                    top,
+                    zoneBounds.right - (4f * dMetrics.density),
+                    bottom
+                )
+            }
+        }
+
+        browser.onCaptureImage = { bitmap ->
+            targetCanvas.addImageAtCenter(bitmap)
+        }
+
+        browser.onCloseListener = {
+            flFloatingBrowserContainer.removeView(browser)
+            activeBrowsers.remove(browser)
+        }
+
+        activeBrowsers.add(browser)
+    }
+
+    /**
+     * Toggles or opens the single floating, draggable, and resizable Timer/Stopwatch view.
+     * Only ONE instance exists across the app, persisting seamlessly across split screen modes.
+     */
+    fun toggleFloatingTimer() {
+        flFloatingTimerContainer.bringToFront()
+        if (activeTimerView != null) {
+            val timer = activeTimerView!!
+            if (timer.visibility == View.VISIBLE) {
+                timer.bringToFront()
+            } else {
+                timer.visibility = View.VISIBLE
+                timer.bringToFront()
+            }
+            return
+        }
+
+        val timer = FloatingTimerView(this)
+        activeTimerView = timer
+
+        val lp = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        flFloatingTimerContainer.addView(timer, lp)
+
+        // Apply saved scale
+        timer.applyScale(timerScale)
+
+        val dm = resources.displayMetrics
+        val baseSizePx = 142 * dm.density
+        val effectiveW = baseSizePx * timerScale
+        val effectiveH = baseSizePx * timerScale
+        val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(timer, effectiveW, effectiveH)
+
+        timer.x = bounds.maxX
+        timer.y = bounds.minY
+
+        timer.post {
+            val effW = (if (timer.width > 0) timer.width else (baseSizePx).toInt()) * timer.scaleX
+            val effH = (if (timer.height > 0) timer.height else (baseSizePx).toInt()) * timer.scaleY
+            val b = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(timer, effW, effH)
+            timer.x = b.maxX
+            timer.y = b.minY
+        }
+
+        timer.onCloseListener = {
+            flFloatingTimerContainer.removeView(timer)
+            activeTimerView = null
+        }
+
+        timer.onScaleChangeListener = { newScale ->
+            timerScale = newScale
+        }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val timer = activeTimerView
+            if (timer != null && timer.isResizeModeActive) {
+                val loc = IntArray(2)
+                timer.getLocationOnScreen(loc)
+                val s = timer.scaleX
+                val left = loc[0].toFloat()
+                val top = loc[1].toFloat()
+                val right = left + timer.width * s
+                val bottom = top + timer.height * s
+                if (ev.rawX < left || ev.rawX > right || ev.rawY < top || ev.rawY > bottom) {
+                    timer.hideResizeMode()
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    fun showScoreboardMenu(anchor: View) {
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_scoreboard, null)
+        val menuWidth = (144 * resources.displayMetrics.density).toInt()
+        val popupWindow = PopupWindow(
+            popupView,
+            menuWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 20f * resources.displayMetrics.density
+        }
+
+        val currentMode = ScoreboardManager.mode
+        val ivCheckSeparate = popupView.findViewById<ImageView>(R.id.ivCheckSeparate)
+        val btnMenuHideScoreboard = popupView.findViewById<View>(R.id.btnMenuHideScoreboard)
+
+        ivCheckSeparate.visibility = if (currentMode == ScoreboardMode.SEPARATE) View.VISIBLE else View.INVISIBLE
+        btnMenuHideScoreboard.visibility = if (currentMode != ScoreboardMode.OFF) View.VISIBLE else View.GONE
+
+        popupView.findViewById<View>(R.id.btnMenuModeSeparate).setOnClickListener {
+            popupWindow.dismiss()
+            if (currentMode == ScoreboardMode.SEPARATE) {
+                closeAllScoreboards()
+            } else {
+                showSeparateScoreboards()
+            }
+        }
+
+        popupView.findViewById<View>(R.id.btnMenuResetAll).setOnClickListener {
+            ScoreboardManager.resetAllScores()
+            Toast.makeText(this, "All scores reset to 0", Toast.LENGTH_SHORT).show()
+            popupWindow.dismiss()
+        }
+
+        btnMenuHideScoreboard.setOnClickListener {
+            popupWindow.dismiss()
+            closeAllScoreboards()
+        }
+
+        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+            val xOffset = if (topToolbarSide == "left") {
+                anchor.width + (8 * resources.displayMetrics.density).toInt()
+            } else {
+                -menuWidth - (8 * resources.displayMetrics.density).toInt()
+            }
+            popupWindow.showAsDropDown(anchor, xOffset, -anchor.height)
+        } else {
+            val yOffset = (4 * resources.displayMetrics.density).toInt()
+            popupWindow.showAsDropDown(anchor, 0, yOffset)
+        }
+    }
+
+    fun showUnifiedScoreboard() {
+        flFloatingScoreboardContainer.bringToFront()
+        llGlobalToolbar.bringToFront()
+        llSplitTopToolbar.bringToFront()
+        llUnifiedBottomToolbar.bringToFront()
+        llZoomUnhideOption.bringToFront()
+
+        // Turn off per-zone scoreboards
+        splitBoardContainer.setPerZoneScoreboardsVisible(false)
+        ScoreboardManager.setScoreboardMode(ScoreboardMode.UNIFIED)
+
+        val visibleZones = splitBoardContainer.getVisibleZoneCount().coerceAtLeast(2)
+
+        if (activeScoreboardView != null) {
+            val sb = activeScoreboardView!!
+            sb.visibility = View.VISIBLE
+            sb.visibleZoneCount = visibleZones
+            sb.elevation = 42f * resources.displayMetrics.density
+            sb.bringToFront()
+            sb.updateScoresDisplay()
+            return
+        }
+
+        val scoreboard = FloatingScoreboardView(this)
+        scoreboard.visibleZoneCount = visibleZones
+        scoreboard.elevation = 42f * resources.displayMetrics.density
+
+        val dm = resources.displayMetrics
+        val screenW = dm.widthPixels
+        val sbW = (320 * dm.density).toInt()
+        scoreboard.x = ((screenW - sbW) / 2f).coerceAtLeast(20f)
+        scoreboard.y = (70 * dm.density)
+
+        scoreboard.onSwitchToSeparateRequested = {
+            showSeparateScoreboards()
+        }
+
+        scoreboard.onCloseRequested = {
+            closeAllScoreboards()
+        }
+
+        activeScoreboardView = scoreboard
+        flFloatingScoreboardContainer.addView(scoreboard)
+        scoreboard.bringToFront()
+    }
+
+    fun showSeparateScoreboards() {
+        flFloatingScoreboardContainer.bringToFront()
+        llGlobalToolbar.bringToFront()
+        llSplitTopToolbar.bringToFront()
+        llUnifiedBottomToolbar.bringToFront()
+        llZoomUnhideOption.bringToFront()
+
+        // Hide unified scoreboard if open
+        if (activeScoreboardView != null) {
+            activeScoreboardView!!.visibility = View.GONE
+        }
+
+        // Mode 2 requires split screen mode. If user is in FULL_SCREEN, switch to 2-Way split automatically!
+        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+            splitBoardContainer.setSplitMode(SplitMode.SPLIT_2)
+            updateLayoutForSplitMode(SplitMode.SPLIT_2)
+        }
+
+        ScoreboardManager.setScoreboardMode(ScoreboardMode.SEPARATE)
+        splitBoardContainer.setPerZoneScoreboardsVisible(true)
+    }
+
+    fun closeAllScoreboards() {
+        ScoreboardManager.setScoreboardMode(ScoreboardMode.OFF)
+        if (activeScoreboardView != null) {
+            flFloatingScoreboardContainer.removeView(activeScoreboardView)
+            activeScoreboardView = null
+        }
+        splitBoardContainer.setPerZoneScoreboardsVisible(false)
+    }
+
+    private fun toggleSeparateToolbars() {
+        val newMode = !splitBoardContainer.showSeparateToolbars
+        splitBoardContainer.setSeparateToolbarsEnabled(newMode)
+
+        if (newMode) {
+            llUnifiedBottomToolbar.visibility = View.GONE
+            tvSplitToolbarsStatus.text = "Separate"
+            ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#38BDF8"))
+        } else {
+            llUnifiedBottomToolbar.visibility = View.VISIBLE
+            tvSplitToolbarsStatus.text = "1 Bottom"
+            ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#A78BFA"))
+        }
+    }
+
+    private fun updateLayoutForSplitMode(mode: SplitMode) {
+        if (mode == SplitMode.FULL_SCREEN) {
+            llGlobalToolbar.visibility = View.VISIBLE
+            llSplitTopToolbar.visibility = View.GONE
+
+            tvUnifiedActiveZoneBadge.visibility = View.GONE
+            viewUnifiedSplitDivider.visibility = View.GONE
+            btnUnifiedToolbarsToggle.visibility = View.GONE
+            llUnifiedBottomToolbar.visibility = View.VISIBLE
+        } else {
+            llGlobalToolbar.visibility = View.GONE
+            llSplitTopToolbar.visibility = View.VISIBLE
+
+            tvSplitModeTitle.text = when (mode) {
+                SplitMode.SPLIT_2 -> "2-Way ▾"
+                SplitMode.SPLIT_3 -> "3-Way ▾"
+                SplitMode.SPLIT_4 -> "4-Way ▾"
+                else -> "Split ▾"
+            }
+
+            tvUnifiedActiveZoneBadge.visibility = View.VISIBLE
+            tvUnifiedActiveZoneBadge.text = "Z${splitBoardContainer.activeZoneIndex + 1}"
+            btnSplitActiveZoneToggle.text = "🎯 Z${splitBoardContainer.activeZoneIndex + 1}"
+
+            viewUnifiedSplitDivider.visibility = View.VISIBLE
+            btnUnifiedToolbarsToggle.visibility = View.VISIBLE
+
+            if (splitBoardContainer.showSeparateToolbars) {
+                llUnifiedBottomToolbar.visibility = View.GONE
+                tvSplitToolbarsStatus.text = "Separate"
+                ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#38BDF8"))
+            } else {
+                llUnifiedBottomToolbar.visibility = View.VISIBLE
+                tvSplitToolbarsStatus.text = "1 Bottom"
+                ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#A78BFA"))
+            }
+        }
+
+        if (activeScoreboardView != null) {
+            val visibleCount = splitBoardContainer.getVisibleZoneCount().coerceAtLeast(2)
+            activeScoreboardView!!.visibleZoneCount = visibleCount
+            activeScoreboardView!!.updateScoresDisplay()
+        }
+
+        // Adjust floating browsers so they don't get covered by toolbars when split mode changes
+        for (b in activeBrowsers) {
+            val curW = (if (b.width > 0) b.width else (280 * resources.displayMetrics.density).toInt()).toFloat()
+            val curH = (if (b.height > 0) b.height else (360 * resources.displayMetrics.density).toInt()).toFloat()
+            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(b, curW, curH)
+            b.x = b.x.coerceIn(bounds.minX, bounds.maxX)
+            b.y = b.y.coerceIn(bounds.minY, bounds.maxY)
+        }
+
+        syncUnifiedToolbarState(splitBoardContainer.getActiveCanvas())
+    }
+
+    private fun syncUnifiedToolbarState(canvas: WhiteboardCanvasView) {
+        val activeColor = Color.parseColor("#3B82F6")
+        val inactiveColor = Color.parseColor("#94A3B8")
+
+        btnUnifiedPen.setColorFilter(if (canvas.toolState.toolType == ToolType.PEN) activeColor else inactiveColor)
+        val isHighlighter = canvas.toolState.toolType == ToolType.HIGHLIGHTER || canvas.toolState.toolType == ToolType.LASER_PEN
+        btnUnifiedHighlighter.setColorFilter(if (isHighlighter) activeColor else inactiveColor)
+        val isEraser = canvas.toolState.toolType == ToolType.ERASER_STROKE || canvas.toolState.toolType == ToolType.ERASER_AREA
+        btnUnifiedEraser.setColorFilter(if (isEraser) activeColor else inactiveColor)
+        btnUnifiedShapes.setColorFilter(if (canvas.toolState.toolType == ToolType.SHAPE) activeColor else inactiveColor)
+        val isHand = canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT
+        btnUnifiedHand.setColorFilter(if (isHand) activeColor else inactiveColor)
+        if (canvas.toolState.toolType == ToolType.LASSO_SELECT) {
+            btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
+            currentHandToolType = ToolType.LASSO_SELECT
+        } else if (canvas.toolState.toolType == ToolType.PAN_ZOOM) {
+            btnUnifiedHand.setImageResource(R.drawable.ic_hand)
+            currentHandToolType = ToolType.PAN_ZOOM
+        }
+
+        val dotStroke = if (canvas.toolState.color == Color.WHITE) Color.parseColor("#94A3B8") else Color.WHITE
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(canvas.toolState.color)
+            setStroke(2, dotStroke)
+        }
+        viewUnifiedColorDot.background = bg
+        splitBoardContainer.updateAllZoneToolbarStates()
+    }
+
+    private var settingsDialog: android.app.Dialog? = null
+
+    private fun getDarkBackgroundConfig(style: String): Pair<Int, PatternType> {
+        return when (style) {
+            "SMALL_GRID" -> Pair(Color.parseColor("#164E3D"), PatternType.SMALL_GRID)
+            "SLATE" -> Pair(Color.parseColor("#0F172A"), PatternType.NONE)
+            "DOTS" -> Pair(Color.parseColor("#0F172A"), PatternType.DOTTED)
+            "RULED" -> Pair(Color.parseColor("#164E3D"), PatternType.LINED_RULED)
+            else -> Pair(Color.parseColor("#164E3D"), PatternType.GRID)
+        }
+    }
+
+    private fun getLightBackgroundConfig(style: String): Pair<Int, PatternType> {
+        return when (style) {
+            "SMALL_GRID" -> Pair(Color.WHITE, PatternType.SMALL_GRID)
+            "GRID" -> Pair(Color.WHITE, PatternType.GRID)
+            "DOTS" -> Pair(Color.WHITE, PatternType.DOTTED)
+            "RULED" -> Pair(Color.WHITE, PatternType.LINED_NOTEBOOK_MARGIN)
+            else -> Pair(Color.WHITE, PatternType.NONE)
+        }
+    }
+
+    private fun showSettingsDialog() {
+        settingsDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        settingsDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_settings)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        // Compact 50% scale-down width (~260dp) to eliminate empty void space on right side
+        val dialogW = (260 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
+        val dialogH = (295 * dm.density).toInt().coerceAtMost((dm.heightPixels * 0.94f).toInt())
+        dialog.window?.setLayout(dialogW, dialogH)
+        val wlp = dialog.window?.attributes
+        if (topToolbarSide == "left") {
+            wlp?.gravity = Gravity.TOP or Gravity.START
+            wlp?.x = (50 * dm.density).toInt()
+        } else {
+            wlp?.gravity = Gravity.TOP or Gravity.END
+            wlp?.x = (50 * dm.density).toInt()
+        }
+        wlp?.y = (16 * dm.density).toInt()
+        wlp?.dimAmount = 0.20f
+        dialog.window?.attributes = wlp
+
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Read current saved values
+        var curTheme = prefs.getString(KEY_THEME_MODE, "dark") ?: "dark"
+        var curDarkBgStyle = prefs.getString(KEY_DEFAULT_DARK_BG_STYLE, "GRID") ?: "GRID"
+        var curLightBgStyle = prefs.getString(KEY_DEFAULT_LIGHT_BG_STYLE, "WHITE") ?: "WHITE"
+
+        val penStyleStr = prefs.getString(KEY_DEFAULT_PEN_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
+        var curPenStyle = try { PenStyle.valueOf(penStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        var curPenSize = prefs.getFloat(KEY_DEFAULT_PEN_SIZE, 8f)
+        val defaultPenColor = if (curTheme == "light") Color.BLACK else Color.WHITE
+        var curPenColor = prefs.getInt(KEY_DEFAULT_PEN_COLOR, defaultPenColor)
+        if (curTheme == "light" && curPenColor == Color.WHITE) {
+            curPenColor = Color.BLACK
+        }
+
+        val hlStyleStr = prefs.getString(KEY_DEFAULT_HL_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
+        var curHlStyle = try { PenStyle.valueOf(hlStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        var curHlIsLaser = prefs.getBoolean(KEY_DEFAULT_HL_IS_LASER, false)
+        var curHlSize = prefs.getFloat(KEY_DEFAULT_HL_SIZE, 28f)
+        var curHlColor = prefs.getInt(KEY_DEFAULT_HL_COLOR, Color.parseColor("#FACC15"))
+
+        val eraserModeStr = prefs.getString(KEY_DEFAULT_ERASER_MODE, EraserMode.PIXEL.name) ?: EraserMode.PIXEL.name
+        var curEraserMode = try { EraserMode.valueOf(eraserModeStr) } catch (e: Exception) { EraserMode.PIXEL }
+        var curEraserSize = prefs.getFloat(KEY_DEFAULT_ERASER_SIZE, 32f)
+
+        var curDualTipStylus = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
+        var curPalmToErase = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
+        var curToolbarSide = topToolbarSide
+        var curToolbarScale = toolbarScale
+
+        var curBrowserScale = prefs.getInt(KEY_BROWSER_DEFAULT_SCALE, 67)
+        var curBrowserDoubleTap = prefs.getBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, false)
+
+        var curClockAlertDuration = prefs.getInt(KEY_TIMER_ALERT_DURATION, 5)
+        var curClockCountdownMs = prefs.getLong(KEY_TIMER_DEFAULT_COUNTDOWN, 180_000L)
+        var curClockMode = prefs.getString(KEY_TIMER_DEFAULT_MODE, "STOPWATCH") ?: "STOPWATCH"
+        var curClockScale = timerScale
+
+        // Category Sidebar views
+        val catTheme = dialog.findViewById<View>(R.id.llCatTheme)
+        val ivCatTheme = dialog.findViewById<ImageView>(R.id.ivCatTheme)
+        val tvCatTheme = dialog.findViewById<TextView>(R.id.tvCatTheme)
+        val tvChevronTheme = dialog.findViewById<TextView>(R.id.tvChevronTheme)
+
+        val catBackground = dialog.findViewById<View>(R.id.llCatBackground)
+        val ivCatBackground = dialog.findViewById<ImageView>(R.id.ivCatBackground)
+        val tvCatBackground = dialog.findViewById<TextView>(R.id.tvCatBackground)
+        val tvChevronBackground = dialog.findViewById<TextView>(R.id.tvChevronBackground)
+
+        val catPen = dialog.findViewById<View>(R.id.llCatPen)
+        val ivCatPen = dialog.findViewById<ImageView>(R.id.ivCatPen)
+        val tvCatPen = dialog.findViewById<TextView>(R.id.tvCatPen)
+        val tvChevronPen = dialog.findViewById<TextView>(R.id.tvChevronPen)
+
+        val catHighlighter = dialog.findViewById<View>(R.id.llCatHighlighter)
+        val ivCatHighlighter = dialog.findViewById<ImageView>(R.id.ivCatHighlighter)
+        val tvCatHighlighter = dialog.findViewById<TextView>(R.id.tvCatHighlighter)
+        val tvChevronHighlighter = dialog.findViewById<TextView>(R.id.tvChevronHighlighter)
+
+        val catEraser = dialog.findViewById<View>(R.id.llCatEraser)
+        val ivCatEraser = dialog.findViewById<ImageView>(R.id.ivCatEraser)
+        val tvCatEraser = dialog.findViewById<TextView>(R.id.tvCatEraser)
+        val tvChevronEraser = dialog.findViewById<TextView>(R.id.tvChevronEraser)
+
+        val catBrowser = dialog.findViewById<View>(R.id.llCatBrowser)
+        val ivCatBrowser = dialog.findViewById<ImageView>(R.id.ivCatBrowser)
+        val tvCatBrowser = dialog.findViewById<TextView>(R.id.tvCatBrowser)
+        val tvChevronBrowser = dialog.findViewById<TextView>(R.id.tvChevronBrowser)
+
+        val catClock = dialog.findViewById<View>(R.id.llCatClock)
+        val ivCatClock = dialog.findViewById<ImageView>(R.id.ivCatClock)
+        val tvCatClock = dialog.findViewById<TextView>(R.id.tvCatClock)
+        val tvChevronClock = dialog.findViewById<TextView>(R.id.tvChevronClock)
+
+        val catToolbar = dialog.findViewById<View>(R.id.llCatToolbar)
+        val ivCatToolbar = dialog.findViewById<ImageView>(R.id.ivCatToolbar)
+        val tvCatToolbar = dialog.findViewById<TextView>(R.id.tvCatToolbar)
+        val tvChevronToolbar = dialog.findViewById<TextView>(R.id.tvChevronToolbar)
+
+        val catAndy = dialog.findViewById<View>(R.id.llCatAndy)
+        val ivCatAndy = dialog.findViewById<ImageView>(R.id.ivCatAndy)
+        val tvCatAndy = dialog.findViewById<TextView>(R.id.tvCatAndy)
+        val tvChevronAndy = dialog.findViewById<TextView>(R.id.tvChevronAndy)
+
+        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catAndy)
+        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatAndy)
+        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatAndy)
+        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronAndy)
+
+        // Detail panels
+        val panelTheme = dialog.findViewById<View>(R.id.panelTheme)
+        val panelBackground = dialog.findViewById<View>(R.id.panelBackground)
+        val panelPen = dialog.findViewById<View>(R.id.panelPen)
+        val panelHighlighter = dialog.findViewById<View>(R.id.panelHighlighter)
+        val panelEraser = dialog.findViewById<View>(R.id.panelEraser)
+        val panelBrowser = dialog.findViewById<View>(R.id.panelBrowser)
+        val panelClock = dialog.findViewById<View>(R.id.panelClock)
+        val panelToolbar = dialog.findViewById<View>(R.id.panelToolbar)
+        val panelAndy = dialog.findViewById<View>(R.id.panelAndy)
+
+        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelAndy)
+
+        fun selectCategory(index: Int) {
+            for (i in categoryPanels.indices) {
+                categoryPanels[i]?.visibility = if (i == index) View.VISIBLE else View.GONE
+                val isSelected = (i == index)
+                categoryRows[i]?.setBackgroundResource(
+                    if (isSelected) R.drawable.bg_settings_cat_selected else R.drawable.bg_settings_cat_unselected
+                )
+                val activeColor = Color.parseColor("#38BDF8")
+                val inactiveColor = Color.parseColor("#94A3B8")
+                val chevronInactiveColor = Color.parseColor("#64748B")
+
+                categoryIcons[i]?.imageTintList = ColorStateList.valueOf(if (isSelected) activeColor else inactiveColor)
+                categoryTexts[i]?.setTextColor(if (isSelected) Color.WHITE else inactiveColor)
+                categoryTexts[i]?.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                categoryChevrons[i]?.setTextColor(if (isSelected) activeColor else chevronInactiveColor)
+                categoryChevrons[i]?.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            }
+        }
+
+        for (i in categoryRows.indices) {
+            categoryRows[i]?.setOnClickListener { selectCategory(i) }
+        }
+
+        // --- Controls binding ---
+        val btnClose = dialog.findViewById<ImageButton>(R.id.btnSettingsClose)
+        val btnReset = dialog.findViewById<Button>(R.id.btnResetDefaults)
+        val btnSave = dialog.findViewById<Button>(R.id.btnSaveSettings)
+
+        // 1. Theme
+        val rgTheme = dialog.findViewById<RadioGroup>(R.id.rgTheme)
+        val rbThemeDark = dialog.findViewById<RadioButton>(R.id.rbThemeDark)
+        val rbThemeLight = dialog.findViewById<RadioButton>(R.id.rbThemeLight)
+        val tvThemeAutoNote = dialog.findViewById<TextView>(R.id.tvThemeTip)
+
+        // 2. Background Spinners
+        val spDarkBackground = dialog.findViewById<Spinner>(R.id.spDarkBackground)
+        val spLightBackground = dialog.findViewById<Spinner>(R.id.spLightBackground)
+        val darkBgOptions = listOf(
+            "Green Math Grid",
+            "Green Small Grid",
+            "Dark Slate Blank",
+            "Dark Slate Dots",
+            "Dark Ruled Lines"
+        )
+        val darkBgKeys = listOf("GRID", "SMALL_GRID", "SLATE", "DOTS", "RULED")
+
+        val lightBgOptions = listOf(
+            "Clean White Blank",
+            "Light Math Grid",
+            "Light Small Grid",
+            "Light Dot Grid",
+            "Ruled Notebook"
+        )
+        val lightBgKeys = listOf("WHITE", "GRID", "SMALL_GRID", "DOTS", "RULED")
+
+        val darkAdapter = ArrayAdapter(this, R.layout.item_settings_spinner, darkBgOptions).apply {
+            setDropDownViewResource(R.layout.item_settings_spinner_dropdown)
+        }
+        spDarkBackground?.adapter = darkAdapter
+
+        val lightAdapter = ArrayAdapter(this, R.layout.item_settings_spinner, lightBgOptions).apply {
+            setDropDownViewResource(R.layout.item_settings_spinner_dropdown)
+        }
+        spLightBackground?.adapter = lightAdapter
+
+        // 3. Pen Style, Size & Color
+        val rgPenStyle = dialog.findViewById<RadioGroup>(R.id.rgPenStyle)
+        val rbPenNormal = dialog.findViewById<RadioButton>(R.id.rbPenNormal)
+        val rbPenDotted = dialog.findViewById<RadioButton>(R.id.rbPenDotted)
+        val rbPenWavy = dialog.findViewById<RadioButton>(R.id.rbPenWavy)
+        val swDualTipStylus = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swDualTipStylus)
+
+        val penSizes = listOf(2f, 4f, 6f, 8f, 12f, 16f, 20f)
+        val tvPenSizeValue = dialog.findViewById<TextView>(R.id.tvPenSizeValue)
+        val btnPenSizeDown = dialog.findViewById<ImageButton>(R.id.btnPenSizeDown)
+        val btnPenSizeUp = dialog.findViewById<ImageButton>(R.id.btnPenSizeUp)
+
+        fun updatePenSizeText() {
+            tvPenSizeValue?.text = "${curPenSize.toInt()} px"
+        }
+        btnPenSizeDown?.setOnClickListener {
+            val idx = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 2 }
+            if (idx > 0) {
+                curPenSize = penSizes[idx - 1]
+                updatePenSizeText()
+            }
+        }
+        btnPenSizeUp?.setOnClickListener {
+            val idx = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 2 }
+            if (idx < penSizes.size - 1) {
+                curPenSize = penSizes[idx + 1]
+                updatePenSizeText()
+            }
+        }
+
+        val penColors = listOf(
+            Color.WHITE,
+            Color.BLACK,
+            Color.parseColor("#0284C7"), // Blue
+            Color.parseColor("#EF4444"), // Red
+            Color.parseColor("#22C55E")  // Green
+        )
+        val swatchPenList = listOf(
+            dialog.findViewById<FrameLayout>(R.id.swatchPen1),
+            dialog.findViewById<FrameLayout>(R.id.swatchPen2),
+            dialog.findViewById<FrameLayout>(R.id.swatchPen3),
+            dialog.findViewById<FrameLayout>(R.id.swatchPen4),
+            dialog.findViewById<FrameLayout>(R.id.swatchPen5)
+        )
+        val ringPenList = listOf(
+            dialog.findViewById<View>(R.id.ringPen1),
+            dialog.findViewById<View>(R.id.ringPen2),
+            dialog.findViewById<View>(R.id.ringPen3),
+            dialog.findViewById<View>(R.id.ringPen4),
+            dialog.findViewById<View>(R.id.ringPen5)
+        )
+        val innerPenList = listOf(
+            dialog.findViewById<View>(R.id.innerPen1),
+            dialog.findViewById<View>(R.id.innerPen2),
+            dialog.findViewById<View>(R.id.innerPen3),
+            dialog.findViewById<View>(R.id.innerPen4),
+            dialog.findViewById<View>(R.id.innerPen5)
+        )
+        val btnPenColorWheel = dialog.findViewById<FrameLayout>(R.id.btnPenColorWheel)
+        val ringPenCustom = dialog.findViewById<View>(R.id.ringPenCustom)
+        val ivPenColorWheel = dialog.findViewById<ImageView>(R.id.ivPenColorWheel)
+
+        for (i in innerPenList.indices) {
+            val c = penColors[i]
+            innerPenList[i]?.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+                if (c == Color.WHITE || c == Color.BLACK) {
+                    setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+                }
+            }
+        }
+
+        // Draw rainbow sweep for custom wheels
+        val wheelSizePx = (14 * dm.density).toInt().coerceAtLeast(1)
+        val wheelBmp = Bitmap.createBitmap(wheelSizePx, wheelSizePx, Bitmap.Config.ARGB_8888)
+        val wheelCanvas = Canvas(wheelBmp)
+        val wheelCx = wheelSizePx / 2f
+        val wheelCy = wheelSizePx / 2f
+        val wheelRadius = wheelCx - (1f * dm.density)
+        val sweepColors = intArrayOf(
+            Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED
+        )
+        val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = SweepGradient(wheelCx, wheelCy, sweepColors, null)
+        }
+        wheelCanvas.drawCircle(wheelCx, wheelCy, wheelRadius, wheelPaint)
+        val centerHolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1A1F2C")
+        }
+        wheelCanvas.drawCircle(wheelCx, wheelCy, wheelRadius * 0.44f, centerHolePaint)
+        ivPenColorWheel?.setImageBitmap(wheelBmp)
+
+        fun updatePenColorSelection() {
+            var matchedPreset = false
+            for (i in swatchPenList.indices) {
+                val isSelected = penColors[i] == curPenColor
+                if (isSelected) matchedPreset = true
+                ringPenList[i]?.background = if (isSelected) {
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
+                    }
+                } else null
+            }
+            ringPenCustom?.background = if (!matchedPreset) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
+                }
+            } else null
+        }
+
+        for (i in swatchPenList.indices) {
+            swatchPenList[i]?.setOnClickListener {
+                curPenColor = penColors[i]
+                updatePenColorSelection()
+            }
+        }
+
+        btnPenColorWheel?.setOnClickListener {
+            val loc = IntArray(2)
+            btnPenColorWheel.getLocationOnScreen(loc)
+            val anchorX = if (loc[0] > 0) loc[0] + btnPenColorWheel.width / 2 else null
+            showCustomColorWheelDialog(curPenColor, "Pen Color", anchorX) { pickedColor ->
+                curPenColor = pickedColor
+                updatePenColorSelection()
+            }
+        }
+
+        // 4. Highlighter Style, Size & Color
+        val rgHlStyle = dialog.findViewById<RadioGroup>(R.id.rgHlStyle)
+        val rbHlTranslucent = dialog.findViewById<RadioButton>(R.id.rbHlTranslucent)
+        val rbHlDotted = dialog.findViewById<RadioButton>(R.id.rbHlDotted)
+        val rbHlWavy = dialog.findViewById<RadioButton>(R.id.rbHlWavy)
+
+        val hlSizes = listOf(12f, 18f, 24f, 32f, 40f, 50f)
+        val tvHlSizeValue = dialog.findViewById<TextView>(R.id.tvHlSizeValue)
+        val btnHlSizeDown = dialog.findViewById<ImageButton>(R.id.btnHlSizeDown)
+        val btnHlSizeUp = dialog.findViewById<ImageButton>(R.id.btnHlSizeUp)
+
+        fun updateHlSizeText() {
+            tvHlSizeValue?.text = "${curHlSize.toInt()} px"
+        }
+        btnHlSizeDown?.setOnClickListener {
+            val idx = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }
+            if (idx > 0) {
+                curHlSize = hlSizes[idx - 1]
+                updateHlSizeText()
+            }
+        }
+        btnHlSizeUp?.setOnClickListener {
+            val idx = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }
+            if (idx < hlSizes.size - 1) {
+                curHlSize = hlSizes[idx + 1]
+                updateHlSizeText()
+            }
+        }
+
+        val hlColors = listOf(
+            Color.parseColor("#FACC15"), // Yellow
+            Color.parseColor("#4ADE80"), // Green
+            Color.parseColor("#38BDF8"), // Blue
+            Color.parseColor("#F472B6"), // Pink
+            Color.parseColor("#C084FC")  // Purple
+        )
+        val swatchHlList = listOf(
+            dialog.findViewById<FrameLayout>(R.id.swatchHl1),
+            dialog.findViewById<FrameLayout>(R.id.swatchHl2),
+            dialog.findViewById<FrameLayout>(R.id.swatchHl3),
+            dialog.findViewById<FrameLayout>(R.id.swatchHl4),
+            dialog.findViewById<FrameLayout>(R.id.swatchHl5)
+        )
+        val ringHlList = listOf(
+            dialog.findViewById<View>(R.id.ringHl1),
+            dialog.findViewById<View>(R.id.ringHl2),
+            dialog.findViewById<View>(R.id.ringHl3),
+            dialog.findViewById<View>(R.id.ringHl4),
+            dialog.findViewById<View>(R.id.ringHl5)
+        )
+        val innerHlList = listOf(
+            dialog.findViewById<View>(R.id.innerHl1),
+            dialog.findViewById<View>(R.id.innerHl2),
+            dialog.findViewById<View>(R.id.innerHl3),
+            dialog.findViewById<View>(R.id.innerHl4),
+            dialog.findViewById<View>(R.id.innerHl5)
+        )
+        val btnHlColorWheel = dialog.findViewById<FrameLayout>(R.id.btnHlColorWheel)
+        val ringHlCustom = dialog.findViewById<View>(R.id.ringHlCustom)
+        val ivHlColorWheel = dialog.findViewById<ImageView>(R.id.ivHlColorWheel)
+
+        for (i in innerHlList.indices) {
+            val c = hlColors[i]
+            innerHlList[i]?.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+            }
+        }
+        ivHlColorWheel?.setImageBitmap(wheelBmp)
+
+        fun updateHlColorSelection() {
+            var matchedPreset = false
+            for (i in swatchHlList.indices) {
+                val isSelected = hlColors[i] == curHlColor
+                if (isSelected) matchedPreset = true
+                ringHlList[i]?.background = if (isSelected) {
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
+                    }
+                } else null
+            }
+            ringHlCustom?.background = if (!matchedPreset) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
+                }
+            } else null
+        }
+
+        for (i in swatchHlList.indices) {
+            swatchHlList[i]?.setOnClickListener {
+                curHlColor = hlColors[i]
+                updateHlColorSelection()
+            }
+        }
+
+        btnHlColorWheel?.setOnClickListener {
+            val loc = IntArray(2)
+            btnHlColorWheel.getLocationOnScreen(loc)
+            val anchorX = if (loc[0] > 0) loc[0] + btnHlColorWheel.width / 2 else null
+            showCustomColorWheelDialog(curHlColor, "Highlighter Color", anchorX) { pickedColor ->
+                curHlColor = pickedColor
+                updateHlColorSelection()
+            }
+        }
+
+        // 5. Eraser
+        val rgEraserMode = dialog.findViewById<RadioGroup>(R.id.rgEraserMode)
+        val rbEraserStroke = dialog.findViewById<RadioButton>(R.id.rbEraserStroke)
+        val rbEraserSegment = dialog.findViewById<RadioButton>(R.id.rbEraserSegment)
+        val rbEraserArea = dialog.findViewById<RadioButton>(R.id.rbEraserArea)
+        val swPalmToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swPalmToErase)
+
+        // 6. Browser Stepper & Toggle
+        val browserScales = listOf(50, 67, 75, 100, 125, 150)
+        val tvBrowserScaleValue = dialog.findViewById<TextView>(R.id.tvBrowserScaleValue)
+        val btnBrowserScaleDown = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleDown)
+        val btnBrowserScaleUp = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleUp)
+        val swBrowserDoubleTap = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swBrowserDoubleTap)
+
+        fun updateBrowserScaleText() {
+            tvBrowserScaleValue?.text = "$curBrowserScale%"
+        }
+        btnBrowserScaleDown?.setOnClickListener {
+            val idx = browserScales.indexOf(curBrowserScale).let { if (it >= 0) it else 1 }
+            if (idx > 0) {
+                curBrowserScale = browserScales[idx - 1]
+                updateBrowserScaleText()
+            }
+        }
+        btnBrowserScaleUp?.setOnClickListener {
+            val idx = browserScales.indexOf(curBrowserScale).let { if (it >= 0) it else 1 }
+            if (idx < browserScales.size - 1) {
+                curBrowserScale = browserScales[idx + 1]
+                updateBrowserScaleText()
+            }
+        }
+
+        // 7. Clock Steppers & Modes
+        val alertDurations = listOf(3, 5, 10, 15, 30, 60)
+        val tvClockAlertValue = dialog.findViewById<TextView>(R.id.tvClockAlertValue)
+        val btnClockAlertDown = dialog.findViewById<ImageButton>(R.id.btnClockAlertDown)
+        val btnClockAlertUp = dialog.findViewById<ImageButton>(R.id.btnClockAlertUp)
+
+        fun updateClockAlertText() {
+            tvClockAlertValue?.text = "${curClockAlertDuration}s"
+        }
+        btnClockAlertDown?.setOnClickListener {
+            val idx = alertDurations.indexOf(curClockAlertDuration).let { if (it >= 0) it else 1 }
+            if (idx > 0) {
+                curClockAlertDuration = alertDurations[idx - 1]
+                updateClockAlertText()
+            }
+        }
+        btnClockAlertUp?.setOnClickListener {
+            val idx = alertDurations.indexOf(curClockAlertDuration).let { if (it >= 0) it else 1 }
+            if (idx < alertDurations.size - 1) {
+                curClockAlertDuration = alertDurations[idx + 1]
+                updateClockAlertText()
+            }
+        }
+
+        val countdownMinutes = listOf(1, 2, 3, 5, 10, 15, 25, 45)
+        val tvCountdownValue = dialog.findViewById<TextView>(R.id.tvCountdownValue)
+        val btnCountdownDown = dialog.findViewById<ImageButton>(R.id.btnCountdownDown)
+        val btnCountdownUp = dialog.findViewById<ImageButton>(R.id.btnCountdownUp)
+
+        fun updateCountdownText() {
+            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
+            tvCountdownValue?.text = "$mins min"
+        }
+        btnCountdownDown?.setOnClickListener {
+            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
+            val idx = countdownMinutes.indexOf(mins).let { if (it >= 0) it else 2 }
+            if (idx > 0) {
+                curClockCountdownMs = countdownMinutes[idx - 1] * 60_000L
+                updateCountdownText()
+            }
+        }
+        btnCountdownUp?.setOnClickListener {
+            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
+            val idx = countdownMinutes.indexOf(mins).let { if (it >= 0) it else 2 }
+            if (idx < countdownMinutes.size - 1) {
+                curClockCountdownMs = countdownMinutes[idx + 1] * 60_000L
+                updateCountdownText()
+            }
+        }
+
+        val clockScales = listOf(70, 80, 90, 100, 115, 130)
+        val tvClockScaleValue = dialog.findViewById<TextView>(R.id.tvClockScaleValue)
+        val btnClockScaleDown = dialog.findViewById<ImageButton>(R.id.btnClockScaleDown)
+        val btnClockScaleUp = dialog.findViewById<ImageButton>(R.id.btnClockScaleUp)
+
+        fun updateClockScaleText() {
+            tvClockScaleValue?.text = "${(curClockScale * 100).toInt()}%"
+        }
+        btnClockScaleDown?.setOnClickListener {
+            val curPct = (curClockScale * 100).toInt()
+            val idx = clockScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 3 }
+            if (idx > 0) {
+                curClockScale = clockScales[idx - 1] / 100f
+                updateClockScaleText()
+                activeTimerView?.applyScale(curClockScale)
+            }
+        }
+        btnClockScaleUp?.setOnClickListener {
+            val curPct = (curClockScale * 100).toInt()
+            val idx = clockScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 3 }
+            if (idx < clockScales.size - 1) {
+                curClockScale = clockScales[idx + 1] / 100f
+                updateClockScaleText()
+                activeTimerView?.applyScale(curClockScale)
+            }
+        }
+
+        val rgClockMode = dialog.findViewById<RadioGroup>(R.id.rgClockMode)
+        val rbClockStopwatch = dialog.findViewById<RadioButton>(R.id.rbClockStopwatch)
+        val rbClockCountdown = dialog.findViewById<RadioButton>(R.id.rbClockCountdown)
+
+        // 8. Toolbar Stepper & Position
+        val toolbarScales = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120, 135)
+        val tvToolbarScaleValue = dialog.findViewById<TextView>(R.id.tvToolbarScaleValue)
+        val btnToolbarScaleDown = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleDown)
+        val btnToolbarScaleUp = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleUp)
+
+        fun updateToolbarScaleText() {
+            tvToolbarScaleValue?.text = "${(curToolbarScale * 100).toInt()}%"
+        }
+        btnToolbarScaleDown?.setOnClickListener {
+            val curPct = (curToolbarScale * 100).toInt()
+            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
+            if (idx > 0) {
+                curToolbarScale = toolbarScales[idx - 1] / 100f
+                updateToolbarScaleText()
+                applyToolbarScale(curToolbarScale)
+            }
+        }
+        btnToolbarScaleUp?.setOnClickListener {
+            val curPct = (curToolbarScale * 100).toInt()
+            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
+            if (idx < toolbarScales.size - 1) {
+                curToolbarScale = toolbarScales[idx + 1] / 100f
+                updateToolbarScaleText()
+                applyToolbarScale(curToolbarScale)
+            }
+        }
+
+        val rgToolbarPosition = dialog.findViewById<RadioGroup>(R.id.rgToolbarPosition)
+        val rbToolbarLeft = dialog.findViewById<RadioButton>(R.id.rbToolbarLeft)
+        val rbToolbarRight = dialog.findViewById<RadioButton>(R.id.rbToolbarRight)
+
+        fun updateAllControlsFromState() {
+            // Theme
+            if (curTheme == "dark") rbThemeDark.isChecked = true else rbThemeLight.isChecked = true
+            tvThemeAutoNote?.text = if (curTheme == "dark") "🌙 Dark mode: White ink default" else "☀️ Light mode: Black ink default"
+
+            // Background Spinners
+            val darkIdx = darkBgKeys.indexOf(curDarkBgStyle).let { if (it >= 0) it else 0 }
+            spDarkBackground?.setSelection(darkIdx)
+
+            val lightIdx = lightBgKeys.indexOf(curLightBgStyle).let { if (it >= 0) it else 0 }
+            spLightBackground?.setSelection(lightIdx)
+
+            // Pen & Highlighter Size & Color
+            updatePenSizeText()
+            updatePenColorSelection()
+            updateHlSizeText()
+            updateHlColorSelection()
+
+            // Pen
+            when (curPenStyle) {
+                PenStyle.DOTTED -> rbPenDotted.isChecked = true
+                PenStyle.WAVY -> rbPenWavy.isChecked = true
+                else -> rbPenNormal.isChecked = true
+            }
+            swDualTipStylus.isChecked = curDualTipStylus
+
+            // Highlighter
+            when (curHlStyle) {
+                PenStyle.WAVY -> rbHlWavy.isChecked = true
+                PenStyle.DOTTED -> rbHlDotted.isChecked = true
+                else -> rbHlTranslucent.isChecked = true
+            }
+
+            // Eraser
+            when (curEraserMode) {
+                EraserMode.ELEMENT -> rbEraserSegment.isChecked = true
+                EraserMode.SELECTION -> rbEraserArea.isChecked = true
+                else -> rbEraserStroke.isChecked = true
+            }
+            swPalmToErase?.isChecked = curPalmToErase
+
+            // Browser
+            updateBrowserScaleText()
+            swBrowserDoubleTap.isChecked = curBrowserDoubleTap
+
+            // Clock
+            updateClockAlertText()
+            updateCountdownText()
+            updateClockScaleText()
+            if (curClockMode == "COUNTDOWN") rbClockCountdown.isChecked = true else rbClockStopwatch.isChecked = true
+
+            // Toolbar
+            updateToolbarScaleText()
+            if (curToolbarSide == "right") rbToolbarRight.isChecked = true else rbToolbarLeft.isChecked = true
+        }
+
+        // Listeners for RadioGroups
+        rgTheme.setOnCheckedChangeListener { _, checkedId ->
+            curTheme = if (checkedId == R.id.rbThemeLight) "light" else "dark"
+            if (curTheme == "light" && curPenColor == Color.WHITE) curPenColor = Color.BLACK
+            if (curTheme == "dark" && curPenColor == Color.BLACK) curPenColor = Color.WHITE
+            updatePenColorSelection()
+            tvThemeAutoNote?.text = if (curTheme == "dark") "🌙 Dark mode: White ink default" else "☀️ Light mode: Black ink default"
+        }
+
+        spDarkBackground?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                curDarkBgStyle = darkBgKeys[position]
+                if (curTheme == "dark") {
+                    val (c, p) = getDarkBackgroundConfig(curDarkBgStyle)
+                    saveThemePreferences(c, p)
+                    splitBoardContainer.setGlobalBackgroundColor(c)
+                    splitBoardContainer.setGlobalPattern(p)
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        spLightBackground?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                curLightBgStyle = lightBgKeys[position]
+                if (curTheme == "light") {
+                    val (c, p) = getLightBackgroundConfig(curLightBgStyle)
+                    saveThemePreferences(c, p)
+                    splitBoardContainer.setGlobalBackgroundColor(c)
+                    splitBoardContainer.setGlobalPattern(p)
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        rgPenStyle.setOnCheckedChangeListener { _, checkedId ->
+            curPenStyle = when (checkedId) {
+                R.id.rbPenDotted -> PenStyle.DOTTED
+                R.id.rbPenWavy -> PenStyle.WAVY
+                else -> PenStyle.NORMAL
+            }
+        }
+
+        swDualTipStylus.setOnCheckedChangeListener { _, isChecked ->
+            curDualTipStylus = isChecked
+        }
+
+        rgHlStyle.setOnCheckedChangeListener { _, checkedId ->
+            curHlStyle = when (checkedId) {
+                R.id.rbHlWavy -> PenStyle.WAVY
+                R.id.rbHlDotted -> PenStyle.DOTTED
+                else -> PenStyle.NORMAL
+            }
+        }
+
+        rgEraserMode.setOnCheckedChangeListener { _, checkedId ->
+            curEraserMode = when (checkedId) {
+                R.id.rbEraserSegment -> EraserMode.ELEMENT
+                R.id.rbEraserArea -> EraserMode.SELECTION
+                else -> EraserMode.PIXEL
+            }
+        }
+
+        swPalmToErase?.setOnCheckedChangeListener { _, isChecked ->
+            curPalmToErase = isChecked
+        }
+
+        swBrowserDoubleTap.setOnCheckedChangeListener { _, isChecked ->
+            curBrowserDoubleTap = isChecked
+        }
+
+        rgClockMode.setOnCheckedChangeListener { _, checkedId ->
+            curClockMode = if (checkedId == R.id.rbClockCountdown) "COUNTDOWN" else "STOPWATCH"
+        }
+
+        rgToolbarPosition.setOnCheckedChangeListener { _, checkedId ->
+            curToolbarSide = if (checkedId == R.id.rbToolbarRight) "right" else "left"
+            updateTopToolbarPosition(curToolbarSide, animate = true)
+        }
+
+        // --- 9. Andy (Admin) Panel Wiring ---
+        var curSplashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
+        var curSplashDuration = prefs.getLong(KEY_SPLASH_DURATION, 1500L)
+
+        val layoutAndyLocked = dialog.findViewById<View>(R.id.layoutAndyLocked)
+        val etAndyPassword = dialog.findViewById<EditText>(R.id.etAndyPassword)
+        val tvAndyLockError = dialog.findViewById<TextView>(R.id.tvAndyLockError)
+        val btnAndyUnlock = dialog.findViewById<Button>(R.id.btnAndyUnlock)
+
+        val layoutAndyUnlocked = dialog.findViewById<View>(R.id.layoutAndyUnlocked)
+        val btnAndyLockNow = dialog.findViewById<View>(R.id.btnAndyLockNow)
+        val swAndySplashEnabled = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAndySplashEnabled)
+        val llAndySplashDuration = dialog.findViewById<View>(R.id.llAndySplashDuration)
+        val btnSplashDurationDown = dialog.findViewById<TextView>(R.id.btnSplashDurationDown)
+        val tvSplashDurationValue = dialog.findViewById<TextView>(R.id.tvSplashDurationValue)
+        val btnSplashDurationUp = dialog.findViewById<TextView>(R.id.btnSplashDurationUp)
+
+        val btnAndyToggleChangePass = dialog.findViewById<View>(R.id.btnAndyToggleChangePass)
+        val layoutAndyChangePassForm = dialog.findViewById<View>(R.id.layoutAndyChangePassForm)
+        val etAndyCurrentPass = dialog.findViewById<EditText>(R.id.etAndyCurrentPass)
+        val etAndyNewPass = dialog.findViewById<EditText>(R.id.etAndyNewPass)
+        val etAndyConfirmPass = dialog.findViewById<EditText>(R.id.etAndyConfirmPass)
+        val tvAndyChangePassFeedback = dialog.findViewById<TextView>(R.id.tvAndyChangePassFeedback)
+        val btnAndySaveNewPass = dialog.findViewById<View>(R.id.btnAndySaveNewPass)
+
+        fun updateAndyStateUI() {
+            if (isAndyAdminUnlocked) {
+                layoutAndyLocked?.visibility = View.GONE
+                layoutAndyUnlocked?.visibility = View.VISIBLE
+            } else {
+                layoutAndyLocked?.visibility = View.VISIBLE
+                layoutAndyUnlocked?.visibility = View.GONE
+                tvAndyLockError?.visibility = View.GONE
+                etAndyPassword?.setText("")
+            }
+        }
+
+        updateAndyStateUI()
+
+        etAndyPassword?.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_NULL) {
+                btnAndyUnlock?.performClick()
+                true
+            } else {
+                false
+            }
+        }
+
+        btnAndyUnlock?.setOnClickListener {
+            val entered = etAndyPassword?.text?.toString()?.trim() ?: ""
+            val savedPass = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
+            Log.d("AndyAdmin", "Unlock attempt: entered='$entered', saved='$savedPass'")
+            if (entered == savedPass) {
+                isAndyAdminUnlocked = true
+                tvAndyLockError?.visibility = View.GONE
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(etAndyPassword?.windowToken, 0)
+                updateAndyStateUI()
+                Toast.makeText(this, "Andy Admin Unlocked", Toast.LENGTH_SHORT).show()
+            } else {
+                tvAndyLockError?.text = "Incorrect password. Try again."
+                tvAndyLockError?.visibility = View.VISIBLE
+            }
+        }
+
+        btnAndyLockNow?.setOnClickListener {
+            isAndyAdminUnlocked = false
+            updateAndyStateUI()
+            Toast.makeText(this, "Admin mode locked", Toast.LENGTH_SHORT).show()
+        }
+
+        swAndySplashEnabled?.isChecked = curSplashEnabled
+        llAndySplashDuration?.visibility = if (curSplashEnabled) View.VISIBLE else View.GONE
+        swAndySplashEnabled?.setOnCheckedChangeListener { _, isChecked ->
+            curSplashEnabled = isChecked
+            llAndySplashDuration?.visibility = if (isChecked) View.VISIBLE else View.GONE
+        }
+
+        fun formatSplashDuration(ms: Long): String = String.format("%.1fs", ms / 1000f)
+        tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
+
+        btnSplashDurationDown?.setOnClickListener {
+            if (curSplashDuration > 1000L) {
+                curSplashDuration -= 500L
+                tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
+            }
+        }
+
+        btnSplashDurationUp?.setOnClickListener {
+            if (curSplashDuration < 4000L) {
+                curSplashDuration += 500L
+                tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
+            }
+        }
+
+        btnAndyToggleChangePass?.setOnClickListener {
+            val isFormVisible = layoutAndyChangePassForm?.visibility == View.VISIBLE
+            layoutAndyChangePassForm?.visibility = if (isFormVisible) View.GONE else View.VISIBLE
+            tvAndyChangePassFeedback?.visibility = View.GONE
+            etAndyCurrentPass?.setText("")
+            etAndyNewPass?.setText("")
+            etAndyConfirmPass?.setText("")
+        }
+
+        btnAndySaveNewPass?.setOnClickListener {
+            val currentEntered = etAndyCurrentPass?.text?.toString()?.trim() ?: ""
+            val newPass = etAndyNewPass?.text?.toString()?.trim() ?: ""
+            val confirmPass = etAndyConfirmPass?.text?.toString()?.trim() ?: ""
+            val savedPass = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
+
+            if (currentEntered != savedPass) {
+                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
+                tvAndyChangePassFeedback?.text = "Current password is incorrect."
+                tvAndyChangePassFeedback?.visibility = View.VISIBLE
+            } else if (newPass.length < 3) {
+                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
+                tvAndyChangePassFeedback?.text = "New password must be at least 3 characters."
+                tvAndyChangePassFeedback?.visibility = View.VISIBLE
+            } else if (newPass != confirmPass) {
+                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
+                tvAndyChangePassFeedback?.text = "New passwords do not match."
+                tvAndyChangePassFeedback?.visibility = View.VISIBLE
+            } else {
+                prefs.edit().putString(KEY_ANDY_ADMIN_PASSWORD, newPass).apply()
+                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#22C55E"))
+                tvAndyChangePassFeedback?.text = "Password updated successfully!"
+                tvAndyChangePassFeedback?.visibility = View.VISIBLE
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.hideSoftInputFromWindow(etAndyNewPass?.windowToken, 0)
+                layoutAndyChangePassForm?.postDelayed({
+                    layoutAndyChangePassForm?.visibility = View.GONE
+                }, 1200)
+                Toast.makeText(this, "Admin password updated", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // Initialize UI
+        selectCategory(0)
+        updateAllControlsFromState()
+
+        btnReset.setOnClickListener {
+            curTheme = "dark"
+            curDarkBgStyle = "GRID"
+            curLightBgStyle = "WHITE"
+            curPenStyle = PenStyle.NORMAL
+            curPenSize = 4f
+            curPenColor = Color.WHITE
+            curHlStyle = PenStyle.NORMAL
+            curHlIsLaser = false
+            curHlSize = 24f
+            curHlColor = Color.parseColor("#FACC15")
+            curEraserMode = EraserMode.PIXEL
+            curEraserSize = 32f
+            curDualTipStylus = true
+            curPalmToErase = true
+            curBrowserScale = 67
+            curBrowserDoubleTap = false
+            curClockAlertDuration = 5
+            curClockCountdownMs = 180_000L
+            curClockMode = "STOPWATCH"
+            curClockScale = 1.0f
+            curToolbarSide = "left"
+            curToolbarScale = 1.0f
+            curSplashEnabled = true
+            curSplashDuration = 1500L
+            swAndySplashEnabled?.isChecked = true
+            llAndySplashDuration?.visibility = View.VISIBLE
+            tvSplashDurationValue?.text = "1.5s"
+
+            updateTopToolbarPosition("left", animate = true)
+            applyToolbarScale(1.0f)
+            activeTimerView?.applyScale(1.0f)
+
+            updateAllControlsFromState()
+            Toast.makeText(this, "Reset to factory defaults", Toast.LENGTH_SHORT).show()
+        }
+
+        btnSave.setOnClickListener {
+            updateTopToolbarPosition(curToolbarSide, animate = false)
+            toolbarScale = curToolbarScale
+            applyToolbarScale(curToolbarScale)
+
+            timerScale = curClockScale
+            activeTimerView?.applyScale(timerScale)
+
+            if (curTheme == "light" && curPenColor == Color.WHITE) {
+                curPenColor = Color.BLACK
+            }
+
+            prefs.edit()
+                .putString(KEY_THEME_MODE, curTheme)
+                .putString(KEY_DEFAULT_DARK_BG_STYLE, curDarkBgStyle)
+                .putString(KEY_DEFAULT_LIGHT_BG_STYLE, curLightBgStyle)
+                .putString(KEY_DEFAULT_PEN_STYLE, curPenStyle.name)
+                .putFloat(KEY_DEFAULT_PEN_SIZE, curPenSize)
+                .putInt(KEY_DEFAULT_PEN_COLOR, curPenColor)
+                .putString(KEY_DEFAULT_HL_STYLE, curHlStyle.name)
+                .putBoolean(KEY_DEFAULT_HL_IS_LASER, curHlIsLaser)
+                .putFloat(KEY_DEFAULT_HL_SIZE, curHlSize)
+                .putInt(KEY_DEFAULT_HL_COLOR, curHlColor)
+                .putString(KEY_DEFAULT_ERASER_MODE, curEraserMode.name)
+                .putFloat(KEY_DEFAULT_ERASER_SIZE, curEraserSize)
+                .putBoolean(KEY_SMARTBOARD_DUAL_TIP, curDualTipStylus)
+                .putBoolean(KEY_PALM_TO_ERASE, curPalmToErase)
+                .putInt(KEY_BROWSER_DEFAULT_SCALE, curBrowserScale)
+                .putBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, curBrowserDoubleTap)
+                .putInt(KEY_TIMER_ALERT_DURATION, curClockAlertDuration)
+                .putLong(KEY_TIMER_DEFAULT_COUNTDOWN, curClockCountdownMs)
+                .putString(KEY_TIMER_DEFAULT_MODE, curClockMode)
+                .putFloat(KEY_TIMER_SCALE, timerScale)
+                .putFloat(KEY_TOOLBAR_SCALE, toolbarScale)
+                .putString(KEY_TOP_TOOLBAR_SIDE, curToolbarSide)
+                .putBoolean(KEY_SPLASH_ENABLED, curSplashEnabled)
+                .putLong(KEY_SPLASH_DURATION, curSplashDuration)
+                .apply()
+
+            // Update active browsers
+            for (browser in activeBrowsers) {
+                browser.setDefaultScale(curBrowserScale)
+            }
+
+            // Update active timer
+            activeTimerView?.applyPreferences()
+
+            // Apply selected background style for active theme
+            if (curTheme == "dark") {
+                val (bgCol, pat) = getDarkBackgroundConfig(curDarkBgStyle)
+                splitBoardContainer.setGlobalBackgroundColor(bgCol)
+                splitBoardContainer.setGlobalPattern(pat)
+                saveThemePreferences(bgCol, pat)
+            } else {
+                val (bgCol, pat) = getLightBackgroundConfig(curLightBgStyle)
+                splitBoardContainer.setGlobalBackgroundColor(bgCol)
+                splitBoardContainer.setGlobalPattern(pat)
+                saveThemePreferences(bgCol, pat)
+            }
+
+            splitBoardContainer.setDualTipStylusEnabled(curDualTipStylus)
+            splitBoardContainer.setPalmToEraseEnabled(curPalmToErase)
+
+            for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                val canvas = splitBoardContainer.getCanvasForZone(i)
+                canvas.isDualTipStylusEnabled = curDualTipStylus
+                canvas.isPalmToEraseEnabled = curPalmToErase
+                canvas.toolState.penStyle = curPenStyle
+                canvas.toolState.strokeWidth = curPenSize
+                canvas.toolState.color = curPenColor
+                canvas.toolState.highlighterStyle = curHlStyle
+                canvas.toolState.highlighterWidth = curHlSize
+                canvas.toolState.highlighterColor = curHlColor
+                canvas.toolState.eraserMode = curEraserMode
+                canvas.toolState.eraserRadius = curEraserSize
+                if (curHlIsLaser) {
+                    canvas.toolState.laserWidth = curHlSize
+                    canvas.toolState.laserColor = curHlColor
+                }
+            }
+
+            val active = splitBoardContainer.getActiveCanvas()
+            syncUnifiedToolbarState(active)
+            dialog.dismiss()
+            Toast.makeText(this, "Settings saved: ${if (curTheme == "light") "Light Theme" else "Dark Theme"}", Toast.LENGTH_SHORT).show()
+        }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener {
+            activeTimerView?.applyScale(timerScale)
+        }
+
+        dialog.show()
+        dialog.window?.setLayout(dialogW, dialogH)
+    }
+
+    private fun showTemplateDialog() {
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_background_template)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        val dialogW = (330 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
+        val wlp = dialog.window?.attributes
+        if (wlp != null) {
+            wlp.width = dialogW
+            wlp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            wlp.gravity = Gravity.TOP or Gravity.START
+            wlp.x = (70 * dm.density).toInt()
+            wlp.y = (55 * dm.density).toInt()
+            wlp.dimAmount = 0.2f
+            dialog.window?.attributes = wlp
+        }
+
+        val isSplit = splitBoardContainer.splitMode != SplitMode.FULL_SCREEN
+        val llScopeContainer = dialog.findViewById<View>(R.id.llScopeContainer)
+        val rbScopeAll = dialog.findViewById<RadioButton>(R.id.rbScopeAll)
+        llScopeContainer.visibility = if (isSplit) View.VISIBLE else View.GONE
+
+        val activeCanvas = splitBoardContainer.getActiveCanvas()
+
+        fun applyColor(color: Int) {
+            if (!isSplit || rbScopeAll.isChecked) {
+                splitBoardContainer.setGlobalBackgroundColor(color)
+            } else {
+                splitBoardContainer.setActiveZoneBackgroundColor(color)
+            }
+            val active = splitBoardContainer.getActiveCanvas()
+            if (color == Color.WHITE && active.toolState.color == Color.WHITE) {
+                for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.getCanvasForZone(i).toolState.color = Color.BLACK
+                }
+                syncUnifiedToolbarState(active)
+            } else if (color == Color.parseColor("#164E3D") && active.toolState.color == Color.BLACK) {
+                for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.getCanvasForZone(i).toolState.color = Color.WHITE
+                }
+                syncUnifiedToolbarState(active)
+            }
+            saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+        }
+
+        fun applyPattern(pattern: PatternType) {
+            if (!isSplit || rbScopeAll.isChecked) {
+                splitBoardContainer.setGlobalPattern(pattern)
+            } else {
+                splitBoardContainer.setActiveZonePattern(pattern)
+            }
+            val active = splitBoardContainer.getActiveCanvas()
+            saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+        }
+
+        // Color mapping
+        val colorViews = listOf(
+            dialog.findViewById<View>(R.id.colorWhite) to Color.WHITE,
+            dialog.findViewById<View>(R.id.colorIvory) to Color.parseColor("#FAF7EE"),
+            dialog.findViewById<View>(R.id.colorChalkboard) to Color.parseColor("#164E3D"),
+            dialog.findViewById<View>(R.id.colorSlate) to Color.parseColor("#1E293B"),
+            dialog.findViewById<View>(R.id.colorBlack) to Color.parseColor("#090D16"),
+            dialog.findViewById<View>(R.id.colorNavy) to Color.parseColor("#0F2B5C"),
+            dialog.findViewById<View>(R.id.colorLightGray) to Color.parseColor("#F1F5F9"),
+            dialog.findViewById<View>(R.id.colorMint) to Color.parseColor("#ECFDF5")
+        )
+
+        fun updateColorSelection(selectedColor: Int) {
+            for ((view, color) in colorViews) {
+                val isSelected = (color == selectedColor)
+                view.setBackgroundResource(if (isSelected) R.drawable.bg_menu_card_active else R.drawable.bg_menu_card)
+            }
+        }
+
+        updateColorSelection(activeCanvas.canvasBackgroundColor)
+
+        for ((view, color) in colorViews) {
+            view.setOnClickListener {
+                updateColorSelection(color)
+                applyColor(color)
+            }
+        }
+
+        // Pattern mapping
+        val patternViews = listOf(
+            dialog.findViewById<View>(R.id.patternLinedMargin) to PatternType.LINED_NOTEBOOK_MARGIN,
+            dialog.findViewById<View>(R.id.patternLinedRuled) to PatternType.LINED_RULED,
+            dialog.findViewById<View>(R.id.patternMathGrid) to PatternType.GRID,
+            dialog.findViewById<View>(R.id.patternSmallGrid) to PatternType.SMALL_GRID,
+            dialog.findViewById<View>(R.id.patternDotted) to PatternType.DOTTED,
+            dialog.findViewById<View>(R.id.patternIsometric) to PatternType.ISOMETRIC,
+            dialog.findViewById<View>(R.id.patternMusic) to PatternType.MUSIC_STAFF,
+            dialog.findViewById<View>(R.id.patternHex) to PatternType.HEXAGONAL,
+            dialog.findViewById<View>(R.id.patternBlank) to PatternType.NONE
+        )
+
+        fun updatePatternSelection(selectedPattern: PatternType) {
+            for ((view, pattern) in patternViews) {
+                val isSelected = (pattern == selectedPattern)
+                view.setBackgroundResource(if (isSelected) R.drawable.bg_menu_card_active else R.drawable.bg_menu_card)
+            }
+        }
+
+        updatePatternSelection(activeCanvas.patternType)
+
+        for ((view, pattern) in patternViews) {
+            view.setOnClickListener {
+                updatePatternSelection(pattern)
+                applyPattern(pattern)
+            }
+        }
+
+        dialog.findViewById<View>(R.id.btnTemplateDialogClose).setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.findViewById<View>(R.id.btnTemplateDone).setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+
+
+
+    private var colorPickerDialog: android.app.Dialog? = null
+
+    private fun showColorPickerDialog(targetCanvas: WhiteboardCanvasView) {
+        colorPickerDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        colorPickerDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_color_picker)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val wlp = dialog.window?.attributes
+        wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        wlp?.y = (78 * dm.density).toInt()
+        wlp?.dimAmount = 0.15f
+        dialog.window?.attributes = wlp
+
+        val swatchContainers = listOf(
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer1),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer2),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer3),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer4),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer5),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer6),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer7),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer8),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer9),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer10),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer11),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer12),
+            dialog.findViewById<FrameLayout>(R.id.swatchContainer13)
+        )
+
+        val swatchRings = listOf(
+            dialog.findViewById<View>(R.id.swatchRing1),
+            dialog.findViewById<View>(R.id.swatchRing2),
+            dialog.findViewById<View>(R.id.swatchRing3),
+            dialog.findViewById<View>(R.id.swatchRing4),
+            dialog.findViewById<View>(R.id.swatchRing5),
+            dialog.findViewById<View>(R.id.swatchRing6),
+            dialog.findViewById<View>(R.id.swatchRing7),
+            dialog.findViewById<View>(R.id.swatchRing8),
+            dialog.findViewById<View>(R.id.swatchRing9),
+            dialog.findViewById<View>(R.id.swatchRing10),
+            dialog.findViewById<View>(R.id.swatchRing11),
+            dialog.findViewById<View>(R.id.swatchRing12),
+            dialog.findViewById<View>(R.id.swatchRing13)
+        )
+
+        val swatchInners = listOf(
+            dialog.findViewById<View>(R.id.swatchInner1),
+            dialog.findViewById<View>(R.id.swatchInner2),
+            dialog.findViewById<View>(R.id.swatchInner3),
+            dialog.findViewById<View>(R.id.swatchInner4),
+            dialog.findViewById<View>(R.id.swatchInner5),
+            dialog.findViewById<View>(R.id.swatchInner6),
+            dialog.findViewById<View>(R.id.swatchInner7),
+            dialog.findViewById<View>(R.id.swatchInner8),
+            dialog.findViewById<View>(R.id.swatchInner9),
+            dialog.findViewById<View>(R.id.swatchInner10),
+            dialog.findViewById<View>(R.id.swatchInner11),
+            dialog.findViewById<View>(R.id.swatchInner12),
+            dialog.findViewById<View>(R.id.swatchInner13)
+        )
+
+        val btnWheel = dialog.findViewById<FrameLayout>(R.id.btnCustomWheelShortcut)
+        val wheelRing = dialog.findViewById<View>(R.id.wheelRing)
+        val ivWheel = dialog.findViewById<ImageView>(R.id.ivCustomWheelIcon)
+
+        // 13 Curated Colors: Row 1 (7) + Row 2 (6)
+        val paletteColors = listOf(
+            Color.WHITE,
+            Color.parseColor("#EF4444"), // Red
+            Color.parseColor("#F97316"), // Orange
+            Color.parseColor("#EAB308"), // Yellow
+            Color.parseColor("#10B981"), // Green
+            Color.parseColor("#06B6D4"), // Cyan
+            Color.parseColor("#3B82F6"), // Blue
+            Color.parseColor("#8B5CF6"), // Purple
+            Color.parseColor("#EC4899"), // Pink
+            Color.parseColor("#14B8A6"), // Teal
+            Color.parseColor("#F59E0B"), // Amber
+            Color.parseColor("#64748B"), // Slate Gray
+            Color.BLACK
+        )
+
+        // Initialize inner circles
+        for (i in swatchInners.indices) {
+            val c = paletteColors[i]
+            val gd = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+                if (c == Color.WHITE) {
+                    setStroke((1f * dm.density).toInt(), Color.parseColor("#94A3B8"))
+                }
+            }
+            swatchInners[i].background = gd
+        }
+
+        // Draw rainbow sweep icon for custom wheel button
+        val sizePx = (24 * dm.density).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = cx - (1.5f * dm.density)
+        val sweepColors = intArrayOf(
+            Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED
+        )
+        val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = SweepGradient(cx, cy, sweepColors, null)
+        }
+        canvas.drawCircle(cx, cy, radius, wheelPaint)
+        val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#1A1F2C")
+        }
+        canvas.drawCircle(cx, cy, radius * 0.44f, centerPaint)
+        val hubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+        }
+        canvas.drawCircle(cx, cy, radius * 0.18f, hubPaint)
+        ivWheel.setImageBitmap(bmp)
+
+        fun updateUI() {
+            val currentColor = targetCanvas.toolState.color
+            val activeGreen = Color.parseColor("#22C55E")
+            val activeGreenTint = Color.parseColor("#132B20")
+            val inactiveRingColor = Color.parseColor("#2A3245")
+            val inactiveRingFill = Color.parseColor("#181E2E")
+
+            var matchedPreset = false
+            for (i in swatchContainers.indices) {
+                val isSelected = (paletteColors[i] == currentColor)
+                if (isSelected) matchedPreset = true
+
+                val ringBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isSelected) {
+                        setColor(activeGreenTint)
+                        setStroke((1.5f * dm.density).toInt(), activeGreen)
+                    } else {
+                        setColor(inactiveRingFill)
+                        setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                    }
+                }
+                swatchRings[i].background = ringBg
+            }
+
+            // Wheel ring is active when using a custom color not in the preset swatches
+            val wheelRingBg = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (!matchedPreset) {
+                    setColor(activeGreenTint)
+                    setStroke((1.5f * dm.density).toInt(), activeGreen)
+                } else {
+                    setColor(inactiveRingFill)
+                    setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                }
+            }
+            wheelRing.background = wheelRingBg
+        }
+
+        updateUI()
+
+        // Swatch clicks
+        for (i in swatchContainers.indices) {
+            swatchContainers[i].setOnClickListener {
+                targetCanvas.toolState.color = paletteColors[i]
+                syncUnifiedToolbarState(targetCanvas)
+                updateUI()
+            }
+        }
+
+        // Wheel shortcut click
+        btnWheel.setOnClickListener {
+            val loc = IntArray(2)
+            btnWheel.getLocationOnScreen(loc)
+            val anchorX = if (loc[0] > 0) loc[0] + btnWheel.width / 2 else null
+            colorPickerDialog?.dismiss()
+            showCustomColorWheelDialog(targetCanvas.toolState.color, "Pen Color", anchorX) { pickedColor ->
+                targetCanvas.toolState.color = pickedColor
+                syncUnifiedToolbarState(targetCanvas)
+                updateUI()
+            }
+        }
+
+        dialog.show()
+    }
+
+
+
+
+    private var penCustomizerDialog: android.app.Dialog? = null
+
+    private fun showPenCustomizerDialog(targetCanvas: WhiteboardCanvasView) {
+        penCustomizerDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        penCustomizerDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_pen_customizer)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val wlp = dialog.window?.attributes
+        wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        wlp?.y = (78 * dm.density).toInt()
+        wlp?.dimAmount = 0.15f
+        dialog.window?.attributes = wlp
+
+        val cardNormal = dialog.findViewById<View>(R.id.cardPenNormal)
+        val ivNormal = dialog.findViewById<ImageView>(R.id.ivPenNormal)
+        val tvNormal = dialog.findViewById<TextView>(R.id.tvPenNormal)
+
+        val cardDotted = dialog.findViewById<View>(R.id.cardPenDotted)
+        val ivDotted = dialog.findViewById<ImageView>(R.id.ivPenDotted)
+        val tvDotted = dialog.findViewById<TextView>(R.id.tvPenDotted)
+
+        val cardWavy = dialog.findViewById<View>(R.id.cardPenWavy)
+        val ivWavy = dialog.findViewById<ImageView>(R.id.ivPenWavy)
+        val tvWavy = dialog.findViewById<TextView>(R.id.tvPenWavy)
+
+        val dotContainers = listOf(
+            dialog.findViewById<FrameLayout>(R.id.dotContainer1),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer2),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer3),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer4),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer5),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer6)
+        )
+
+        val dotRings = listOf(
+            dialog.findViewById<View>(R.id.dotRing1),
+            dialog.findViewById<View>(R.id.dotRing2),
+            dialog.findViewById<View>(R.id.dotRing3),
+            dialog.findViewById<View>(R.id.dotRing4),
+            dialog.findViewById<View>(R.id.dotRing5),
+            dialog.findViewById<View>(R.id.dotRing6)
+        )
+
+        val dotInners = listOf(
+            dialog.findViewById<View>(R.id.dotInner1),
+            dialog.findViewById<View>(R.id.dotInner2),
+            dialog.findViewById<View>(R.id.dotInner3),
+            dialog.findViewById<View>(R.id.dotInner4),
+            dialog.findViewById<View>(R.id.dotInner5),
+            dialog.findViewById<View>(R.id.dotInner6)
+        )
+
+        // Pen preset sizes: 2pt (XS), 4pt (S), 8pt (M - Default), 14pt (L), 22pt (XL), 32pt (XXL)
+        val dotSizes = listOf(2f, 4f, 8f, 14f, 22f, 32f)
+
+        fun updateStyleUI(style: PenStyle) {
+            targetCanvas.toolState.penStyle = style
+            targetCanvas.toolState.toolType = ToolType.PEN
+            syncUnifiedToolbarState(targetCanvas)
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val inactiveIcon = Color.parseColor("#94A3B8")
+            val inactiveText = Color.parseColor("#CBD5E1")
+
+            val selectedBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.parseColor("#132B20"))
+                setStroke((1.5f * dm.density).toInt(), activeGreen)
+            }
+
+            fun unselectedBg() = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.TRANSPARENT)
+            }
+
+            cardNormal.background = if (style == PenStyle.NORMAL) selectedBg else unselectedBg()
+            ivNormal.setColorFilter(if (style == PenStyle.NORMAL) activeGreen else inactiveIcon)
+            tvNormal.setTextColor(if (style == PenStyle.NORMAL) activeGreen else inactiveText)
+            tvNormal.setTypeface(null, if (style == PenStyle.NORMAL) Typeface.BOLD else Typeface.NORMAL)
+
+            cardDotted.background = if (style == PenStyle.DOTTED) selectedBg else unselectedBg()
+            ivDotted.setColorFilter(if (style == PenStyle.DOTTED) activeGreen else inactiveIcon)
+            tvDotted.setTextColor(if (style == PenStyle.DOTTED) activeGreen else inactiveText)
+            tvDotted.setTypeface(null, if (style == PenStyle.DOTTED) Typeface.BOLD else Typeface.NORMAL)
+
+            cardWavy.background = if (style == PenStyle.WAVY) selectedBg else unselectedBg()
+            ivWavy.setColorFilter(if (style == PenStyle.WAVY) activeGreen else inactiveIcon)
+            tvWavy.setTextColor(if (style == PenStyle.WAVY) activeGreen else inactiveText)
+            tvWavy.setTypeface(null, if (style == PenStyle.WAVY) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+        fun updateDotUI(selectedIdx: Int) {
+            val thickness = dotSizes[selectedIdx.coerceIn(0, dotSizes.size - 1)]
+            targetCanvas.toolState.strokeWidth = thickness
+            targetCanvas.toolState.toolType = ToolType.PEN
+            syncUnifiedToolbarState(targetCanvas)
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val activeGreenTint = Color.parseColor("#132B20")
+            val inactiveRingColor = Color.parseColor("#2A3245")
+            val inactiveRingFill = Color.parseColor("#181E2E")
+            val inactiveDotColor = Color.parseColor("#E2E8F0")
+
+            for (i in dotContainers.indices) {
+                val isSelected = (i == selectedIdx)
+                val ringBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isSelected) {
+                        setColor(activeGreenTint)
+                        setStroke((1.5f * dm.density).toInt(), activeGreen)
+                    } else {
+                        setColor(inactiveRingFill)
+                        setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                    }
+                }
+                dotRings[i].background = ringBg
+
+                val innerBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isSelected) activeGreen else inactiveDotColor)
+                }
+                dotInners[i].background = innerBg
+            }
+        }
+
+        // Initialize state
+        updateStyleUI(targetCanvas.toolState.penStyle)
+        val initialIdx = dotSizes.indices.minByOrNull { kotlin.math.abs(dotSizes[it] - targetCanvas.toolState.strokeWidth) } ?: 2
+        updateDotUI(initialIdx)
+
+        cardNormal.setOnClickListener { updateStyleUI(PenStyle.NORMAL) }
+        cardDotted.setOnClickListener { updateStyleUI(PenStyle.DOTTED) }
+        cardWavy.setOnClickListener { updateStyleUI(PenStyle.WAVY) }
+
+        for (i in dotContainers.indices) {
+            dotContainers[i].setOnClickListener {
+                updateDotUI(i)
+            }
+        }
+
+        dialog.show()
+    }
+
+
+
+
+    private fun showCustomColorWheelDialog(
+        initialColor: Int,
+        titleText: String = "Custom Color",
+        anchorX: Int? = null,
+        onColorSelected: (Int) -> Unit
+    ) {
+        val wheelDialog = android.app.Dialog(this)
+        wheelDialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        wheelDialog.setContentView(R.layout.dialog_laser_color_wheel)
+        wheelDialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        wheelDialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        val dialogW = (240 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.9f).toInt())
+
+        val wlp = wheelDialog.window?.attributes
+        if (wlp != null) {
+            wlp.width = dialogW
+            wlp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            if (anchorX != null && anchorX > 0) {
+                wlp.gravity = Gravity.BOTTOM or Gravity.START
+                val margin = (8 * dm.density).toInt()
+                val targetLeft = anchorX - dialogW / 2
+                wlp.x = targetLeft.coerceIn(margin, dm.widthPixels - dialogW - margin)
+            } else {
+                wlp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            }
+            wlp.y = (55 * dm.density).toInt()
+            wlp.dimAmount = 0.2f
+            wheelDialog.window?.attributes = wlp
+        }
+
+        val tvTitle = wheelDialog.findViewById<TextView>(R.id.tvLaserWheelTitle)
+        val btnClose = wheelDialog.findViewById<ImageButton>(R.id.btnLaserWheelClose)
+        val colorWheel = wheelDialog.findViewById<com.techno.whiteboard.ui.ColorWheelView>(R.id.laserColorWheel)
+        val sbBrightness = wheelDialog.findViewById<SeekBar>(R.id.sbLaserWheelBrightness)
+        val viewPreview = wheelDialog.findViewById<View>(R.id.viewLaserWheelPreview)
+        val tvHex = wheelDialog.findViewById<TextView>(R.id.tvLaserWheelHex)
+        val btnApply = wheelDialog.findViewById<View>(R.id.btnApplyLaserWheelColor)
+
+        tvTitle.text = titleText
+        var pickedColor = initialColor
+
+        fun isColorTooDark(c: Int): Boolean {
+            val r = Color.red(c) / 255.0
+            val g = Color.green(c) / 255.0
+            val b = Color.blue(c) / 255.0
+            return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.25
+        }
+
+        fun updateWheelPreview(color: Int) {
+            pickedColor = color
+            viewPreview.backgroundTintList = null
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke((1.5f * dm.density).toInt(), Color.parseColor("#475569"))
+            }
+            viewPreview.background = bg
+            val hex = String.format("#%06X", (0xFFFFFF and color))
+            tvHex.text = hex
+            tvHex.setTextColor(if (isColorTooDark(color)) Color.parseColor("#22C55E") else color)
+        }
+
+        // Initialize with initialColor HSV
+        val hsv = FloatArray(3)
+        Color.colorToHSV(initialColor, hsv)
+        val initB = (hsv[2] * 100).toInt().coerceIn(10, 100)
+        colorWheel.brightness = initB / 100f
+        sbBrightness.progress = initB
+        colorWheel.setColor(initialColor)
+        updateWheelPreview(initialColor)
+
+        // Setup 8 preset swatches
+        val presetColors = intArrayOf(
+            Color.WHITE,
+            Color.parseColor("#EF4444"), // Red
+            Color.parseColor("#F97316"), // Orange
+            Color.parseColor("#FACC15"), // Yellow
+            Color.parseColor("#22C55E"), // Green
+            Color.parseColor("#06B6D4"), // Cyan
+            Color.parseColor("#3B82F6"), // Blue
+            Color.parseColor("#A855F7")  // Purple
+        )
+        val presetIds = intArrayOf(
+            R.id.presetColor1, R.id.presetColor2, R.id.presetColor3, R.id.presetColor4,
+            R.id.presetColor5, R.id.presetColor6, R.id.presetColor7, R.id.presetColor8
+        )
+        for (i in presetIds.indices) {
+            val pView = wheelDialog.findViewById<View>(presetIds[i]) ?: continue
+            val c = presetColors[i]
+            val swatchBg = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(c)
+                setStroke((1.5f * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+            pView.background = swatchBg
+            pView.setOnClickListener {
+                sbBrightness.progress = 100
+                colorWheel.brightness = 1.0f
+                colorWheel.setColor(c)
+                updateWheelPreview(c)
+                onColorSelected(c)
+            }
+        }
+
+        colorWheel.onColorChanged = { newColor ->
+            updateWheelPreview(newColor)
+            onColorSelected(newColor)
+        }
+
+        sbBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val b = (progress.coerceAtLeast(10)) / 100f
+                    colorWheel.brightness = b
+                    updateWheelPreview(colorWheel.currentColor)
+                    onColorSelected(colorWheel.currentColor)
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        btnClose.setOnClickListener {
+            wheelDialog.dismiss()
+        }
+
+        btnApply.setOnClickListener {
+            onColorSelected(pickedColor)
+            wheelDialog.dismiss()
+        }
+
+        wheelDialog.show()
+    }
+
+    private var highlighterCustomizerDialog: android.app.Dialog? = null
+
+    private fun showHighlighterCustomizerDialog(targetCanvas: WhiteboardCanvasView) {
+        highlighterCustomizerDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        highlighterCustomizerDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_highlighter_customizer)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val wlp = dialog.window?.attributes
+        wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        wlp?.y = (78 * dm.density).toInt()
+        wlp?.dimAmount = 0.15f
+        dialog.window?.attributes = wlp
+
+        val cardSimple = dialog.findViewById<View>(R.id.cardHlSimple)
+        val ivSimple = dialog.findViewById<ImageView>(R.id.ivHlSimple)
+        val tvSimple = dialog.findViewById<TextView>(R.id.tvHlSimple)
+
+        val cardWavy = dialog.findViewById<View>(R.id.cardHlWavy)
+        val ivWavy = dialog.findViewById<ImageView>(R.id.ivHlWavy)
+        val tvWavy = dialog.findViewById<TextView>(R.id.tvHlWavy)
+
+        val cardDotted = dialog.findViewById<View>(R.id.cardHlDotted)
+        val ivDotted = dialog.findViewById<ImageView>(R.id.ivHlDotted)
+        val tvDotted = dialog.findViewById<TextView>(R.id.tvHlDotted)
+
+        val cardLaser = dialog.findViewById<View>(R.id.cardHlLaser)
+        val ivLaser = dialog.findViewById<ImageView>(R.id.ivHlLaser)
+        val tvLaser = dialog.findViewById<TextView>(R.id.tvHlLaser)
+
+        val cardColor = dialog.findViewById<View>(R.id.cardHlColor)
+        val viewColorDot = dialog.findViewById<View>(R.id.viewHlColorDot)
+
+        val dotContainers = listOf(
+            dialog.findViewById<FrameLayout>(R.id.dotContainer1),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer2),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer3),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer4),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer5),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer6)
+        )
+
+        val dotRings = listOf(
+            dialog.findViewById<View>(R.id.dotRing1),
+            dialog.findViewById<View>(R.id.dotRing2),
+            dialog.findViewById<View>(R.id.dotRing3),
+            dialog.findViewById<View>(R.id.dotRing4),
+            dialog.findViewById<View>(R.id.dotRing5),
+            dialog.findViewById<View>(R.id.dotRing6)
+        )
+
+        val dotInners = listOf(
+            dialog.findViewById<View>(R.id.dotInner1),
+            dialog.findViewById<View>(R.id.dotInner2),
+            dialog.findViewById<View>(R.id.dotInner3),
+            dialog.findViewById<View>(R.id.dotInner4),
+            dialog.findViewById<View>(R.id.dotInner5),
+            dialog.findViewById<View>(R.id.dotInner6)
+        )
+
+        val hlSizes = listOf(12f, 18f, 28f, 40f, 56f, 75f)
+        val laserSizes = listOf(6f, 10f, 14f, 20f, 28f, 38f)
+
+        fun isLaser() = targetCanvas.toolState.toolType == ToolType.LASER_PEN
+
+        fun updateColorDotUI() {
+            val color = if (isLaser()) targetCanvas.toolState.laserColor else targetCanvas.toolState.highlighterColor
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke((1.5f * dm.density).toInt(), Color.parseColor("#94A3B8"))
+            }
+            viewColorDot.background = bg
+        }
+
+        fun updateDotUI(selectedIdx: Int) {
+            val sizes = if (isLaser()) laserSizes else hlSizes
+            val thickness = sizes[selectedIdx.coerceIn(0, sizes.size - 1)]
+            if (isLaser()) {
+                targetCanvas.toolState.laserWidth = thickness
+            } else {
+                targetCanvas.toolState.highlighterWidth = thickness
+            }
+            syncUnifiedToolbarState(targetCanvas)
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val activeGreenTint = Color.parseColor("#132B20")
+            val inactiveRingColor = Color.parseColor("#2A3245")
+            val inactiveRingFill = Color.parseColor("#181E2E")
+            val inactiveDotColor = Color.parseColor("#E2E8F0")
+
+            for (i in dotContainers.indices) {
+                val isSelected = (i == selectedIdx)
+                val ringBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isSelected) {
+                        setColor(activeGreenTint)
+                        setStroke((1.5f * dm.density).toInt(), activeGreen)
+                    } else {
+                        setColor(inactiveRingFill)
+                        setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                    }
+                }
+                dotRings[i].background = ringBg
+
+                val innerBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isSelected) activeGreen else inactiveDotColor)
+                }
+                dotInners[i].background = innerBg
+            }
+        }
+
+        fun updateModeUI() {
+            val laser = isLaser()
+            val style = targetCanvas.toolState.highlighterStyle
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val inactiveIcon = Color.parseColor("#94A3B8")
+            val inactiveText = Color.parseColor("#CBD5E1")
+
+            val selectedBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.parseColor("#132B20"))
+                setStroke((1.5f * dm.density).toInt(), activeGreen)
+            }
+
+            fun unselectedBg() = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.TRANSPARENT)
+            }
+
+            val isSimpleSelected = !laser && style == PenStyle.NORMAL
+            cardSimple.background = if (isSimpleSelected) selectedBg else unselectedBg()
+            ivSimple.setColorFilter(if (isSimpleSelected) activeGreen else inactiveIcon)
+            tvSimple.setTextColor(if (isSimpleSelected) activeGreen else inactiveText)
+            tvSimple.setTypeface(null, if (isSimpleSelected) Typeface.BOLD else Typeface.NORMAL)
+
+            val isWavySelected = !laser && style == PenStyle.WAVY
+            cardWavy.background = if (isWavySelected) selectedBg else unselectedBg()
+            ivWavy.setColorFilter(if (isWavySelected) activeGreen else inactiveIcon)
+            tvWavy.setTextColor(if (isWavySelected) activeGreen else inactiveText)
+            tvWavy.setTypeface(null, if (isWavySelected) Typeface.BOLD else Typeface.NORMAL)
+
+            val isDottedSelected = !laser && style == PenStyle.DOTTED
+            cardDotted.background = if (isDottedSelected) selectedBg else unselectedBg()
+            ivDotted.setColorFilter(if (isDottedSelected) activeGreen else inactiveIcon)
+            tvDotted.setTextColor(if (isDottedSelected) activeGreen else inactiveText)
+            tvDotted.setTypeface(null, if (isDottedSelected) Typeface.BOLD else Typeface.NORMAL)
+
+            cardLaser.background = if (laser) selectedBg else unselectedBg()
+            ivLaser.setColorFilter(if (laser) activeGreen else inactiveIcon)
+            tvLaser.setTextColor(if (laser) activeGreen else inactiveText)
+            tvLaser.setTypeface(null, if (laser) Typeface.BOLD else Typeface.NORMAL)
+
+            updateColorDotUI()
+
+            val currentWidth = if (laser) targetCanvas.toolState.laserWidth else targetCanvas.toolState.highlighterWidth
+            val sizes = if (laser) laserSizes else hlSizes
+            val idx = sizes.indices.minByOrNull { kotlin.math.abs(sizes[it] - currentWidth) } ?: 2
+            updateDotUI(idx)
+
+            syncUnifiedToolbarState(targetCanvas)
+        }
+
+        // Initialize state
+        updateModeUI()
+
+        cardSimple.setOnClickListener {
+            targetCanvas.toolState.toolType = ToolType.HIGHLIGHTER
+            targetCanvas.toolState.highlighterStyle = PenStyle.NORMAL
+            updateModeUI()
+        }
+
+        cardWavy.setOnClickListener {
+            targetCanvas.toolState.toolType = ToolType.HIGHLIGHTER
+            targetCanvas.toolState.highlighterStyle = PenStyle.WAVY
+            updateModeUI()
+        }
+
+        cardDotted.setOnClickListener {
+            targetCanvas.toolState.toolType = ToolType.HIGHLIGHTER
+            targetCanvas.toolState.highlighterStyle = PenStyle.DOTTED
+            updateModeUI()
+        }
+
+        cardLaser.setOnClickListener {
+            targetCanvas.toolState.toolType = ToolType.LASER_PEN
+            updateModeUI()
+        }
+
+        cardColor.setOnClickListener {
+            val laser = isLaser()
+            val currentColor = if (laser) targetCanvas.toolState.laserColor else targetCanvas.toolState.highlighterColor
+            val title = if (laser) "Laser Color" else "Highlighter Color"
+            val loc = IntArray(2)
+            cardColor.getLocationOnScreen(loc)
+            val anchorX = if (loc[0] > 0) loc[0] + cardColor.width / 2 else null
+            highlighterCustomizerDialog?.dismiss()
+            showCustomColorWheelDialog(currentColor, title, anchorX) { pickedColor ->
+                if (laser) {
+                    targetCanvas.toolState.laserColor = pickedColor
+                } else {
+                    targetCanvas.toolState.highlighterColor = pickedColor
+                }
+                updateColorDotUI()
+            }
+        }
+
+        for (i in dotContainers.indices) {
+            dotContainers[i].setOnClickListener {
+                updateDotUI(i)
+            }
+        }
+
+        dialog.show()
+    }
+
+
+    private var eraserCustomizerDialog: android.app.Dialog? = null
+
+    private fun showEraserCustomizerDialog(targetCanvas: WhiteboardCanvasView) {
+        eraserCustomizerDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        eraserCustomizerDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_eraser_customizer)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val wlp = dialog.window?.attributes
+        wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        wlp?.y = (78 * dm.density).toInt()
+        wlp?.dimAmount = 0.15f
+        dialog.window?.attributes = wlp
+
+        // Modes
+        val cardPixel = dialog.findViewById<View>(R.id.cardEraserPixel)
+        val ivPixel = dialog.findViewById<ImageView>(R.id.ivEraserPixel)
+        val tvPixel = dialog.findViewById<TextView>(R.id.tvEraserPixel)
+
+        val cardElement = dialog.findViewById<View>(R.id.cardEraserElement)
+        val ivElement = dialog.findViewById<ImageView>(R.id.ivEraserElement)
+        val tvElement = dialog.findViewById<TextView>(R.id.tvEraserElement)
+
+        val cardSelection = dialog.findViewById<View>(R.id.cardEraserSelection)
+        val ivSelection = dialog.findViewById<ImageView>(R.id.ivEraserSelection)
+        val tvSelection = dialog.findViewById<TextView>(R.id.tvEraserSelection)
+
+        val btnClearAll = dialog.findViewById<View>(R.id.btnClearAllZoneStrokes)
+
+        // 6 Size Dot Containers
+        val dotContainers = listOf(
+            dialog.findViewById<FrameLayout>(R.id.dotContainer1),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer2),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer3),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer4),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer5),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer6)
+        )
+
+        val dotRings = listOf(
+            dialog.findViewById<View>(R.id.dotRing1),
+            dialog.findViewById<View>(R.id.dotRing2),
+            dialog.findViewById<View>(R.id.dotRing3),
+            dialog.findViewById<View>(R.id.dotRing4),
+            dialog.findViewById<View>(R.id.dotRing5),
+            dialog.findViewById<View>(R.id.dotRing6)
+        )
+
+        val dotInners = listOf(
+            dialog.findViewById<View>(R.id.dotInner1),
+            dialog.findViewById<View>(R.id.dotInner2),
+            dialog.findViewById<View>(R.id.dotInner3),
+            dialog.findViewById<View>(R.id.dotInner4),
+            dialog.findViewById<View>(R.id.dotInner5),
+            dialog.findViewById<View>(R.id.dotInner6)
+        )
+
+        // Radii for XS, S, M, L, XL, XXL (12px to 105px)
+        val dotRadii = listOf(12f, 20f, 32f, 48f, 72f, 105f)
+
+        fun updateModeUI(mode: EraserMode) {
+            targetCanvas.toolState.eraserMode = mode
+            targetCanvas.toolState.toolType = ToolType.ERASER_STROKE
+            syncUnifiedToolbarState(targetCanvas)
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val inactiveIcon = Color.parseColor("#94A3B8")
+            val inactiveText = Color.parseColor("#CBD5E1")
+
+            val selectedBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.parseColor("#132B20"))
+                setStroke((1.5f * dm.density).toInt(), activeGreen)
+            }
+
+            fun unselectedBg() = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * dm.density
+                setColor(Color.TRANSPARENT)
+            }
+
+            cardPixel.background = if (mode == EraserMode.PIXEL) selectedBg else unselectedBg()
+            ivPixel.setColorFilter(if (mode == EraserMode.PIXEL) activeGreen else inactiveIcon)
+            tvPixel.setTextColor(if (mode == EraserMode.PIXEL) activeGreen else inactiveText)
+            tvPixel.setTypeface(null, if (mode == EraserMode.PIXEL) Typeface.BOLD else Typeface.NORMAL)
+
+            cardElement.background = if (mode == EraserMode.ELEMENT) selectedBg else unselectedBg()
+            ivElement.setColorFilter(if (mode == EraserMode.ELEMENT) activeGreen else inactiveIcon)
+            tvElement.setTextColor(if (mode == EraserMode.ELEMENT) activeGreen else inactiveText)
+            tvElement.setTypeface(null, if (mode == EraserMode.ELEMENT) Typeface.BOLD else Typeface.NORMAL)
+
+            cardSelection.background = if (mode == EraserMode.SELECTION) selectedBg else unselectedBg()
+            ivSelection.setColorFilter(if (mode == EraserMode.SELECTION) activeGreen else inactiveIcon)
+            tvSelection.setTextColor(if (mode == EraserMode.SELECTION) activeGreen else inactiveText)
+            tvSelection.setTypeface(null, if (mode == EraserMode.SELECTION) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+        fun updateDotUI(selectedIdx: Int) {
+            val radius = dotRadii[selectedIdx.coerceIn(0, dotRadii.size - 1)]
+            targetCanvas.toolState.eraserRadius = radius
+            targetCanvas.toolState.toolType = ToolType.ERASER_STROKE
+            syncUnifiedToolbarState(targetCanvas)
+
+            val activeGreen = Color.parseColor("#22C55E")
+            val activeGreenTint = Color.parseColor("#132B20")
+            val inactiveRingColor = Color.parseColor("#2A3245")
+            val inactiveRingFill = Color.parseColor("#181E2E")
+            val inactiveDotColor = Color.parseColor("#E2E8F0")
+
+            for (i in dotContainers.indices) {
+                val isSelected = (i == selectedIdx)
+                val ringBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isSelected) {
+                        setColor(activeGreenTint)
+                        setStroke((1.5f * dm.density).toInt(), activeGreen)
+                    } else {
+                        setColor(inactiveRingFill)
+                        setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                    }
+                }
+                dotRings[i].background = ringBg
+
+                val innerBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isSelected) activeGreen else inactiveDotColor)
+                }
+                dotInners[i].background = innerBg
+            }
+        }
+
+        // Initialize state
+        updateModeUI(targetCanvas.toolState.eraserMode)
+        val initialIdx = dotRadii.indices.minByOrNull { kotlin.math.abs(dotRadii[it] - targetCanvas.toolState.eraserRadius) } ?: 2
+        updateDotUI(initialIdx)
+
+        // Mode clicks
+        cardPixel.setOnClickListener { updateModeUI(EraserMode.PIXEL) }
+        cardElement.setOnClickListener { updateModeUI(EraserMode.ELEMENT) }
+        cardSelection.setOnClickListener { updateModeUI(EraserMode.SELECTION) }
+
+        // Size dot clicks
+        for (i in dotContainers.indices) {
+            dotContainers[i].setOnClickListener {
+                updateDotUI(i)
+            }
+        }
+
+        // Clear All
+        btnClearAll.setOnClickListener {
+            targetCanvas.clearCanvas()
+            Toast.makeText(this, "Canvas cleared (Can Undo)", Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private var shapeCustomizerDialog: android.app.Dialog? = null
+
+    private fun showShapeCustomizerDialog(targetCanvas: WhiteboardCanvasView) {
+        shapeCustomizerDialog?.dismiss()
+        val dialog = android.app.Dialog(this)
+        shapeCustomizerDialog = dialog
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_shapes_customizer)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        val wlp = dialog.window?.attributes
+        wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        wlp?.y = (78 * dm.density).toInt()
+        wlp?.dimAmount = 0.15f
+        dialog.window?.attributes = wlp
+
+        val activeGreen = Color.parseColor("#22C55E")
+        val activeGreenTint = Color.parseColor("#132B20")
+        val inactiveIcon = Color.parseColor("#94A3B8")
+        val inactiveText = Color.parseColor("#CBD5E1")
+
+        fun selectedBg() = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 8f * dm.density
+            setColor(activeGreenTint)
+            setStroke((1.5f * dm.density).toInt(), activeGreen)
+        }
+
+        fun unselectedBg() = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 8f * dm.density
+            setColor(Color.TRANSPARENT)
+        }
+
+        // Category tabs
+        val tab2D = dialog.findViewById<View>(R.id.tabShape2D)
+        val tvTab2D = dialog.findViewById<TextView>(R.id.tvTabShape2D)
+        val tabLines = dialog.findViewById<View>(R.id.tabShapeLines)
+        val tvTabLines = dialog.findViewById<TextView>(R.id.tvTabShapeLines)
+        val tab3D = dialog.findViewById<View>(R.id.tabShape3D)
+        val tvTab3D = dialog.findViewById<TextView>(R.id.tvTabShape3D)
+        val tabMath = dialog.findViewById<View>(R.id.tabShapeMath)
+        val tvTabMath = dialog.findViewById<TextView>(R.id.tvTabShapeMath)
+
+        val layout2D = dialog.findViewById<View>(R.id.layoutShapes2D)
+        val layoutLines = dialog.findViewById<View>(R.id.layoutShapesLines)
+        val layout3D = dialog.findViewById<View>(R.id.layoutShapes3D)
+        val layoutMath = dialog.findViewById<View>(R.id.layoutShapesMath)
+
+        fun selectCategory(catIndex: Int) {
+            tab2D.background = if (catIndex == 0) selectedBg() else unselectedBg()
+            tvTab2D.setTextColor(if (catIndex == 0) activeGreen else inactiveIcon)
+            tvTab2D.setTypeface(null, if (catIndex == 0) Typeface.BOLD else Typeface.NORMAL)
+            layout2D.visibility = if (catIndex == 0) View.VISIBLE else View.GONE
+
+            tabLines.background = if (catIndex == 1) selectedBg() else unselectedBg()
+            tvTabLines.setTextColor(if (catIndex == 1) activeGreen else inactiveIcon)
+            tvTabLines.setTypeface(null, if (catIndex == 1) Typeface.BOLD else Typeface.NORMAL)
+            layoutLines.visibility = if (catIndex == 1) View.VISIBLE else View.GONE
+
+            tab3D.background = if (catIndex == 2) selectedBg() else unselectedBg()
+            tvTab3D.setTextColor(if (catIndex == 2) activeGreen else inactiveIcon)
+            tvTab3D.setTypeface(null, if (catIndex == 2) Typeface.BOLD else Typeface.NORMAL)
+            layout3D.visibility = if (catIndex == 2) View.VISIBLE else View.GONE
+
+            tabMath.background = if (catIndex == 3) selectedBg() else unselectedBg()
+            tvTabMath.setTextColor(if (catIndex == 3) activeGreen else inactiveIcon)
+            tvTabMath.setTypeface(null, if (catIndex == 3) Typeface.BOLD else Typeface.NORMAL)
+            layoutMath.visibility = if (catIndex == 3) View.VISIBLE else View.GONE
+        }
+
+        tab2D.setOnClickListener { selectCategory(0) }
+        tabLines.setOnClickListener { selectCategory(1) }
+        tab3D.setOnClickListener { selectCategory(2) }
+        tabMath.setOnClickListener { selectCategory(3) }
+
+        data class ShapeCardItem(
+            val type: ShapeType,
+            val card: View,
+            val iv: ImageView,
+            val tv: TextView,
+            val category: Int
+        )
+
+        val shapeCards = listOf(
+            // 2D Shapes
+            ShapeCardItem(ShapeType.RECTANGLE, dialog.findViewById(R.id.cardShapeRect), dialog.findViewById(R.id.ivShapeRect), dialog.findViewById(R.id.tvShapeRect), 0),
+            ShapeCardItem(ShapeType.ROUNDED_RECTANGLE, dialog.findViewById(R.id.cardShapeRoundRect), dialog.findViewById(R.id.ivShapeRoundRect), dialog.findViewById(R.id.tvShapeRoundRect), 0),
+            ShapeCardItem(ShapeType.SQUARE, dialog.findViewById(R.id.cardShapeSquare), dialog.findViewById(R.id.ivShapeSquare), dialog.findViewById(R.id.tvShapeSquare), 0),
+            ShapeCardItem(ShapeType.CIRCLE, dialog.findViewById(R.id.cardShapeCircle), dialog.findViewById(R.id.ivShapeCircle), dialog.findViewById(R.id.tvShapeCircle), 0),
+            ShapeCardItem(ShapeType.TRIANGLE, dialog.findViewById(R.id.cardShapeTriangle), dialog.findViewById(R.id.ivShapeTriangle), dialog.findViewById(R.id.tvShapeTriangle), 0),
+            ShapeCardItem(ShapeType.RIGHT_TRIANGLE, dialog.findViewById(R.id.cardShapeRightTriangle), dialog.findViewById(R.id.ivShapeRightTriangle), dialog.findViewById(R.id.tvShapeRightTriangle), 0),
+            ShapeCardItem(ShapeType.DIAMOND, dialog.findViewById(R.id.cardShapeDiamond), dialog.findViewById(R.id.ivShapeDiamond), dialog.findViewById(R.id.tvShapeDiamond), 0),
+            ShapeCardItem(ShapeType.PARALLELOGRAM, dialog.findViewById(R.id.cardShapeParallelogram), dialog.findViewById(R.id.ivShapeParallelogram), dialog.findViewById(R.id.tvShapeParallelogram), 0),
+            ShapeCardItem(ShapeType.TRAPEZOID, dialog.findViewById(R.id.cardShapeTrapezoid), dialog.findViewById(R.id.ivShapeTrapezoid), dialog.findViewById(R.id.tvShapeTrapezoid), 0),
+            ShapeCardItem(ShapeType.PENTAGON, dialog.findViewById(R.id.cardShapePentagon), dialog.findViewById(R.id.ivShapePentagon), dialog.findViewById(R.id.tvShapePentagon), 0),
+            ShapeCardItem(ShapeType.HEXAGON, dialog.findViewById(R.id.cardShapeHexagon), dialog.findViewById(R.id.ivShapeHexagon), dialog.findViewById(R.id.tvShapeHexagon), 0),
+            ShapeCardItem(ShapeType.STAR, dialog.findViewById(R.id.cardShapeStar), dialog.findViewById(R.id.ivShapeStar), dialog.findViewById(R.id.tvShapeStar), 0),
+            ShapeCardItem(ShapeType.HEART, dialog.findViewById(R.id.cardShapeHeart), dialog.findViewById(R.id.ivShapeHeart), dialog.findViewById(R.id.tvShapeHeart), 0),
+            // Lines & Arrows
+            ShapeCardItem(ShapeType.LINE, dialog.findViewById(R.id.cardShapeLine), dialog.findViewById(R.id.ivShapeLine), dialog.findViewById(R.id.tvShapeLine), 1),
+            ShapeCardItem(ShapeType.ARROW, dialog.findViewById(R.id.cardShapeArrow), dialog.findViewById(R.id.ivShapeArrow), dialog.findViewById(R.id.tvShapeArrow), 1),
+            ShapeCardItem(ShapeType.DOUBLE_ARROW, dialog.findViewById(R.id.cardShapeDoubleArrow), dialog.findViewById(R.id.ivShapeDoubleArrow), dialog.findViewById(R.id.tvShapeDoubleArrow), 1),
+            ShapeCardItem(ShapeType.CURVED_ARROW, dialog.findViewById(R.id.cardShapeCurvedArrow), dialog.findViewById(R.id.ivShapeCurvedArrow), dialog.findViewById(R.id.tvShapeCurvedArrow), 1),
+            ShapeCardItem(ShapeType.DASHED_LINE, dialog.findViewById(R.id.cardShapeDashedLine), dialog.findViewById(R.id.ivShapeDashedLine), dialog.findViewById(R.id.tvShapeDashedLine), 1),
+            // 3D Solids
+            ShapeCardItem(ShapeType.CUBE, dialog.findViewById(R.id.cardShapeCube), dialog.findViewById(R.id.ivShapeCube), dialog.findViewById(R.id.tvShapeCube), 2),
+            ShapeCardItem(ShapeType.CYLINDER, dialog.findViewById(R.id.cardShapeCylinder), dialog.findViewById(R.id.ivShapeCylinder), dialog.findViewById(R.id.tvShapeCylinder), 2),
+            ShapeCardItem(ShapeType.CONE, dialog.findViewById(R.id.cardShapeCone), dialog.findViewById(R.id.ivShapeCone), dialog.findViewById(R.id.tvShapeCone), 2),
+            ShapeCardItem(ShapeType.SPHERE, dialog.findViewById(R.id.cardShapeSphere), dialog.findViewById(R.id.ivShapeSphere), dialog.findViewById(R.id.tvShapeSphere), 2),
+            ShapeCardItem(ShapeType.PYRAMID, dialog.findViewById(R.id.cardShapePyramid), dialog.findViewById(R.id.ivShapePyramid), dialog.findViewById(R.id.tvShapePyramid), 2),
+            // Math & Charts
+            ShapeCardItem(ShapeType.COORDINATE_AXES, dialog.findViewById(R.id.cardShapeCoordinateAxes), dialog.findViewById(R.id.ivShapeCoordinateAxes), dialog.findViewById(R.id.tvShapeCoordinateAxes), 3),
+            ShapeCardItem(ShapeType.NUMBER_LINE, dialog.findViewById(R.id.cardShapeNumberLine), dialog.findViewById(R.id.ivShapeNumberLine), dialog.findViewById(R.id.tvShapeNumberLine), 3)
+        )
+
+        fun updateSelectedShapeUI(currentShape: ShapeType) {
+            targetCanvas.toolState.shapeType = currentShape
+            targetCanvas.toolState.toolType = ToolType.SHAPE
+            syncUnifiedToolbarState(targetCanvas)
+            splitBoardContainer.updateAllZoneToolbarStates()
+
+            for (item in shapeCards) {
+                val isSelected = (item.type == currentShape)
+                item.card.background = if (isSelected) selectedBg() else unselectedBg()
+                item.iv.setColorFilter(if (isSelected) activeGreen else inactiveIcon)
+                item.tv.setTextColor(if (isSelected) activeGreen else inactiveText)
+                item.tv.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            }
+        }
+
+        // Set up clicks on every shape card
+        for (item in shapeCards) {
+            item.card.setOnClickListener {
+                updateSelectedShapeUI(item.type)
+            }
+        }
+
+        // Fill Mode Toggle
+        val cardFillOutline = dialog.findViewById<View>(R.id.cardFillOutline)
+        val ivFillOutline = dialog.findViewById<ImageView>(R.id.ivFillOutline)
+        val tvFillOutline = dialog.findViewById<TextView>(R.id.tvFillOutline)
+
+        val cardFillSolid = dialog.findViewById<View>(R.id.cardFillSolid)
+        val ivFillSolid = dialog.findViewById<ImageView>(R.id.ivFillSolid)
+        val tvFillSolid = dialog.findViewById<TextView>(R.id.tvFillSolid)
+
+        fun updateFillModeUI(isFilled: Boolean) {
+            targetCanvas.toolState.shapeFilled = isFilled
+            cardFillOutline.background = if (!isFilled) selectedBg() else unselectedBg()
+            ivFillOutline.setColorFilter(if (!isFilled) activeGreen else inactiveIcon)
+            tvFillOutline.setTextColor(if (!isFilled) activeGreen else inactiveText)
+            tvFillOutline.setTypeface(null, if (!isFilled) Typeface.BOLD else Typeface.NORMAL)
+
+            cardFillSolid.background = if (isFilled) selectedBg() else unselectedBg()
+            ivFillSolid.setColorFilter(if (isFilled) activeGreen else inactiveIcon)
+            tvFillSolid.setTextColor(if (isFilled) activeGreen else inactiveText)
+            tvFillSolid.setTypeface(null, if (isFilled) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+        cardFillOutline.setOnClickListener { updateFillModeUI(false) }
+        cardFillSolid.setOnClickListener { updateFillModeUI(true) }
+
+        // Stroke Width Dots
+        val dotContainers = listOf(
+            dialog.findViewById<FrameLayout>(R.id.dotContainer1),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer2),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer3),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer4),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer5),
+            dialog.findViewById<FrameLayout>(R.id.dotContainer6)
+        )
+
+        val dotRings = listOf(
+            dialog.findViewById<View>(R.id.dotRing1),
+            dialog.findViewById<View>(R.id.dotRing2),
+            dialog.findViewById<View>(R.id.dotRing3),
+            dialog.findViewById<View>(R.id.dotRing4),
+            dialog.findViewById<View>(R.id.dotRing5),
+            dialog.findViewById<View>(R.id.dotRing6)
+        )
+
+        val dotInners = listOf(
+            dialog.findViewById<View>(R.id.dotInner1),
+            dialog.findViewById<View>(R.id.dotInner2),
+            dialog.findViewById<View>(R.id.dotInner3),
+            dialog.findViewById<View>(R.id.dotInner4),
+            dialog.findViewById<View>(R.id.dotInner5),
+            dialog.findViewById<View>(R.id.dotInner6)
+        )
+
+        val shapeSizes = listOf(4f, 8f, 14f, 20f, 28f, 38f)
+
+        fun updateDotUI(selectedIdx: Int) {
+            val thickness = shapeSizes[selectedIdx.coerceIn(0, shapeSizes.size - 1)]
+            targetCanvas.toolState.strokeWidth = thickness
+            targetCanvas.toolState.toolType = ToolType.SHAPE
+
+            val inactiveRingColor = Color.parseColor("#2A3245")
+            val inactiveRingFill = Color.parseColor("#181E2E")
+            val inactiveDotColor = Color.parseColor("#E2E8F0")
+
+            for (i in dotContainers.indices) {
+                val isSelected = (i == selectedIdx)
+                val ringBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isSelected) {
+                        setColor(activeGreenTint)
+                        setStroke((1.5f * dm.density).toInt(), activeGreen)
+                    } else {
+                        setColor(inactiveRingFill)
+                        setStroke((1f * dm.density).toInt(), inactiveRingColor)
+                    }
+                }
+                dotRings[i].background = ringBg
+
+                val innerBg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (isSelected) activeGreen else inactiveDotColor)
+                }
+                dotInners[i].background = innerBg
+            }
+        }
+
+        for (i in dotContainers.indices) {
+            dotContainers[i].setOnClickListener {
+                updateDotUI(i)
+            }
+        }
+
+        // Initialize state
+        var initialShape = targetCanvas.toolState.shapeType
+        if (initialShape == ShapeType.NONE) {
+            initialShape = ShapeType.RECTANGLE
+        }
+        val matchCard = shapeCards.firstOrNull { it.type == initialShape }
+        val initialCategory = matchCard?.category ?: 0
+        selectCategory(initialCategory)
+        updateSelectedShapeUI(initialShape)
+        updateFillModeUI(targetCanvas.toolState.shapeFilled)
+
+        // Find closest size index
+        val currentW = targetCanvas.toolState.strokeWidth
+        val closestIdx = shapeSizes.indices.minByOrNull { kotlin.math.abs(shapeSizes[it] - currentW) } ?: 1
+        updateDotUI(closestIdx)
+
+        dialog.show()
+    }
+
+
+
+
+
+    private fun togglePanZoom(target: WhiteboardCanvasView) {
+        if (target.toolState.toolType == ToolType.PAN_ZOOM) {
+            target.toolState.toolType = ToolType.PEN
+        } else {
+            target.toolState.toolType = ToolType.PAN_ZOOM
+        }
+        syncUnifiedToolbarState(target)
+    }
+
+    private fun setupTooltips() {
+        // Full Top Toolbar
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalSplit), "Split Screen Mode", "Split whiteboard into 1, 2, 3, or 4 independent writing zones.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalTemplates), "Background Templates", "Change board background: Plain White, Blackboard, Math Grid, etc.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalBrowser), "Floating Web Browser", "Open an in-app browser window for websites and screenshots.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalTimer), "Timer & Stopwatch", "Open draggable floating timer with stopwatch & countdown modes.")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(findViewById(R.id.btnGlobalScoreboard), "Scoreboard: Tap to toggle Per-Zone scoreboards. Hold for menu.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalPdf), "PDF Import", "Import PDF documents to display and annotate.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalExport), "Export Whiteboard", "Save board as PNG image to device storage.")
+
+        // Split Top Toolbar
+        TooltipHelper.setupTooltip(btnSplitModeSelect, "Split Mode Selector", "Switch split screen layout (Full Canvas, 2-Way, 3-Way, 4-Way).")
+        TooltipHelper.setupTooltip(btnSplitBrowserMenu, "Multi-Zone Floating Browser", "Launch separate floating browsers for Zone 1, Zone 2, etc.")
+        TooltipHelper.setupTooltip(btnSplitToolbarsToggle, "Toolbars Mode", "Switch between 1 Unified bottom toolbar vs Separate bottom toolbars for each zone.")
+        TooltipHelper.setupTooltip(btnSplitActiveZoneToggle, "Active Zone", "Shows current active zone. Tap to switch active zone.")
+        TooltipHelper.setupTooltip(btnSplitTemplates, "Background Templates", "Change board background for all split zones.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnSplitTimer), "Timer & Stopwatch", "Open draggable floating timer with stopwatch & countdown modes.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnSplitScoreboard), "Scoreboard", "Tap to toggle Per-Zone scoreboards. Hold for menu.")
+        TooltipHelper.setupTooltip(btnSplitPanZoom, "Pan & Zoom", "Move or zoom active zone canvas.")
+        TooltipHelper.setupTooltip(btnSplitClearAll, "Clear Canvas", "Clear active zone or clear all split zones.")
+        TooltipHelper.setupTooltip(btnSplitExitToFull, "Exit Split Screen", "Return directly to single full-screen canvas.")
+
+        // Unified Bottom Toolbar
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(btnUnifiedPen, "Pen Tool (Tap to select, tap again or hold for styles & sizes)")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(viewUnifiedColorDot, "Color Palette & Wheel (Tap to pick quick color or custom wheel)")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(btnUnifiedHighlighter, "Highlighter & Laser (Tap to select, tap again or hold for modes & sizes)")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(btnUnifiedEraser, "Eraser Tool (Tap to select, tap again or hold for options)")
+        TooltipHelper.setupTooltip(btnUnifiedShapes, "Geometric Shapes", "Draw lines, arrows, rectangles, circles, triangles, axes.")
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(btnUnifiedHand, "Hand & Selection (Tap to switch, hold for Hand / Lasso Select)")
+        TooltipHelper.setupTooltip(btnUnifiedElements, "Elements", "3D Objects, Excalidraw libraries, and educational icons.")
+        TooltipHelper.setupTooltip(btnUnifiedUndo, "Undo", "Revert last action in active zone.")
+        TooltipHelper.setupTooltip(btnUnifiedRedo, "Redo", "Restore reverted action in active zone.")
+        TooltipHelper.setupTooltip(btnUnifiedToolbarsToggle, "Toggle Toolbars", "Turn ON/OFF separate bottom toolbars for each split zone.")
+
+        // Bottom Right Zoom Controls
+        TooltipHelper.setupTooltip(btnZoomCollapse, "Hide Zoom Bar", "Drag to move anywhere. Swipe left or tap to minimize.")
+        TooltipHelper.setupTooltip(btnZoomOut, "Zoom Out", "Zoom out whiteboard canvas (-20%).")
+        TooltipHelper.setupTooltip(tvZoomPercent, "Zoom Presets", "Current zoom level. Tap to select presets or fit content.")
+        TooltipHelper.setupTooltip(btnZoomIn, "Zoom In", "Zoom in whiteboard canvas (+20%).")
+        TooltipHelper.setupTooltip(btnZoomReset, "Reset View", "Reset zoom back to 100% and center canvas.")
+        TooltipHelper.setupTooltip(btnZoomLogo, "Pan & Zoom Tool", "Toggle free pan & zoom mode on the whiteboard canvas.")
+        TooltipHelper.setupTooltip(btnZoomExpand, "Expand Zoom Controls", "Show full zoom bar with -, +, presets, and reset.")
+    }
+
+    private fun openElementsDialog(targetCanvas: WhiteboardCanvasView, startWithIcons: Boolean = false) {
+        activeElementsDialog = ElementsDialog(
+            context = this,
+            onElementSelected = { bmp ->
+                targetCanvas.addImageAtCenter(bmp)
+                Toast.makeText(this, "Element added to canvas!", Toast.LENGTH_SHORT).show()
+            },
+            onRequestImportLibrary = {
+                importLibraryLauncher.launch("*/*")
+            },
+            onRequestImport3D = {
+                import3DLauncher.launch("*/*")
+            },
+            onRequestSketchfab = {
+                openSketchfab3DDialog()
+            },
+            onInteractive3DSelected = { modelId ->
+                val item = SketchfabModelItem(
+                    uid = modelId,
+                    name = modelId.replaceFirstChar { it.uppercase() },
+                    thumbUrl = "",
+                    isLocal = true,
+                    localModelId = modelId
+                )
+                addInteractive3DModelToCanvas(item)
+            },
+            initialTabIsIcons = startWithIcons
+        )
+        activeElementsDialog?.setOnDismissListener {
+            activeElementsDialog = null
+        }
+        activeElementsDialog?.show()
+    }
+
+    fun addInteractive3DModelToCanvas(item: SketchfabModelItem) {
+        flFloating3DContainer.bringToFront()
+        val floating3D = Floating3DModelView(this)
+        val lp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+
+        val dm = resources.displayMetrics
+        val offsetX = (dm.widthPixels * 0.12f).toInt()
+        val offsetY = (dm.heightPixels * 0.12f).toInt()
+        floating3D.translationX = offsetX.toFloat()
+        floating3D.translationY = offsetY.toFloat()
+
+        floating3D.onCloseListener = {
+            flFloating3DContainer.removeView(floating3D)
+            active3DModels.remove(floating3D)
+        }
+
+        active3DModels.add(floating3D)
+        flFloating3DContainer.addView(floating3D, lp)
+        floating3D.bringToFront()
+
+        if (item.isLocal) {
+            floating3D.loadLocal3DModel(item.localModelId)
+        } else {
+            floating3D.loadSketchfabModel(item.uid)
+        }
+
+        Toast.makeText(this, "Interactive 3D model added! Drag inside to rotate 360°", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openSketchfab3DDialog() {
+        if (activeSketchfabDialog?.isShowing == true) {
+            activeSketchfabDialog?.dismiss()
+        }
+        activeSketchfabDialog = Sketchfab3DDialog(this) { item ->
+            addInteractive3DModelToCanvas(item)
+        }
+        activeSketchfabDialog?.show()
+    }
+
+    private fun showElementsOptionPicker() {
+        val popupView = layoutInflater.inflate(R.layout.popup_elements_picker, null)
+        val dm = resources.displayMetrics
+        val popupWidth = (290 * dm.density).toInt()
+        val popup = PopupWindow(
+            popupView,
+            popupWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        )
+        popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        popup.elevation = 20f
+
+        popupView.findViewById<View>(R.id.opt3DModels).setOnClickListener {
+            popup.dismiss()
+            openSketchfab3DDialog()
+        }
+
+        popupView.findViewById<View>(R.id.optIconsLibraries).setOnClickListener {
+            popup.dismiss()
+            openElementsDialog(splitBoardContainer.getActiveCanvas(), startWithIcons = true)
+        }
+
+        val location = IntArray(2)
+        btnUnifiedElements.getLocationOnScreen(location)
+        popupView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val x = location[0] + (btnUnifiedElements.width - popupWidth) / 2
+        val y = location[1] - popupView.measuredHeight - 12
+        popup.showAtLocation(btnUnifiedElements, Gravity.NO_GRAVITY, x.coerceAtLeast(16), y)
+    }
+
+    private fun showHandToolsPopup(anchor: View, targetCanvas: WhiteboardCanvasView = splitBoardContainer.getActiveCanvas()) {
+        val popupView = layoutInflater.inflate(R.layout.popup_hand_tools, null)
+        val dm = resources.displayMetrics
+        val popupWidth = (270 * dm.density).toInt()
+        val popup = PopupWindow(
+            popupView,
+            popupWidth,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            elevation = 20f
+            isOutsideTouchable = true
+        }
+
+        val isLasso = targetCanvas.toolState.toolType == ToolType.LASSO_SELECT || (targetCanvas.toolState.toolType != ToolType.PAN_ZOOM && currentHandToolType == ToolType.LASSO_SELECT)
+        val ivCheckHandPan = popupView.findViewById<ImageView>(R.id.ivCheckHandPan)
+        val ivCheckLassoSelect = popupView.findViewById<ImageView>(R.id.ivCheckLassoSelect)
+
+        ivCheckHandPan.visibility = if (!isLasso) View.VISIBLE else View.GONE
+        ivCheckLassoSelect.visibility = if (isLasso) View.VISIBLE else View.GONE
+
+        popupView.findViewById<View>(R.id.optHandPan).setOnClickListener {
+            popup.dismiss()
+            currentHandToolType = ToolType.PAN_ZOOM
+            btnUnifiedHand.setImageResource(R.drawable.ic_hand)
+            targetCanvas.toolState.toolType = ToolType.PAN_ZOOM
+            targetCanvas.clearSelection()
+            syncUnifiedToolbarState(targetCanvas)
+        }
+
+        popupView.findViewById<View>(R.id.optLassoSelect).setOnClickListener {
+            popup.dismiss()
+            currentHandToolType = ToolType.LASSO_SELECT
+            btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
+            targetCanvas.toolState.toolType = ToolType.LASSO_SELECT
+            syncUnifiedToolbarState(targetCanvas)
+        }
+
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        popupView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val x = location[0] + (anchor.width - popupWidth) / 2
+        val y = location[1] - popupView.measuredHeight - 12
+        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, x.coerceAtLeast(16), y)
+    }
+
+    private fun openImageSearchDialog(targetCanvas: WhiteboardCanvasView) {
+        val dialog = ImageSearchDialog(this) { bitmap ->
+            targetCanvas.addImageAtCenter(bitmap)
+            Toast.makeText(this, "Image added to canvas!", Toast.LENGTH_SHORT).show()
+        }
+        dialog.show()
+    }
+
+
+
+
+    private fun loadPdfDocument(uri: Uri) {
+        lifecycleScope.launch {
+            val success = pdfHelper.openPdf(uri)
+            if (success) {
+                llPdfControls.visibility = View.VISIBLE
+                updatePdfDisplay()
+            } else {
+                Toast.makeText(this@MainActivity, "Could not open PDF", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun updatePdfDisplay() {
+        lifecycleScope.launch {
+            val bmp = pdfHelper.renderCurrentPage(1920)
+            if (bmp != null) {
+                val canvas = splitBoardContainer.getActiveCanvas()
+                canvas.pdfBitmap = bmp
+                canvas.invalidate()
+                tvPdfPageIndicator.text = "Page ${pdfHelper.currentPageIndex + 1} / ${pdfHelper.pageCount}"
+            }
+        }
+    }
+
+    private fun saveWhiteboardImage() {
+        val bitmap = splitBoardContainer.getActiveCanvas().exportToBitmap()
+        val filename = "Whiteboard_${System.currentTimeMillis()}.png"
+
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/TechnoWhiteboard")
+            }
+        }
+
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri != null) {
+            val stream: OutputStream? = contentResolver.openOutputStream(uri)
+            stream?.use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                Toast.makeText(this, "Saved to Pictures/TechnoWhiteboard", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Toast.makeText(this, "Export failed", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        pdfHelper.close()
+        for (m in active3DModels) {
+            m.destroy()
+            flFloating3DContainer.removeView(m)
+        }
+        active3DModels.clear()
+        if (activeSketchfabDialog?.isShowing == true) {
+            activeSketchfabDialog?.dismiss()
+            activeSketchfabDialog = null
+        }
+        for (b in activeBrowsers) {
+            flFloatingBrowserContainer.removeView(b)
+        }
+        activeBrowsers.clear()
+        if (activeTimerView != null) {
+            flFloatingTimerContainer.removeView(activeTimerView)
+            activeTimerView = null
+        }
+    }
+
+    companion object {
+        const val PREFS_NAME = "techno_whiteboard_prefs"
+        const val KEY_BG_COLOR = "canvas_bg_color"
+        const val KEY_PATTERN_TYPE = "canvas_pattern_type"
+        const val KEY_THEME_MODE = "app_theme_mode"
+        const val KEY_DEFAULT_DARK_BG_STYLE = "default_dark_bg_style"
+        const val KEY_DEFAULT_LIGHT_BG_STYLE = "default_light_bg_style"
+        const val KEY_DEFAULT_PEN_STYLE = "default_pen_style"
+        const val KEY_DEFAULT_PEN_SIZE = "default_pen_size"
+        const val KEY_DEFAULT_PEN_COLOR = "default_pen_color"
+        const val KEY_DEFAULT_HL_STYLE = "default_hl_style"
+        const val KEY_DEFAULT_HL_IS_LASER = "default_hl_is_laser"
+        const val KEY_DEFAULT_HL_SIZE = "default_hl_size"
+        const val KEY_DEFAULT_HL_COLOR = "default_hl_color"
+        const val KEY_DEFAULT_ERASER_MODE = "default_eraser_mode"
+        const val KEY_DEFAULT_ERASER_SIZE = "default_eraser_size"
+        const val KEY_SMARTBOARD_DUAL_TIP = "smartboard_dual_tip_enabled"
+        const val KEY_PALM_TO_ERASE = "palm_to_erase_enabled"
+        const val KEY_TOOLBAR_SCALE = "toolbar_scale_factor"
+        const val KEY_TOP_TOOLBAR_SIDE = "top_toolbar_side"
+        const val KEY_TIMER_SCALE = "floating_timer_scale"
+        const val KEY_BROWSER_DEFAULT_SCALE = "floating_browser_default_scale"
+        const val KEY_BROWSER_DOUBLE_TAP_ZOOM = "floating_browser_double_tap_zoom"
+        const val KEY_TIMER_ALERT_DURATION = "floating_timer_alert_duration"
+        const val KEY_TIMER_DEFAULT_COUNTDOWN = "floating_timer_default_countdown"
+        const val KEY_TIMER_DEFAULT_MODE = "floating_timer_default_mode"
+        const val KEY_ANDY_ADMIN_PASSWORD = "andy_admin_password"
+        const val KEY_SPLASH_ENABLED = "splash_screen_enabled"
+        const val KEY_SPLASH_DURATION = "splash_screen_duration"
+    }
+}

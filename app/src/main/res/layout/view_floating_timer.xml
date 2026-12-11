@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardTimerContainer"
+    android:layout_width="142dp"
+    android:layout_height="142dp"
+    app:cardBackgroundColor="#0F172A"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="18dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:id="@+id/llTimerPill"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp">
+
+            <!-- Top Header Row: Mode, Resize Icon & Close -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/ivTimerIcon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:clickable="false"
+                    android:contentDescription="Timer Mode"
+                    android:focusable="false"
+                    android:src="@drawable/ic_timer"
+                    app:tint="#38BDF8" />
+
+                <!-- Mode Dots -->
+                <LinearLayout
+                    android:id="@+id/llModeDots"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/vDotStopwatch"
+                        android:layout_width="5dp"
+                        android:layout_height="5dp"
+                        android:background="@drawable/bg_timer_dot"
+                        android:backgroundTint="#38BDF8" />
+
+                    <View
+                        android:id="@+id/vDotCountdown"
+                        android:layout_width="5dp"
+                        android:layout_height="5dp"
+                        android:layout_marginStart="3dp"
+                        android:background="@drawable/bg_timer_dot"
+                        android:backgroundTint="#475569" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvTimerMode"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:text="SW"
+                    android:textColor="#38BDF8"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <!-- Resize Mode Toggle Icon Button -->
+                <ImageButton
+                    android:id="@+id/btnToggleResize"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Adjust Size"
+                    android:padding="3dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_corner_resize"
+                    app:tint="#94A3B8" />
+
+                <!-- Close Button -->
+                <ImageButton
+                    android:id="@+id/btnCloseTimer"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Close Timer"
+                    android:padding="3dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_close"
+                    app:tint="#94A3B8" />
+            </LinearLayout>
+
+            <!-- Center Section: Animated Clock + Time Display -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <!-- Animated Clock Face -->
+                <com.techno.whiteboard.ui.ClockAnimationView
+                    android:id="@+id/clockAnimationView"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginBottom="2dp"
+                    android:clickable="false"
+                    android:focusable="false" />
+
+                <!-- Digital Time Display -->
+                <TextView
+                    android:id="@+id/tvTimerDisplay"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="00:00.0"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <!-- Time-Up Alert Banner -->
+                <TextView
+                    android:id="@+id/tvTimerAlert"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_timer_alert"
+                    android:paddingStart="4dp"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="1dp"
+                    android:text="TIME UP!"
+                    android:textColor="#EF4444"
+                    android:textSize="8.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Bottom Controls Row: Play/Pause, Reset, Presets -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <!-- Presets / Mode Toggle Button -->
+                <ImageButton
+                    android:id="@+id/btnTimerPresets"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Countdown Duration Presets"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_template"
+                    app:tint="#38BDF8"
+                    android:visibility="invisible" />
+
+                <!-- Start / Pause Button -->
+                <ImageButton
+                    android:id="@+id/btnTimerStartPause"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_color_dot"
+                    android:backgroundTint="#162238"
+                    android:contentDescription="Start or Pause"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_play"
+                    app:tint="#10B981" />
+
+                <!-- Reset Button -->
+                <ImageButton
+                    android:id="@+id/btnTimerReset"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Reset Timer"
+                    android:padding="5dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_reset"
+                    app:tint="#94A3B8" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Selection Highlight Overlay with Corner Dots (Sample Design) -->
+        <FrameLayout
+            android:id="@+id/flSelectionOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <!-- Selection Outline Border -->
+            <View
+                android:id="@+id/vTimerSelectionBorder"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_timer_selection_border" />
+
+            <!-- Corner Dot: Top-Left -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="top|start"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Edge Dot: Top-Center -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Corner Dot: Top-Right -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Edge Dot: Middle-Left -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="center_vertical|start"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Edge Dot: Middle-Right -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Corner Dot: Bottom-Left -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="bottom|start"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Edge Dot: Bottom-Center -->
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_margin="3.5dp"
+                android:background="@drawable/bg_selection_handle_dot" />
+
+            <!-- Corner Dot & Touch Target: Bottom-Right (Drag to Resize) -->
+            <FrameLayout
+                android:id="@+id/flResizeHandle"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_gravity="bottom|end"
+                android:clickable="true"
+                android:focusable="true">
+
+                <View
+                    android:id="@+id/ivResizeHandle"
+                    android:layout_width="9dp"
+                    android:layout_height="9dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="3.5dp"
+                    android:background="@drawable/bg_selection_handle_dot" />
+            </FrameLayout>
+
+        </FrameLayout>
+
+    </FrameLayout>
+</androidx.cardview.widget.CardView>

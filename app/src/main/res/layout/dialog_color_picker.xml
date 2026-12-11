@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="#1A1F2C"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="20dp">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
+
+        <!-- Row 1: Primary Colors (7 swatches) -->
+        <LinearLayout
+            android:id="@+id/llColorRow1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- Swatch 1: White -->
+            <FrameLayout
+                android:id="@+id/swatchContainer1"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner1"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 2: Red -->
+            <FrameLayout
+                android:id="@+id/swatchContainer2"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing2"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner2"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 3: Orange -->
+            <FrameLayout
+                android:id="@+id/swatchContainer3"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing3"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner3"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 4: Yellow -->
+            <FrameLayout
+                android:id="@+id/swatchContainer4"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing4"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner4"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 5: Green -->
+            <FrameLayout
+                android:id="@+id/swatchContainer5"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing5"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner5"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 6: Cyan -->
+            <FrameLayout
+                android:id="@+id/swatchContainer6"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing6"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner6"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 7: Blue -->
+            <FrameLayout
+                android:id="@+id/swatchContainer7"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing7"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner7"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+        </LinearLayout>
+
+        <!-- Divider Line -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:background="#262D3D" />
+
+        <!-- Row 2: Secondary Colors (6 swatches) + Custom Color Wheel Button -->
+        <LinearLayout
+            android:id="@+id/llColorRow2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- Swatch 8: Purple -->
+            <FrameLayout
+                android:id="@+id/swatchContainer8"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing8"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner8"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 9: Pink -->
+            <FrameLayout
+                android:id="@+id/swatchContainer9"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing9"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner9"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 10: Teal -->
+            <FrameLayout
+                android:id="@+id/swatchContainer10"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing10"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner10"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 11: Amber -->
+            <FrameLayout
+                android:id="@+id/swatchContainer11"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing11"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner11"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 12: Gray -->
+            <FrameLayout
+                android:id="@+id/swatchContainer12"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing12"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner12"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Swatch 13: Black -->
+            <FrameLayout
+                android:id="@+id/swatchContainer13"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="5dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/swatchRing13"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <View
+                    android:id="@+id/swatchInner13"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+            <!-- Action 14: Custom Color Wheel Button -->
+            <FrameLayout
+                android:id="@+id/btnCustomWheelShortcut"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:clickable="true"
+                android:focusable="true">
+                <View
+                    android:id="@+id/wheelRing"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+                <ImageView
+                    android:id="@+id/ivCustomWheelIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center" />
+            </FrameLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

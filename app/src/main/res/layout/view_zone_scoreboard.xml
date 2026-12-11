@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/llZoneScoreboardRoot"
+    android:layout_width="wrap_content"
+    android:layout_height="32dp"
+    android:background="@drawable/bg_zone_scoreboard_pill"
+    android:elevation="10dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="5dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="5dp"
+    android:paddingBottom="2dp">
+
+    <!-- Zone Badge (e.g. Z1, Z2) with Zone Color Indicator -->
+    <TextView
+        android:id="@+id/tvZoneBadge"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:gravity="center"
+        android:text="Z1"
+        android:textColor="#FFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <!-- Minus Button (Decrease Score) -->
+    <ImageButton
+        android:id="@+id/btnZoneMinus"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="3dp"
+        android:background="@drawable/bg_score_circle_btn"
+        android:contentDescription="Decrease Score"
+        android:padding="3dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_minus"
+        app:tint="#F87171" />
+
+    <!-- Current Score Number -->
+    <TextView
+        android:id="@+id/tvZoneScore"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="3dp"
+        android:layout_marginEnd="3dp"
+        android:gravity="center"
+        android:minWidth="22dp"
+        android:text="0"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <!-- Plus Button (Increase Score) -->
+    <ImageButton
+        android:id="@+id/btnZonePlus"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:background="@drawable/bg_score_circle_btn"
+        android:contentDescription="Increase Score"
+        android:padding="3dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_plus"
+        app:tint="#34D399" />
+
+    <!-- Quick Menu / Reset Button -->
+    <ImageButton
+        android:id="@+id/btnZoneReset"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="3dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="Reset Score"
+        android:padding="3dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_reset"
+        app:tint="#94A3B8" />
+
+</LinearLayout>

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:padding="8dp">
+
+    <!-- 3D Interactive Viewport Container -->
+    <FrameLayout
+        android:id="@+id/fl3DModelContainer"
+        android:layout_width="380dp"
+        android:layout_height="380dp"
+        android:background="@android:color/transparent">
+
+        <!-- WebGL 3D Interactive Canvas -->
+        <WebView
+            android:id="@+id/wv3DModelCanvas"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent" />
+
+        <!-- Loading spinner while 3D geometry & textures load -->
+        <ProgressBar
+            android:id="@+id/pb3DModelLoading"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center"
+            android:indeterminateTint="#38BDF8"
+            android:visibility="visible" />
+
+        <!-- Subtle corner resize handle -->
+        <ImageView
+            android:id="@+id/iv3DResizeHandle"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="4dp"
+            android:src="@drawable/ic_resize_handle"
+            app:tint="#64748B" />
+    </FrameLayout>
+
+    <!-- Side Action Handles (Matching user reference photo) -->
+    <LinearLayout
+        android:id="@+id/ll3DActionControls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:orientation="vertical">
+
+        <!-- Move / Drag Handle (6-dot icon) -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card3DDragHandle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginBottom="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardBackgroundColor="#FFFFFF"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="6dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="7dp"
+                android:src="@drawable/ic_3d_drag_dots"
+                app:tint="#334155" />
+        </androidx.cardview.widget.CardView>
+
+        <!-- Close / Delete Handle (Red X) -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card3DCloseHandle"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardBackgroundColor="#EF4444"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="6dp">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:padding="8dp"
+                android:src="@drawable/ic_close"
+                app:tint="#FFFFFF" />
+        </androidx.cardview.widget.CardView>
+    </LinearLayout>
+
+</LinearLayout>
