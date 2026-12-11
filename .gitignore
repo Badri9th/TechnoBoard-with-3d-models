@@ -24,3 +24,10 @@ captures/
 Thumbs.db
 __pycache__/
 *.pyc
+
+# Signing & Secrets (NEVER commit keystores or credentials)
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*

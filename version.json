@@ -1,0 +1,6 @@
+{
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "apkUrl": "https://github.com/badrinath8/Whiteboard-with-3d-models/releases/latest/download/TechnoBoard-release.apk",
+  "releaseNotes": "Initial release with Stylus Gestures (Circle-to-Select, Scribble-to-Erase, Smooth Ink), Draw-and-Hold Shape Recognition, Offline ML Kit Handwriting-to-Text, 3D Model Viewer, Floating Browser, and Split-Screen Smartboard Zones."
+}

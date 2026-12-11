@@ -51,6 +51,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.techno.whiteboard.canvas.WhiteboardCanvasView
+import com.techno.whiteboard.update.AppUpdateManager
+import com.techno.whiteboard.update.RemoteVersionInfo
+import com.techno.whiteboard.update.UpdateCheckResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
 import com.techno.whiteboard.model.EraserMode
 import com.techno.whiteboard.model.PatternType
 import com.techno.whiteboard.model.PenStyle
@@ -174,6 +180,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var activeElementsDialog: ElementsDialog? = null
+    private var pendingInstallApkFile: File? = null
+
+    private val unknownSourcesPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val apkFile = pendingInstallApkFile
+            if (AppUpdateManager.canInstallPackages(this) && apkFile != null && apkFile.exists()) {
+                pendingInstallApkFile = null
+                startActivity(AppUpdateManager.buildInstallApkIntent(this, apkFile))
+            } else if (apkFile != null && !AppUpdateManager.canInstallPackages(this)) {
+                Toast.makeText(
+                    this,
+                    "Enable \"Allow from this source\" to install the update",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
     // Elements Excalidraw library picker (.excalidrawlib, .json)
     private val importLibraryLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -218,6 +240,34 @@ class MainActivity : AppCompatActivity() {
         applySavedToolDefaults()
         updateLayoutForSplitMode(splitBoardContainer.splitMode)
         setupSplashScreen()
+        scheduleStartupUpdateCheck()
+    }
+
+    private fun scheduleStartupUpdateCheck() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)) return
+
+        val splashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
+        val initialDelayMs = if (splashEnabled) {
+            prefs.getLong(KEY_SPLASH_DURATION, 1500L) + 800L
+        } else {
+            1000L
+        }
+
+        lifecycleScope.launch {
+            delay(initialDelayMs)
+            if (isFinishing || isDestroyed) return@launch
+            when (val result = AppUpdateManager.checkForUpdate()) {
+                is UpdateCheckResult.Available -> {
+                    if (!isFinishing && !isDestroyed &&
+                        AppUpdateManager.shouldShowStartupPrompt(result.info.versionCode, prefs)
+                    ) {
+                        showAppUpdateDialog(result.info)
+                    }
+                }
+                else -> {}
+            }
+        }
     }
 
     private fun setupSplashScreen() {
@@ -1922,6 +1972,7 @@ class MainActivity : AppCompatActivity() {
         var curShapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true)
         var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
         var curAutoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
+        var curAutoCheckUpdates = prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)
         var curToolbarSide = topToolbarSide
         var curToolbarScale = toolbarScale
 
@@ -1989,10 +2040,15 @@ class MainActivity : AppCompatActivity() {
         val tvCatAndy = dialog.findViewById<TextView>(R.id.tvCatAndy)
         val tvChevronAndy = dialog.findViewById<TextView>(R.id.tvChevronAndy)
 
-        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catStylus, catRecognition, catAndy)
-        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatStylus, ivCatRecognition, ivCatAndy)
-        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatStylus, tvCatRecognition, tvCatAndy)
-        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronStylus, tvChevronRecognition, tvChevronAndy)
+        val catUpdate = dialog.findViewById<View>(R.id.llCatUpdate)
+        val ivCatUpdate = dialog.findViewById<ImageView>(R.id.ivCatUpdate)
+        val tvCatUpdate = dialog.findViewById<TextView>(R.id.tvCatUpdate)
+        val tvChevronUpdate = dialog.findViewById<TextView>(R.id.tvChevronUpdate)
+
+        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catStylus, catRecognition, catAndy, catUpdate)
+        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatStylus, ivCatRecognition, ivCatAndy, ivCatUpdate)
+        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatStylus, tvCatRecognition, tvCatAndy, tvCatUpdate)
+        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronStylus, tvChevronRecognition, tvChevronAndy, tvChevronUpdate)
 
         // Detail panels
         val panelTheme = dialog.findViewById<View>(R.id.panelTheme)
@@ -2006,8 +2062,9 @@ class MainActivity : AppCompatActivity() {
         val panelStylus = dialog.findViewById<View>(R.id.panelStylus)
         val panelRecognition = dialog.findViewById<View>(R.id.panelRecognition)
         val panelAndy = dialog.findViewById<View>(R.id.panelAndy)
+        val panelUpdate = dialog.findViewById<View>(R.id.panelUpdate)
 
-        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelStylus, panelRecognition, panelAndy)
+        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelStylus, panelRecognition, panelAndy, panelUpdate)
 
         fun selectCategory(index: Int) {
             for (i in categoryPanels.indices) {
@@ -2461,6 +2518,43 @@ class MainActivity : AppCompatActivity() {
         val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
         val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
         val swSmoothInk = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swSmoothInk)
+        val tvCurrentAppVersion = dialog.findViewById<TextView>(R.id.tvCurrentAppVersion)
+        val tvSettingsUpdateStatus = dialog.findViewById<TextView>(R.id.tvSettingsUpdateStatus)
+        val btnCheckForUpdate = dialog.findViewById<Button>(R.id.btnCheckForUpdate)
+        val swAutoCheckUpdates = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoCheckUpdates)
+
+        tvCurrentAppVersion?.text = "Installed Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+        swAutoCheckUpdates?.isChecked = curAutoCheckUpdates
+        swAutoCheckUpdates?.setOnCheckedChangeListener { _, isChecked ->
+            curAutoCheckUpdates = isChecked
+        }
+
+        btnCheckForUpdate?.setOnClickListener {
+            btnCheckForUpdate.isEnabled = false
+            tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#38BDF8"))
+            tvSettingsUpdateStatus?.text = "Checking GitHub for updates..."
+            lifecycleScope.launch {
+                val res = AppUpdateManager.checkForUpdate()
+                btnCheckForUpdate.isEnabled = true
+                when (res) {
+                    is UpdateCheckResult.Available -> {
+                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#4ADE80"))
+                        tvSettingsUpdateStatus?.text = "Update available: v${res.info.versionName}"
+                        AppUpdateManager.clearSkippedVersion(prefs)
+                        showAppUpdateDialog(res.info)
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#4ADE80"))
+                        tvSettingsUpdateStatus?.text = "You're on the latest version (v${BuildConfig.VERSION_NAME})"
+                    }
+                    is UpdateCheckResult.Error -> {
+                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#F87171"))
+                        tvSettingsUpdateStatus?.text = "Update check failed: ${res.message}"
+                    }
+                }
+            }
+        }
+
         val swShapeRecognition = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShapeRecognition)
         val swHandwritingToText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swHandwritingToText)
         val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
@@ -2551,6 +2645,7 @@ class MainActivity : AppCompatActivity() {
             swShapeRecognition?.isChecked = curShapeRecognition
             swHandwritingToText?.isChecked = curHandwritingToText
             swAutoConvertText?.isChecked = curAutoConvertText
+            swAutoCheckUpdates?.isChecked = curAutoCheckUpdates
             updateAutoConvertRowState()
         }
 
@@ -2810,6 +2905,7 @@ class MainActivity : AppCompatActivity() {
             curShapeRecognition = true
             curHandwritingToText = true
             curAutoConvertText = false
+            curAutoCheckUpdates = true
             curBrowserScale = 67
             curBrowserDoubleTap = false
             curClockAlertDuration = 5
@@ -2866,6 +2962,7 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean(KEY_RECOG_SHAPE_SNAP, curShapeRecognition)
                 .putBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, curHandwritingToText)
                 .putBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, curAutoConvertText)
+                .putBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, curAutoCheckUpdates)
                 .putInt(KEY_BROWSER_DEFAULT_SCALE, curBrowserScale)
                 .putBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, curBrowserDoubleTap)
                 .putInt(KEY_TIMER_ALERT_DURATION, curClockAlertDuration)
@@ -3022,6 +3119,138 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(container)
         dialog.show()
         dialog.window?.setLayout((360 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.85f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun showAppUpdateDialog(info: RemoteVersionInfo) {
+        if (isFinishing || isDestroyed) return
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_app_update)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val dm = resources.displayMetrics
+        val dialogW = (390 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
+
+        val tvVersionBadge = dialog.findViewById<TextView>(R.id.tvUpdateVersionBadge)
+        val tvVersionSummary = dialog.findViewById<TextView>(R.id.tvUpdateVersionSummary)
+        val tvNotes = dialog.findViewById<TextView>(R.id.tvUpdateNotes)
+        val btnClose = dialog.findViewById<ImageButton>(R.id.btnUpdateDialogClose)
+
+        val llProgressContainer = dialog.findViewById<View>(R.id.llUpdateProgressContainer)
+        val progressBar = dialog.findViewById<android.widget.ProgressBar>(R.id.progressUpdateDownload)
+        val tvProgressDetail = dialog.findViewById<TextView>(R.id.tvUpdateProgressDetail)
+
+        val llPromptButtons = dialog.findViewById<View>(R.id.llUpdatePromptButtons)
+        val llDownloadingButtons = dialog.findViewById<View>(R.id.llUpdateDownloadingButtons)
+        val llReadyButtons = dialog.findViewById<View>(R.id.llUpdateReadyButtons)
+
+        val btnSkip = dialog.findViewById<Button>(R.id.btnUpdateSkip)
+        val btnLater = dialog.findViewById<Button>(R.id.btnUpdateLater)
+        val btnDownload = dialog.findViewById<Button>(R.id.btnUpdateDownload)
+        val btnCancelDownload = dialog.findViewById<Button>(R.id.btnUpdateCancelDownload)
+        val btnInstallNow = dialog.findViewById<Button>(R.id.btnUpdateInstallNow)
+
+        tvVersionBadge?.text = "v${info.versionName}"
+        tvVersionSummary?.text = "Current: v${BuildConfig.VERSION_NAME}  →  Available: v${info.versionName}"
+        tvNotes?.text = info.releaseNotes
+
+        var isCancelled = false
+        var downloadedApk: File? = null
+
+        btnClose?.setOnClickListener {
+            isCancelled = true
+            dialog.dismiss()
+        }
+        btnSkip?.setOnClickListener {
+            AppUpdateManager.recordSkipVersion(prefs, info.versionCode)
+            dialog.dismiss()
+        }
+        btnLater?.setOnClickListener {
+            AppUpdateManager.recordLaterClicked(prefs)
+            dialog.dismiss()
+        }
+        btnCancelDownload?.setOnClickListener {
+            isCancelled = true
+            dialog.setCancelable(true)
+            llProgressContainer?.visibility = View.GONE
+            llDownloadingButtons?.visibility = View.GONE
+            llPromptButtons?.visibility = View.VISIBLE
+            btnClose?.visibility = View.VISIBLE
+        }
+        btnInstallNow?.setOnClickListener {
+            downloadedApk?.let { launchApkInstallFlow(it) }
+        }
+        btnDownload?.setOnClickListener {
+            isCancelled = false
+            dialog.setCancelable(false)
+            btnClose?.visibility = View.INVISIBLE
+            llPromptButtons?.visibility = View.GONE
+            llReadyButtons?.visibility = View.GONE
+            llProgressContainer?.visibility = View.VISIBLE
+            llDownloadingButtons?.visibility = View.VISIBLE
+            progressBar?.progress = 0
+            tvProgressDetail?.text = "Starting download..."
+
+            lifecycleScope.launch {
+                val res = AppUpdateManager.downloadApk(
+                    context = this@MainActivity,
+                    info = info,
+                    onProgress = { percent, downloaded, total ->
+                        progressBar?.progress = percent
+                        val mbDone = downloaded / (1024f * 1024f)
+                        val text = if (total > 0L) {
+                            val mbTotal = total / (1024f * 1024f)
+                            String.format("Downloading... %d%% (%.1f / %.1f MB)", percent, mbDone, mbTotal)
+                        } else {
+                            String.format("Downloading... %.1f MB", mbDone)
+                        }
+                        tvProgressDetail?.text = text
+                    },
+                    isCancelled = { isCancelled }
+                )
+
+                dialog.setCancelable(true)
+                btnClose?.visibility = View.VISIBLE
+                llDownloadingButtons?.visibility = View.GONE
+
+                res.onSuccess { apkFile ->
+                    downloadedApk = apkFile
+                    progressBar?.progress = 100
+                    tvProgressDetail?.text = "Download complete! Ready to install v${info.versionName}."
+                    llReadyButtons?.visibility = View.VISIBLE
+                    launchApkInstallFlow(apkFile)
+                }.onFailure { err ->
+                    if (!isCancelled) {
+                        tvProgressDetail?.text = "Download error: ${err.message ?: "Failed"}"
+                        llPromptButtons?.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+
+        dialog.show()
+        dialog.window?.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun launchApkInstallFlow(apkFile: File) {
+        if (!apkFile.exists()) {
+            Toast.makeText(this, "Downloaded APK file not found", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!AppUpdateManager.canInstallPackages(this)) {
+            pendingInstallApkFile = apkFile
+            Toast.makeText(
+                this,
+                "Please allow \"Install unknown apps\" for Techno Board to install updates",
+                Toast.LENGTH_LONG
+            ).show()
+            unknownSourcesPermissionLauncher.launch(AppUpdateManager.buildInstallPermissionIntent(this))
+            return
+        }
+        pendingInstallApkFile = null
+        startActivity(AppUpdateManager.buildInstallApkIntent(this, apkFile))
     }
 
     private fun showTemplateDialog() {
