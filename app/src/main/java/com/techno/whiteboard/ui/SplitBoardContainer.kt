@@ -600,6 +600,26 @@ class SplitBoardContainer @JvmOverloads constructor(
         }
     }
 
+    fun setStylusAndRecognitionSettings(
+        circleToSelect: Boolean,
+        scribbleToErase: Boolean,
+        twoFingerUndo: Boolean,
+        smoothInk: Boolean,
+        shapeRecognition: Boolean,
+        handwritingToText: Boolean,
+        autoConvertText: Boolean
+    ) {
+        for (zone in zoneContainers) {
+            zone.canvas.isCircleToSelectEnabled = circleToSelect
+            zone.canvas.isScribbleToEraseEnabled = scribbleToErase
+            zone.canvas.isTwoFingerTapUndoEnabled = twoFingerUndo
+            zone.canvas.isSmoothInkEnabled = smoothInk
+            zone.canvas.isShapeRecognitionEnabled = shapeRecognition
+            zone.canvas.isHandwritingToTextEnabled = handwritingToText
+            zone.canvas.isAutoConvertTextEnabled = autoConvertText
+        }
+    }
+
     var currentToolbarScale: Float = 1.0f
 
     fun setToolbarsScale(scale: Float) {

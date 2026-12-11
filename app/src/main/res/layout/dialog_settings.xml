@@ -65,16 +65,21 @@
             android:layout_weight="1"
             android:orientation="horizontal">
 
-            <!-- Left Category Sidebar (94dp) -->
-            <LinearLayout
+            <!-- Left Category Sidebar (94dp, scrollable) -->
+            <ScrollView
                 android:layout_width="94dp"
                 android:layout_height="match_parent"
                 android:background="#141824"
-                android:orientation="vertical"
-                android:paddingStart="3dp"
-                android:paddingTop="3dp"
-                android:paddingEnd="3dp"
-                android:paddingBottom="3dp">
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="3dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="3dp"
+                    android:paddingBottom="3dp">
 
                 <!-- 1. Theme -->
                 <LinearLayout
@@ -414,11 +419,95 @@
                         android:textSize="11sp" />
                 </LinearLayout>
 
-                <!-- 9. Andy (Admin) -->
+                <!-- 9. Stylus -->
+                <LinearLayout
+                    android:id="@+id/llCatStylus"
+                    android:layout_width="match_parent"
+                    android:layout_height="22dp"
+                    android:layout_marginBottom="1dp"
+                    android:background="@drawable/bg_settings_cat_unselected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="3dp">
+
+                    <ImageView
+                        android:id="@+id/ivCatStylus"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:src="@drawable/ic_stylus_gesture"
+                        app:tint="#94A3B8" />
+
+                    <TextView
+                        android:id="@+id/tvCatStylus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:text="Stylus"
+                        android:textColor="#94A3B8"
+                        android:textSize="9.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvChevronStylus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="#64748B"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- 10. Recognition -->
+                <LinearLayout
+                    android:id="@+id/llCatRecognition"
+                    android:layout_width="match_parent"
+                    android:layout_height="22dp"
+                    android:layout_marginBottom="1dp"
+                    android:background="@drawable/bg_settings_cat_unselected"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="3dp">
+
+                    <ImageView
+                        android:id="@+id/ivCatRecognition"
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:src="@drawable/ic_smart_recognition"
+                        app:tint="#94A3B8" />
+
+                    <TextView
+                        android:id="@+id/tvCatRecognition"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:text="Recognition"
+                        android:textColor="#94A3B8"
+                        android:textSize="9.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvChevronRecognition"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="›"
+                        android:textColor="#64748B"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <!-- 11. Andy (Admin) -->
                 <LinearLayout
                     android:id="@+id/llCatAndy"
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
+                    android:layout_height="22dp"
                     android:layout_marginBottom="1dp"
                     android:background="@drawable/bg_settings_cat_unselected"
                     android:clickable="true"
@@ -456,7 +545,8 @@
                         android:textSize="11sp" />
                 </LinearLayout>
 
-            </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
 
             <!-- Vertical Separator Line -->
             <View
@@ -1713,7 +1803,337 @@
                     </LinearLayout>
 
                     <!-- ========================================== -->
-                    <!-- 9. ANDY (ADMIN) PANEL                      -->
+                    <!-- 9. STYLUS GESTURES PANEL                   -->
+                    <!-- ========================================== -->
+                    <LinearLayout
+                        android:id="@+id/panelStylus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="STYLUS GESTURES"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <!-- Circle to Select -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Circle to Select"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Loop around ink &amp; hold 0.4s"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swCircleToSelect"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <!-- Scribble to Erase -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Scribble to Erase"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Wavy / zig-zag over words"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swScribbleToErase"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <!-- Two-Finger Tap Undo -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Two-Finger Tap Undo"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Quick 2-finger tap to undo"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swTwoFingerUndo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <!-- Smooth Ink Stabilization -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Smooth Ink"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Reduce smartboard jitter"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swSmoothInk"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- ========================================== -->
+                    <!-- 10. SMART RECOGNITION PANEL                -->
+                    <!-- ========================================== -->
+                    <LinearLayout
+                        android:id="@+id/panelRecognition"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="SHAPE RECOGNITION"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <!-- Shape Snap on Hold -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Shape Snap (Hold)"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Hold 0.4s to snap line &amp; shapes"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swShapeRecognition"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="7dp"
+                            android:text="HANDWRITING TO TEXT"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <!-- Handwriting to Text -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Handwriting to Text"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Show Abc pill after pause"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swHandwritingToText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
+
+                        <!-- Auto-Convert on Pause -->
+                        <LinearLayout
+                            android:id="@+id/llAutoConvertRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Auto-Convert Live"
+                                    android:textColor="#E2E8F0"
+                                    android:textSize="8.5sp" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Convert automatically after 1.5s"
+                                    android:textColor="#64748B"
+                                    android:textSize="6.5sp" />
+                            </LinearLayout>
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swAutoConvertText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="false" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvInkModelStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:text="Recognition engine: English (On-device)"
+                            android:textColor="#64748B"
+                            android:textSize="7sp" />
+                    </LinearLayout>
+
+                    <!-- ========================================== -->
+                    <!-- 11. ANDY (ADMIN) PANEL                     -->
                     <!-- ========================================== -->
                     <LinearLayout
                         android:id="@+id/panelAndy"

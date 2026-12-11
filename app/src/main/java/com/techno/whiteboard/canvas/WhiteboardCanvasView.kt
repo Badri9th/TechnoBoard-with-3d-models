@@ -17,6 +17,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -38,6 +39,7 @@ import com.techno.whiteboard.model.WhiteboardImage
 import com.techno.whiteboard.model.WhiteboardSelectionGroup
 import com.techno.whiteboard.model.ImageTransformState
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -332,6 +334,30 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     var isDualTipStylusEnabled: Boolean = true
     var isPalmToEraseEnabled: Boolean = true
+    var isCircleToSelectEnabled: Boolean = true
+    var isScribbleToEraseEnabled: Boolean = true
+    var isTwoFingerTapUndoEnabled: Boolean = true
+    var isSmoothInkEnabled: Boolean = true
+    var isShapeRecognitionEnabled: Boolean = true
+    var isHandwritingToTextEnabled: Boolean = true
+    var isAutoConvertTextEnabled: Boolean = false
+
+    // Stylus Draw & Hold (~0.4s) state for Circle-to-Select and Shape Recognition
+    private var holdPointerId: Int = -1
+    private var holdOriginScreenX: Float = 0f
+    private var holdOriginScreenY: Float = 0f
+    private var isSmartLassoFromHold: Boolean = false
+    private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val holdCheckRunnable = Runnable { onStylusHoldTriggered() }
+
+    // Two-finger tap undo state
+    private var firstFingerDownTimeMs: Long = 0L
+    private var firstFingerDownX: Float = 0f
+    private var firstFingerDownY: Float = 0f
+    private var secondFingerDownX: Float = 0f
+    private var secondFingerDownY: Float = 0f
+    private var twoFingerTapCandidate: Boolean = false
+    private var maxPointerCountInGesture: Int = 0
 
     // Tracks which active eraser pointers are palm-driven and their effective eraser radius (in world coords)
     private val activePalmPointers = mutableMapOf<Int, Float>()
@@ -361,10 +387,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     fun isPalmContact(event: MotionEvent, actionIndex: Int): Boolean {
         if (!isPalmToEraseEnabled) return false
 
-        // On emulators, simulated virtual touches report synthetic touchMajor=1280px without real physical palm contact.
+        // On emulators and unit-test environments, simulated virtual touches report synthetic size/touchMajor without real palm contact.
         val isEmulator = Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
                          Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
-                         Build.FINGERPRINT.startsWith("generic", ignoreCase = true)
+                         Build.HARDWARE.contains("robolectric", ignoreCase = true) ||
+                         Build.FINGERPRINT.startsWith("generic", ignoreCase = true) ||
+                         Build.FINGERPRINT.contains("robolectric", ignoreCase = true)
         if (isEmulator) return false
 
         val toolType = event.getToolType(actionIndex)
@@ -697,7 +725,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return true
         }
 
-        // 2. Pinch-to-zoom & pan: only if 2+ FINGERS are down and NO stylus or palm is active:
+        val density = resources.displayMetrics.density
+
+        // 2. Pinch-to-zoom & pan & two-finger tap undo: only if 2+ FINGERS are down and NO stylus or palm is active:
         val hasStylus = (0 until event.pointerCount).any {
             val t = event.getToolType(it)
             t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER
@@ -705,13 +735,68 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val hasPalm = isPalmToEraseEnabled && (0 until event.pointerCount).any {
             isPalmContact(event, it)
         }
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            twoFingerTapCandidate = false
+            maxPointerCountInGesture = 1
+            if (!hasStylus && !hasPalm && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
+                firstFingerDownTimeMs = SystemClock.uptimeMillis()
+                firstFingerDownX = event.getX(0)
+                firstFingerDownY = event.getY(0)
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            maxPointerCountInGesture = max(maxPointerCountInGesture, event.pointerCount)
+            if (isTwoFingerTapUndoEnabled &&
+                event.pointerCount == 2 &&
+                !hasStylus &&
+                !hasPalm &&
+                (SystemClock.uptimeMillis() - firstFingerDownTimeMs) < 250L &&
+                hypot(event.getX(0) - firstFingerDownX, event.getY(0) - firstFingerDownY) < 28f * density
+            ) {
+                twoFingerTapCandidate = true
+                secondFingerDownX = event.getX(1)
+                secondFingerDownY = event.getY(1)
+            } else if (event.pointerCount > 2) {
+                twoFingerTapCandidate = false
+            }
+        }
+
+        if (twoFingerTapCandidate && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+            val withinTime = (SystemClock.uptimeMillis() - firstFingerDownTimeMs) < 380L
+            val wasCleanTap = (action == MotionEvent.ACTION_UP) && withinTime && !isScaling && maxPointerCountInGesture == 2
+            twoFingerTapCandidate = false
+            if (wasCleanTap) {
+                activeStrokes.clear()
+                activeEraserPoints.clear()
+                cancelHoldCheck()
+                if (undoStack.isNotEmpty()) {
+                    undo()
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    Toast.makeText(context, "Undo", Toast.LENGTH_SHORT).show()
+                }
+                invalidate()
+                return true
+            }
+        }
+
         if (!hasStylus && !hasPalm && event.pointerCount >= 2) {
+            if (twoFingerTapCandidate && action == MotionEvent.ACTION_MOVE) {
+                val moved0 = hypot(event.getX(0) - firstFingerDownX, event.getY(0) - firstFingerDownY)
+                val moved1 = hypot(event.getX(1) - secondFingerDownX, event.getY(1) - secondFingerDownY)
+                if (moved0 > 28f * density || moved1 > 28f * density) {
+                    twoFingerTapCandidate = false
+                }
+            }
             if (activeStrokes.isNotEmpty() || activeEraserPoints.isNotEmpty()) {
                 activeStrokes.clear()
                 activeEraserPoints.clear()
+                cancelHoldCheck()
                 invalidate()
             }
             scaleGestureDetector.onTouchEvent(event)
+            if (isScaling) {
+                twoFingerTapCandidate = false
+            }
             return true
         }
 
@@ -1022,6 +1107,11 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 )
                 stroke.points.add(DrawingPoint(worldPt.x, worldPt.y))
                 activeStrokes[pointerId] = stroke
+                if (activeStrokes.size == 1 && (isCircleToSelectEnabled || isShapeRecognitionEnabled) && toolState.penStyle == PenStyle.NORMAL) {
+                    armHoldCheck(pointerId, event.getX(actionIndex), event.getY(actionIndex))
+                } else {
+                    cancelHoldCheck()
+                }
             }
             ToolType.HIGHLIGHTER -> {
                 val stroke = DrawingStroke(
@@ -1366,15 +1456,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
 
         if (isSelectingLasso) {
-            for (i in 0 until event.pointerCount) {
-                for (h in 0 until event.historySize) {
-                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
-                    selectionLassoPoints.add(histPt)
+            if (!isSmartLassoFromHold) {
+                for (i in 0 until event.pointerCount) {
+                    for (h in 0 until event.historySize) {
+                        val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                        selectionLassoPoints.add(histPt)
+                    }
+                    val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                    selectionLassoPoints.add(currentPt)
                 }
-                val currentPt = screenToWorld(event.getX(i), event.getY(i))
-                selectionLassoPoints.add(currentPt)
+                invalidate()
             }
-            invalidate()
             return
         }
 
@@ -1384,6 +1476,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             // Dynamic palm detection during stroke motion
             if (isPalmToEraseEnabled && isPalmContact(event, i)) {
                 val stroke = activeStrokes.remove(pId)
+                if (pId == holdPointerId) cancelHoldCheck()
                 if (stroke != null) {
                     invalidate()
                 }
@@ -1402,25 +1495,39 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val stroke = activeStrokes[pId]
 
             if (stroke != null) {
-                // Historical batch sampling for ultra-smooth lines
-                for (h in 0 until event.historySize) {
-                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                val minPointSpacing = if (isSmoothInkEnabled) (2.5f / scaleFactor) else 0f
+                fun appendStrokePoint(pt: PointF) {
                     if (stroke.toolType == ToolType.SHAPE) {
-                        stroke.endPoint = DrawingPoint(histPt.x, histPt.y)
+                        stroke.endPoint = DrawingPoint(pt.x, pt.y)
                         stroke.invalidateCache()
                     } else {
-                        stroke.points.add(DrawingPoint(histPt.x, histPt.y))
-                        stroke.invalidateCache()
+                        val pts = stroke.points
+                        if (minPointSpacing <= 0f || pts.isEmpty() ||
+                            hypot(pt.x - pts.last().x, pt.y - pts.last().y) >= minPointSpacing
+                        ) {
+                            pts.add(DrawingPoint(pt.x, pt.y))
+                            stroke.invalidateCache()
+                        }
                     }
                 }
 
-                val currentPt = screenToWorld(event.getX(i), event.getY(i))
-                if (stroke.toolType == ToolType.SHAPE) {
-                    stroke.endPoint = DrawingPoint(currentPt.x, currentPt.y)
-                    stroke.invalidateCache()
-                } else {
-                    stroke.points.add(DrawingPoint(currentPt.x, currentPt.y))
-                    stroke.invalidateCache()
+                // Historical batch sampling for ultra-smooth lines
+                for (h in 0 until event.historySize) {
+                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                    appendStrokePoint(histPt)
+                }
+
+                val screenX = event.getX(i)
+                val screenY = event.getY(i)
+                val currentPt = screenToWorld(screenX, screenY)
+                appendStrokePoint(currentPt)
+
+                // Check stylus hold timer reset if moved past jitter tolerance
+                if (pId == holdPointerId && activeStrokes.size == 1) {
+                    val holdMoveTolerance = 14f * resources.displayMetrics.density
+                    if (hypot(screenX - holdOriginScreenX, screenY - holdOriginScreenY) > holdMoveTolerance) {
+                        armHoldCheck(pId, screenX, screenY)
+                    }
                 }
             } else if (activeEraserPoints.containsKey(pId)) {
                 val isPalm = activePalmPointers.containsKey(pId)
@@ -1437,11 +1544,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     }
 
     private fun handlePointerUp(pointerId: Int) {
+        if (pointerId == holdPointerId) cancelHoldCheck()
         finalizeStroke(pointerId)
         activePalmPointers.remove(pointerId)
         activeEraserPoints.remove(pointerId)
         if (isSelectingLasso) {
-            if (toolState.toolType == ToolType.LASSO_SELECT) {
+            if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
+                isSmartLassoFromHold = false
                 finalizeLassoSelectionGroup()
             } else if (toolState.eraserMode == EraserMode.SELECTION) {
                 finalizeSelectionLasso()
@@ -1452,11 +1561,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     }
 
     private fun handleAllPointersUp() {
+        cancelHoldCheck()
         for (pId in activeStrokes.keys.toList()) {
             finalizeStroke(pId)
         }
         if (isSelectingLasso) {
-            if (toolState.toolType == ToolType.LASSO_SELECT) {
+            if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
+                isSmartLassoFromHold = false
                 finalizeLassoSelectionGroup()
             } else if (toolState.eraserMode == EraserMode.SELECTION) {
                 finalizeSelectionLasso()
@@ -1497,13 +1608,72 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         activeHandleType = ImageHandleType.NONE
     }
 
+    private fun armHoldCheck(pointerId: Int, screenX: Float, screenY: Float) {
+        holdHandler.removeCallbacks(holdCheckRunnable)
+        holdPointerId = pointerId
+        holdOriginScreenX = screenX
+        holdOriginScreenY = screenY
+        holdHandler.postDelayed(holdCheckRunnable, 400L)
+    }
+
+    private fun cancelHoldCheck() {
+        holdHandler.removeCallbacks(holdCheckRunnable)
+        holdPointerId = -1
+    }
+
+    private fun onStylusHoldTriggered() {
+        val pId = holdPointerId
+        if (pId == -1 || activeStrokes.size != 1) return
+        val stroke = activeStrokes[pId] ?: return
+        if (stroke.toolType != ToolType.PEN || stroke.penStyle != PenStyle.NORMAL) return
+
+        // 1. Circle-to-Select (Smart Context + Hold): Closed loop enclosing >= 1 existing item
+        if (isCircleToSelectEnabled && StylusGestureDetector.isClosedLassoLoop(stroke, scaleFactor)) {
+            val polygon = stroke.points.map { PointF(it.x, it.y) }
+            val (foundStrokes, foundImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            if (foundStrokes.isNotEmpty() || foundImages.isNotEmpty()) {
+                activeStrokes.remove(pId)
+                cancelHoldCheck()
+                selectedImage?.isSelected = false
+                selectedImage = null
+                selectionLassoPoints.clear()
+                selectionLassoPoints.addAll(polygon)
+                isSelectingLasso = true
+                isSmartLassoFromHold = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                invalidate()
+                return
+            }
+        }
+
+        // 2. Shape Recognition hook (Milestone 2 will snap straight lines & shapes here)
+        holdPointerId = -1
+    }
+
     private fun finalizeStroke(pointerId: Int) {
         val stroke = activeStrokes.remove(pointerId) ?: return
-        if (stroke.points.isNotEmpty() || (stroke.startPoint != null && stroke.endPoint != null)) {
-            strokes.add(stroke)
-            undoStack.add(CanvasAction.AddStroke(stroke))
-            redoStack.clear()
+        if (stroke.points.isEmpty() && (stroke.startPoint == null || stroke.endPoint == null)) return
+
+        // Check Scribble-to-Erase before committing normal PEN ink
+        if (isScribbleToEraseEnabled && stroke.toolType == ToolType.PEN && stroke.penStyle == PenStyle.NORMAL) {
+            val targets = StylusGestureDetector.detectScribbleEraseTargets(stroke, strokes, scaleFactor)
+            if (targets.isNotEmpty()) {
+                strokes.removeAll(targets.toSet())
+                undoStack.add(CanvasAction.RemoveStrokes(targets))
+                redoStack.clear()
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                invalidate()
+                return
+            }
         }
+
+        if (isSmoothInkEnabled && (stroke.toolType == ToolType.PEN || stroke.toolType == ToolType.HIGHLIGHTER)) {
+            StylusGestureDetector.smoothStrokeInPlace(stroke)
+        }
+
+        strokes.add(stroke)
+        undoStack.add(CanvasAction.AddStroke(stroke))
+        redoStack.clear()
     }
 
     private fun performErase(point: PointF, radius: Float) {
@@ -1711,51 +1881,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         isSelectingLasso = false
         if (selectionLassoPoints.size >= 3) {
             val polygon = selectionLassoPoints.toList()
-            val selectedStrokes = mutableListOf<DrawingStroke>()
-            for (stroke in strokes) {
-                var isInside = false
-                val bounds = stroke.getBounds()
-                val center = PointF(bounds.centerX(), bounds.centerY())
-                if (isPointInPolygon(center, polygon)) {
-                    isInside = true
-                } else if (stroke.points.isNotEmpty()) {
-                    for (p in stroke.points) {
-                        if (isPointInPolygon(PointF(p.x, p.y), polygon)) {
-                            isInside = true
-                            break
-                        }
-                    }
-                } else if (stroke.startPoint != null && stroke.endPoint != null) {
-                    val p1 = PointF(stroke.startPoint!!.x, stroke.startPoint!!.y)
-                    val p2 = PointF(stroke.endPoint!!.x, stroke.endPoint!!.y)
-                    if (isPointInPolygon(p1, polygon) || isPointInPolygon(p2, polygon)) {
-                        isInside = true
-                    }
-                }
-                if (isInside) {
-                    selectedStrokes.add(stroke)
-                }
-            }
-
-            val selectedImages = mutableListOf<WhiteboardImage>()
-            for (img in images) {
-                val center = PointF(img.x, img.y)
-                val dst = img.getDstRect()
-                if (isPointInPolygon(center, polygon) ||
-                    isPointInPolygon(PointF(dst.left, dst.top), polygon) ||
-                    isPointInPolygon(PointF(dst.right, dst.top), polygon) ||
-                    isPointInPolygon(PointF(dst.left, dst.bottom), polygon) ||
-                    isPointInPolygon(PointF(dst.right, dst.bottom), polygon)) {
-                    selectedImages.add(img)
-                }
-            }
+            val (selectedStrokes, selectedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
 
             if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty()) {
                 selectedImage?.isSelected = false
                 selectedImage = null
                 val group = WhiteboardSelectionGroup(
-                    strokes = selectedStrokes.toMutableList(),
-                    images = selectedImages.toMutableList()
+                    strokes = selectedStrokes,
+                    images = selectedImages
                 )
                 group.calculateBounds()
                 activeSelectionGroup = group
@@ -1773,44 +1906,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         isSelectingLasso = false
         if (selectionLassoPoints.size >= 3) {
             val polygon = selectionLassoPoints.toList()
-            val removedStrokes = mutableListOf<DrawingStroke>()
-            val it = strokes.iterator()
-            while (it.hasNext()) {
-                val stroke = it.next()
-                var isInside = false
-                val bounds = stroke.getBounds()
-                val center = PointF(bounds.centerX(), bounds.centerY())
-                if (isPointInPolygon(center, polygon)) {
-                    isInside = true
-                } else if (stroke.points.isNotEmpty()) {
-                    for (p in stroke.points) {
-                        if (isPointInPolygon(PointF(p.x, p.y), polygon)) {
-                            isInside = true
-                            break
-                        }
-                    }
-                } else if (stroke.startPoint != null && stroke.endPoint != null) {
-                    val p1 = PointF(stroke.startPoint!!.x, stroke.startPoint!!.y)
-                    val p2 = PointF(stroke.endPoint!!.x, stroke.endPoint!!.y)
-                    if (isPointInPolygon(p1, polygon) || isPointInPolygon(p2, polygon)) {
-                        isInside = true
-                    }
-                }
-
-                if (isInside) {
-                    removedStrokes.add(stroke)
-                    it.remove()
-                }
+            val (removedStrokes, enclosedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            if (removedStrokes.isNotEmpty()) {
+                strokes.removeAll(removedStrokes.toSet())
             }
 
             val removedImages = mutableListOf<WhiteboardImage>()
             if (toolState.eraserEraseImages) {
-                val imgIt = images.iterator()
-                while (imgIt.hasNext()) {
-                    val img = imgIt.next()
-                    if (isPointInPolygon(PointF(img.x, img.y), polygon)) {
+                for (img in enclosedImages) {
+                    if (StylusGestureDetector.isPointInPolygon(PointF(img.x, img.y), polygon)) {
                         removedImages.add(img)
-                        imgIt.remove()
+                        images.remove(img)
                         if (selectedImage == img) selectedImage = null
                     }
                 }
@@ -1830,21 +1936,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
         selectionLassoPoints.clear()
         invalidate()
-    }
-
-    private fun isPointInPolygon(pt: PointF, polygon: List<PointF>): Boolean {
-        var inside = false
-        var j = polygon.size - 1
-        for (i in polygon.indices) {
-            val pi = polygon[i]
-            val pj = polygon[j]
-            if ((pi.y > pt.y) != (pj.y > pt.y) &&
-                (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 1e-6f) + pi.x)) {
-                inside = !inside
-            }
-            j = i
-        }
-        return inside
     }
 
     private fun distanceToRect(p: PointF, r: RectF): Float {
@@ -2024,7 +2115,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
             // Draw Active Eraser Rings or Selection Lasso
             if (isSelectingLasso && selectionLassoPoints.size >= 2) {
-                if (toolState.toolType == ToolType.LASSO_SELECT) {
+                if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
                     lassoStrokePaint.color = Color.parseColor("#38BDF8")
                     lassoFillPaint.color = Color.parseColor("#2238BDF8")
                 } else {

@@ -356,6 +356,15 @@ class MainActivity : AppCompatActivity() {
         splitBoardContainer.setDualTipStylusEnabled(dualTipEnabled)
         val palmToEraseEnabled = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
         splitBoardContainer.setPalmToEraseEnabled(palmToEraseEnabled)
+        splitBoardContainer.setStylusAndRecognitionSettings(
+            circleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true),
+            scribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true),
+            twoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true),
+            smoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true),
+            shapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true),
+            handwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true),
+            autoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
+        )
 
         topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
         updateTopToolbarPosition(topToolbarSide, animate = false)
@@ -1857,7 +1866,7 @@ class MainActivity : AppCompatActivity() {
         val dm = resources.displayMetrics
         // Compact 50% scale-down width (~260dp) to eliminate empty void space on right side
         val dialogW = (260 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
-        val dialogH = (295 * dm.density).toInt().coerceAtMost((dm.heightPixels * 0.94f).toInt())
+        val dialogH = (312 * dm.density).toInt().coerceAtMost((dm.heightPixels * 0.94f).toInt())
         dialog.window?.setLayout(dialogW, dialogH)
         val wlp = dialog.window?.attributes
         if (topToolbarSide == "left") {
@@ -1899,6 +1908,13 @@ class MainActivity : AppCompatActivity() {
 
         var curDualTipStylus = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
         var curPalmToErase = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
+        var curCircleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true)
+        var curScribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true)
+        var curTwoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true)
+        var curSmoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true)
+        var curShapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true)
+        var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
+        var curAutoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
         var curToolbarSide = topToolbarSide
         var curToolbarScale = toolbarScale
 
@@ -1951,15 +1967,25 @@ class MainActivity : AppCompatActivity() {
         val tvCatToolbar = dialog.findViewById<TextView>(R.id.tvCatToolbar)
         val tvChevronToolbar = dialog.findViewById<TextView>(R.id.tvChevronToolbar)
 
+        val catStylus = dialog.findViewById<View>(R.id.llCatStylus)
+        val ivCatStylus = dialog.findViewById<ImageView>(R.id.ivCatStylus)
+        val tvCatStylus = dialog.findViewById<TextView>(R.id.tvCatStylus)
+        val tvChevronStylus = dialog.findViewById<TextView>(R.id.tvChevronStylus)
+
+        val catRecognition = dialog.findViewById<View>(R.id.llCatRecognition)
+        val ivCatRecognition = dialog.findViewById<ImageView>(R.id.ivCatRecognition)
+        val tvCatRecognition = dialog.findViewById<TextView>(R.id.tvCatRecognition)
+        val tvChevronRecognition = dialog.findViewById<TextView>(R.id.tvChevronRecognition)
+
         val catAndy = dialog.findViewById<View>(R.id.llCatAndy)
         val ivCatAndy = dialog.findViewById<ImageView>(R.id.ivCatAndy)
         val tvCatAndy = dialog.findViewById<TextView>(R.id.tvCatAndy)
         val tvChevronAndy = dialog.findViewById<TextView>(R.id.tvChevronAndy)
 
-        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catAndy)
-        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatAndy)
-        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatAndy)
-        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronAndy)
+        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catStylus, catRecognition, catAndy)
+        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatStylus, ivCatRecognition, ivCatAndy)
+        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatStylus, tvCatRecognition, tvCatAndy)
+        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronStylus, tvChevronRecognition, tvChevronAndy)
 
         // Detail panels
         val panelTheme = dialog.findViewById<View>(R.id.panelTheme)
@@ -1970,9 +1996,11 @@ class MainActivity : AppCompatActivity() {
         val panelBrowser = dialog.findViewById<View>(R.id.panelBrowser)
         val panelClock = dialog.findViewById<View>(R.id.panelClock)
         val panelToolbar = dialog.findViewById<View>(R.id.panelToolbar)
+        val panelStylus = dialog.findViewById<View>(R.id.panelStylus)
+        val panelRecognition = dialog.findViewById<View>(R.id.panelRecognition)
         val panelAndy = dialog.findViewById<View>(R.id.panelAndy)
 
-        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelAndy)
+        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelStylus, panelRecognition, panelAndy)
 
         fun selectCategory(index: Int) {
             for (i in categoryPanels.indices) {
@@ -2421,6 +2449,21 @@ class MainActivity : AppCompatActivity() {
         val rbToolbarLeft = dialog.findViewById<RadioButton>(R.id.rbToolbarLeft)
         val rbToolbarRight = dialog.findViewById<RadioButton>(R.id.rbToolbarRight)
 
+        // 9 & 10. Stylus Gestures & Smart Recognition Controls
+        val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
+        val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
+        val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
+        val swSmoothInk = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swSmoothInk)
+        val swShapeRecognition = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShapeRecognition)
+        val swHandwritingToText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swHandwritingToText)
+        val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
+        val swAutoConvertText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoConvertText)
+
+        fun updateAutoConvertRowState() {
+            llAutoConvertRow?.alpha = if (curHandwritingToText) 1.0f else 0.45f
+            swAutoConvertText?.isEnabled = curHandwritingToText
+        }
+
         fun updateAllControlsFromState() {
             // Theme
             if (curTheme == "dark") rbThemeDark.isChecked = true else rbThemeLight.isChecked = true
@@ -2475,6 +2518,16 @@ class MainActivity : AppCompatActivity() {
             // Toolbar
             updateToolbarScaleText()
             if (curToolbarSide == "right") rbToolbarRight.isChecked = true else rbToolbarLeft.isChecked = true
+
+            // Stylus Gestures & Smart Recognition
+            swCircleToSelect?.isChecked = curCircleToSelect
+            swScribbleToErase?.isChecked = curScribbleToErase
+            swTwoFingerUndo?.isChecked = curTwoFingerUndo
+            swSmoothInk?.isChecked = curSmoothInk
+            swShapeRecognition?.isChecked = curShapeRecognition
+            swHandwritingToText?.isChecked = curHandwritingToText
+            swAutoConvertText?.isChecked = curAutoConvertText
+            updateAutoConvertRowState()
         }
 
         // Listeners for RadioGroups
@@ -2556,6 +2609,17 @@ class MainActivity : AppCompatActivity() {
             curToolbarSide = if (checkedId == R.id.rbToolbarRight) "right" else "left"
             updateTopToolbarPosition(curToolbarSide, animate = true)
         }
+
+        swCircleToSelect?.setOnCheckedChangeListener { _, isChecked -> curCircleToSelect = isChecked }
+        swScribbleToErase?.setOnCheckedChangeListener { _, isChecked -> curScribbleToErase = isChecked }
+        swTwoFingerUndo?.setOnCheckedChangeListener { _, isChecked -> curTwoFingerUndo = isChecked }
+        swSmoothInk?.setOnCheckedChangeListener { _, isChecked -> curSmoothInk = isChecked }
+        swShapeRecognition?.setOnCheckedChangeListener { _, isChecked -> curShapeRecognition = isChecked }
+        swHandwritingToText?.setOnCheckedChangeListener { _, isChecked ->
+            curHandwritingToText = isChecked
+            updateAutoConvertRowState()
+        }
+        swAutoConvertText?.setOnCheckedChangeListener { _, isChecked -> curAutoConvertText = isChecked }
 
         // --- 9. Andy (Admin) Panel Wiring ---
         var curSplashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
@@ -2712,6 +2776,13 @@ class MainActivity : AppCompatActivity() {
             curEraserSize = 32f
             curDualTipStylus = true
             curPalmToErase = true
+            curCircleToSelect = true
+            curScribbleToErase = true
+            curTwoFingerUndo = true
+            curSmoothInk = true
+            curShapeRecognition = true
+            curHandwritingToText = true
+            curAutoConvertText = false
             curBrowserScale = 67
             curBrowserDoubleTap = false
             curClockAlertDuration = 5
@@ -2761,6 +2832,13 @@ class MainActivity : AppCompatActivity() {
                 .putFloat(KEY_DEFAULT_ERASER_SIZE, curEraserSize)
                 .putBoolean(KEY_SMARTBOARD_DUAL_TIP, curDualTipStylus)
                 .putBoolean(KEY_PALM_TO_ERASE, curPalmToErase)
+                .putBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, curCircleToSelect)
+                .putBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, curScribbleToErase)
+                .putBoolean(KEY_STYLUS_TWO_FINGER_UNDO, curTwoFingerUndo)
+                .putBoolean(KEY_STYLUS_SMOOTH_INK, curSmoothInk)
+                .putBoolean(KEY_RECOG_SHAPE_SNAP, curShapeRecognition)
+                .putBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, curHandwritingToText)
+                .putBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, curAutoConvertText)
                 .putInt(KEY_BROWSER_DEFAULT_SCALE, curBrowserScale)
                 .putBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, curBrowserDoubleTap)
                 .putInt(KEY_TIMER_ALERT_DURATION, curClockAlertDuration)
@@ -2796,6 +2874,15 @@ class MainActivity : AppCompatActivity() {
 
             splitBoardContainer.setDualTipStylusEnabled(curDualTipStylus)
             splitBoardContainer.setPalmToEraseEnabled(curPalmToErase)
+            splitBoardContainer.setStylusAndRecognitionSettings(
+                circleToSelect = curCircleToSelect,
+                scribbleToErase = curScribbleToErase,
+                twoFingerUndo = curTwoFingerUndo,
+                smoothInk = curSmoothInk,
+                shapeRecognition = curShapeRecognition,
+                handwritingToText = curHandwritingToText,
+                autoConvertText = curAutoConvertText
+            )
 
             for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
                 val canvas = splitBoardContainer.getCanvasForZone(i)
@@ -4395,6 +4482,13 @@ class MainActivity : AppCompatActivity() {
         const val KEY_DEFAULT_ERASER_SIZE = "default_eraser_size"
         const val KEY_SMARTBOARD_DUAL_TIP = "smartboard_dual_tip_enabled"
         const val KEY_PALM_TO_ERASE = "palm_to_erase_enabled"
+        const val KEY_STYLUS_CIRCLE_TO_SELECT = "stylus_circle_to_select_enabled"
+        const val KEY_STYLUS_SCRIBBLE_TO_ERASE = "stylus_scribble_to_erase_enabled"
+        const val KEY_STYLUS_TWO_FINGER_UNDO = "stylus_two_finger_undo_enabled"
+        const val KEY_STYLUS_SMOOTH_INK = "stylus_smooth_ink_enabled"
+        const val KEY_RECOG_SHAPE_SNAP = "recog_shape_snap_enabled"
+        const val KEY_RECOG_HANDWRITING_TO_TEXT = "recog_handwriting_to_text_enabled"
+        const val KEY_RECOG_AUTO_CONVERT_TEXT = "recog_auto_convert_text_enabled"
         const val KEY_TOOLBAR_SCALE = "toolbar_scale_factor"
         const val KEY_TOP_TOOLBAR_SIDE = "top_toolbar_side"
         const val KEY_TIMER_SCALE = "floating_timer_scale"
