@@ -620,6 +620,16 @@ class SplitBoardContainer @JvmOverloads constructor(
         }
     }
 
+    fun setOnEditTextRequestedListener(
+        listener: (com.techno.whiteboard.model.WhiteboardText, WhiteboardCanvasView) -> Unit
+    ) {
+        for (zone in zoneContainers) {
+            zone.canvas.onEditTextRequested = { textItem ->
+                listener(textItem, zone.canvas)
+            }
+        }
+    }
+
     var currentToolbarScale: Float = 1.0f
 
     fun setToolbarsScale(scale: Float) {

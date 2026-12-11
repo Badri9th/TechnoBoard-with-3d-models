@@ -356,15 +356,22 @@ class MainActivity : AppCompatActivity() {
         splitBoardContainer.setDualTipStylusEnabled(dualTipEnabled)
         val palmToEraseEnabled = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
         splitBoardContainer.setPalmToEraseEnabled(palmToEraseEnabled)
+        val handwritingEnabled = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
         splitBoardContainer.setStylusAndRecognitionSettings(
             circleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true),
             scribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true),
             twoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true),
             smoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true),
             shapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true),
-            handwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true),
+            handwritingToText = handwritingEnabled,
             autoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
         )
+        splitBoardContainer.setOnEditTextRequestedListener { textItem, canvas ->
+            showEditTextDialog(textItem, canvas)
+        }
+        if (handwritingEnabled) {
+            com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
+        }
 
         topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
         updateTopToolbarPosition(topToolbarSide, animate = false)
@@ -2458,6 +2465,23 @@ class MainActivity : AppCompatActivity() {
         val swHandwritingToText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swHandwritingToText)
         val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
         val swAutoConvertText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoConvertText)
+        val tvInkModelStatus = dialog.findViewById<TextView>(R.id.tvInkModelStatus)
+
+        val inkStatusListener: (com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus, String) -> Unit = { status, label ->
+            tvInkModelStatus?.text = label
+            val colorHex = when (status) {
+                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.READY -> "#4ADE80"
+                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.ERROR -> "#F87171"
+                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.DOWNLOADING -> "#38BDF8"
+                else -> "#94A3B8"
+            }
+            tvInkModelStatus?.setTextColor(Color.parseColor(colorHex))
+        }
+        com.techno.whiteboard.canvas.HandwritingRecognitionManager.addStatusListener(inkStatusListener)
+        com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = curHandwritingToText)
+        tvInkModelStatus?.setOnClickListener {
+            com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
+        }
 
         fun updateAutoConvertRowState() {
             llAutoConvertRow?.alpha = if (curHandwritingToText) 1.0f else 0.45f
@@ -2618,6 +2642,9 @@ class MainActivity : AppCompatActivity() {
         swHandwritingToText?.setOnCheckedChangeListener { _, isChecked ->
             curHandwritingToText = isChecked
             updateAutoConvertRowState()
+            if (isChecked) {
+                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
+            }
         }
         swAutoConvertText?.setOnCheckedChangeListener { _, isChecked -> curAutoConvertText = isChecked }
 
@@ -2910,11 +2937,91 @@ class MainActivity : AppCompatActivity() {
 
         btnClose.setOnClickListener { dialog.dismiss() }
         dialog.setOnDismissListener {
+            com.techno.whiteboard.canvas.HandwritingRecognitionManager.removeStatusListener(inkStatusListener)
             activeTimerView?.applyScale(timerScale)
         }
 
         dialog.show()
         dialog.window?.setLayout(dialogW, dialogH)
+    }
+
+    private fun showEditTextDialog(
+        textItem: com.techno.whiteboard.model.WhiteboardText,
+        canvas: WhiteboardCanvasView
+    ) {
+        val dm = resources.displayMetrics
+        val pad = (18 * dm.density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1A1F2C"))
+                cornerRadius = 16f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+        }
+        val title = TextView(this).apply {
+            text = "Edit Recognized Text"
+            setTextColor(Color.parseColor("#F8FAFC"))
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, (10 * dm.density).toInt())
+        }
+        val editText = EditText(this).apply {
+            setText(textItem.text)
+            setSelection(textItem.text.length)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            textSize = 15f
+            minLines = 2
+            maxLines = 5
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0F172A"))
+                cornerRadius = 10f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#38BDF8"))
+            }
+            val p = (12 * dm.density).toInt()
+            setPadding(p, p, p, p)
+        }
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, (14 * dm.density).toInt(), 0, 0)
+        }
+        val dialog = android.app.Dialog(this).apply {
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+            window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        }
+        val btnCancel = TextView(this).apply {
+            text = "Cancel"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 14f
+            setPadding((14 * dm.density).toInt(), (8 * dm.density).toInt(), (14 * dm.density).toInt(), (8 * dm.density).toInt())
+            setOnClickListener { dialog.dismiss() }
+        }
+        val btnApply = TextView(this).apply {
+            text = "Save"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0284C7"))
+                cornerRadius = 10f * dm.density
+            }
+            setPadding((18 * dm.density).toInt(), (8 * dm.density).toInt(), (18 * dm.density).toInt(), (8 * dm.density).toInt())
+            setOnClickListener {
+                canvas.updateTextContent(textItem, editText.text?.toString() ?: "")
+                dialog.dismiss()
+            }
+        }
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnApply)
+        container.addView(title)
+        container.addView(editText)
+        container.addView(btnRow)
+        dialog.setContentView(container)
+        dialog.show()
+        dialog.window?.setLayout((360 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.85f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showTemplateDialog() {

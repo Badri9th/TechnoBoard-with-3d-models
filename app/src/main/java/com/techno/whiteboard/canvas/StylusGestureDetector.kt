@@ -6,6 +6,7 @@ import com.techno.whiteboard.model.DrawingPoint
 import com.techno.whiteboard.model.DrawingStroke
 import com.techno.whiteboard.model.ToolType
 import com.techno.whiteboard.model.WhiteboardImage
+import com.techno.whiteboard.model.WhiteboardText
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -104,6 +105,40 @@ object StylusGestureDetector {
     }
 
     /**
+     * Checks if [scribble] is a zig-zag/wavy gesture drawn across any [WhiteboardText] items.
+     */
+    fun detectScribbleEraseTextTargets(
+        scribble: DrawingStroke,
+        texts: List<WhiteboardText>,
+        scaleFactor: Float
+    ): List<WhiteboardText> {
+        val pts = scribble.points
+        if (pts.size < 5 || texts.isEmpty()) return emptyList()
+        val bounds = computePointsBounds(pts)
+        val diag = hypot(bounds.width(), bounds.height())
+        if (diag < max(24f / scaleFactor, 18f)) return emptyList()
+        val totalLen = computePathLength(pts)
+        if (totalLen < max(65f / scaleFactor, 45f) || totalLen < diag * 1.18f) return emptyList()
+
+        val step = (diag * 0.045f).coerceIn(5f / scaleFactor, 16f / scaleFactor).coerceAtLeast(4f)
+        val resampled = resamplePath(pts, step)
+        if (resampled.size < 6) return emptyList()
+        val minSwing = max(8f / scaleFactor, min(diag * 0.10f, 20f / scaleFactor))
+        val maxAxisRev = max(
+            countAxisReversals(resampled, useX = true, minSwing = minSwing),
+            countAxisReversals(resampled, useX = false, minSwing = minSwing)
+        )
+        if (maxAxisRev < 3) return emptyList()
+
+        return texts.filter { txt ->
+            val dst = txt.getDstRect()
+            if (!RectF.intersects(bounds, dst)) return@filter false
+            val hits = resampled.count { pt -> txt.intersects(pt.x, pt.y, max(8f / scaleFactor, 6f)) }
+            hits >= 4
+        }
+    }
+
+    /**
      * Checks if [stroke] forms a single closed loop (suitable for Circle-to-Select).
      */
     fun isClosedLassoLoop(stroke: DrawingStroke, scaleFactor: Float): Boolean {
@@ -174,21 +209,28 @@ object StylusGestureDetector {
             }
         }
 
-        val selectedImages = mutableListOf<WhiteboardImage>()
-        for (img in images) {
-            val center = PointF(img.x, img.y)
-            val dst = img.getDstRect()
-            if (isPointInPolygon(center, polygon) ||
-                isPointInPolygon(PointF(dst.left, dst.top), polygon) ||
-                isPointInPolygon(PointF(dst.right, dst.top), polygon) ||
-                isPointInPolygon(PointF(dst.left, dst.bottom), polygon) ||
-                isPointInPolygon(PointF(dst.right, dst.bottom), polygon)
-            ) {
-                selectedImages.add(img)
-            }
+        val selectedImages = images.filterTo(mutableListOf()) { img ->
+            isBoxEnclosed(img.x, img.y, img.getDstRect(), polygon)
         }
 
         return Pair(selectedStrokes, selectedImages)
+    }
+
+    fun findEnclosedTexts(
+        polygon: List<PointF>,
+        texts: List<WhiteboardText>
+    ): MutableList<WhiteboardText> {
+        return texts.filterTo(mutableListOf()) { txt ->
+            isBoxEnclosed(txt.x, txt.y, txt.getDstRect(), polygon)
+        }
+    }
+
+    private fun isBoxEnclosed(cx: Float, cy: Float, dst: RectF, polygon: List<PointF>): Boolean {
+        return isPointInPolygon(PointF(cx, cy), polygon) ||
+            isPointInPolygon(PointF(dst.left, dst.top), polygon) ||
+            isPointInPolygon(PointF(dst.right, dst.top), polygon) ||
+            isPointInPolygon(PointF(dst.left, dst.bottom), polygon) ||
+            isPointInPolygon(PointF(dst.right, dst.bottom), polygon)
     }
 
     fun isPointInPolygon(pt: PointF, polygon: List<PointF>): Boolean {

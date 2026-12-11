@@ -2,9 +2,14 @@ package com.techno.whiteboard.model
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -711,7 +716,99 @@ enum class ImageHandleType {
     LEFT_CENTER,
     ROTATION,
     ACTION_DELETE,
-    ACTION_COPY
+    ACTION_COPY,
+    ACTION_EDIT,
+    ACTION_TO_TEXT
+}
+
+internal object BoxHandleGeometry {
+    fun dstRect(x: Float, y: Float, width: Float, height: Float): RectF {
+        val halfW = width / 2f
+        val halfH = height / 2f
+        return RectF(x - halfW, y - halfH, x + halfW, y + halfH)
+    }
+
+    fun actionMenuCardRect(
+        dst: RectF,
+        scaleFactor: Float,
+        rowCount: Int = 2,
+        cardWidthDp: Float = 105f
+    ): RectF {
+        val safeScale = scaleFactor.coerceAtLeast(0.1f)
+        val cardMargin = 12f / safeScale
+        val cardWidth = cardWidthDp / safeScale
+        val cardHeight = (38f * rowCount) / safeScale
+        val cardLeft = dst.right + cardMargin
+        val cardTop = dst.top
+        return RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight)
+    }
+
+    fun rotationHandlePos(dst: RectF, scaleFactor: Float): PointF {
+        val safeScale = scaleFactor.coerceAtLeast(0.1f)
+        val stemLen = 24f / safeScale
+        return PointF(dst.centerX(), dst.top - stemLen)
+    }
+
+    fun getHandleHit(
+        worldX: Float,
+        worldY: Float,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        rotation: Float,
+        scaleFactor: Float,
+        thirdAction: ImageHandleType = ImageHandleType.NONE,
+        cardWidthDp: Float = 105f
+    ): ImageHandleType {
+        val safeScale = scaleFactor.coerceAtLeast(0.1f)
+        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
+        val dst = dstRect(x, y, width, height)
+
+        // 1. Action Card: Delete, Copy, optional 3rd action row
+        val rows = if (thirdAction != ImageHandleType.NONE) 3 else 2
+        val cardRect = actionMenuCardRect(dst, safeScale, rows, cardWidthDp)
+        val pad = 6f / safeScale
+        val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
+        if (paddedCard.contains(local.x, local.y)) {
+            val rowH = cardRect.height() / rows
+            return when {
+                local.y <= cardRect.top + rowH -> ImageHandleType.ACTION_DELETE
+                local.y <= cardRect.top + rowH * 2f || thirdAction == ImageHandleType.NONE -> ImageHandleType.ACTION_COPY
+                else -> thirdAction
+            }
+        }
+
+        // 2. Rotation Handle
+        val rotCenter = rotationHandlePos(dst, safeScale)
+        val rotHitRadius = max(24f / safeScale, 36f)
+        val dxRot = local.x - rotCenter.x
+        val dyRot = local.y - rotCenter.y
+        if (dxRot * dxRot + dyRot * dyRot <= rotHitRadius * rotHitRadius) {
+            return ImageHandleType.ROTATION
+        }
+
+        // 3. 8 Resize Handles
+        val handleHitRadius = max(20f / safeScale, 32f)
+        val handleRadiusSq = handleHitRadius * handleHitRadius
+
+        fun isNear(hx: Float, hy: Float): Boolean {
+            val dx = local.x - hx
+            val dy = local.y - hy
+            return (dx * dx + dy * dy) <= handleRadiusSq
+        }
+
+        if (isNear(dst.left, dst.top)) return ImageHandleType.TOP_LEFT
+        if (isNear(dst.right, dst.top)) return ImageHandleType.TOP_RIGHT
+        if (isNear(dst.left, dst.bottom)) return ImageHandleType.BOTTOM_LEFT
+        if (isNear(dst.right, dst.bottom)) return ImageHandleType.BOTTOM_RIGHT
+        if (isNear(dst.centerX(), dst.top)) return ImageHandleType.TOP_CENTER
+        if (isNear(dst.right, dst.centerY())) return ImageHandleType.RIGHT_CENTER
+        if (isNear(dst.centerX(), dst.bottom)) return ImageHandleType.BOTTOM_CENTER
+        if (isNear(dst.left, dst.centerY())) return ImageHandleType.LEFT_CENTER
+
+        return ImageHandleType.NONE
+    }
 }
 
 data class WhiteboardImage(
@@ -919,9 +1016,184 @@ data class ImageTransformState(
     val rotation: Float
 )
 
+data class WhiteboardText(
+    val id: String = UUID.randomUUID().toString(),
+    var text: String,
+    var x: Float,
+    var y: Float,
+    var width: Float,
+    var height: Float,
+    var fontSize: Float = 44f,
+    var color: Int = Color.WHITE,
+    var rotation: Float = 0f,
+    var isSelected: Boolean = false
+) {
+    companion object {
+        fun buildTextPaint(fontSize: Float, color: Int): TextPaint {
+            return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = fontSize.coerceIn(14f, 220f)
+                this.color = color
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            }
+        }
+
+        fun createFitted(
+            text: String,
+            centerX: Float,
+            centerY: Float,
+            fontSize: Float,
+            color: Int,
+            maxWrapWidth: Float = 960f
+        ): WhiteboardText {
+            val clean = text.ifBlank { "Text" }
+            val paint = buildTextPaint(fontSize, color)
+            val lines = clean.split('\n')
+            val maxLineWidth = lines.maxOfOrNull { paint.measureText(it.ifEmpty { " " }) } ?: 80f
+            val targetWidth = max(90f, min(maxWrapWidth, maxLineWidth + 32f))
+            val layout = buildStaticLayout(clean, paint, targetWidth)
+            val targetHeight = max(fontSize * 1.4f, layout.height.toFloat() + 16f)
+            return WhiteboardText(
+                text = clean,
+                x = centerX,
+                y = centerY,
+                width = targetWidth,
+                height = targetHeight,
+                fontSize = fontSize.coerceIn(14f, 220f),
+                color = color
+            )
+        }
+
+        fun buildStaticLayout(text: String, paint: TextPaint, width: Float): StaticLayout {
+            val intWidth = max(40, width.toInt() - 16)
+            return StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, intWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1.12f)
+                .setIncludePad(false)
+                .build()
+        }
+    }
+
+    fun refitToText() {
+        val clean = text.ifEmpty { " " }
+        val paint = buildTextPaint(fontSize, color)
+        val lines = clean.split('\n')
+        val naturalW = (lines.maxOfOrNull { paint.measureText(it.ifEmpty { " " }) } ?: 80f) + 32f
+        width = max(width, min(960f, naturalW)).coerceAtLeast(90f)
+        val layout = buildStaticLayout(clean, paint, width)
+        height = max(fontSize * 1.4f, layout.height.toFloat() + 16f)
+    }
+
+    fun translate(dx: Float, dy: Float) {
+        x += dx
+        y += dy
+    }
+
+    fun scale(sx: Float, sy: Float, pivotX: Float, pivotY: Float) {
+        val avgScale = (abs(sx) + abs(sy)) / 2f
+        val local = WhiteboardImage.unrotatePoint(x, y, pivotX, pivotY, -0f)
+        x = pivotX + (local.x - pivotX) * sx
+        y = pivotY + (local.y - pivotY) * sy
+        width = max(60f, width * abs(sx))
+        height = max(36f, height * abs(sy))
+        fontSize = (fontSize * avgScale).coerceIn(14f, 220f)
+    }
+
+    fun rotateAround(deltaDeg: Float, pivotX: Float, pivotY: Float) {
+        val rad = Math.toRadians(deltaDeg.toDouble())
+        val cosA = cos(rad).toFloat()
+        val sinA = sin(rad).toFloat()
+        val dx = x - pivotX
+        val dy = y - pivotY
+        x = pivotX + dx * cosA - dy * sinA
+        y = pivotY + dx * sinA + dy * cosA
+        rotation += deltaDeg
+    }
+
+    fun contains(worldX: Float, worldY: Float): Boolean {
+        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
+        val dst = getDstRect()
+        return dst.contains(local.x, local.y)
+    }
+
+    fun intersects(cx: Float, cy: Float, radius: Float): Boolean {
+        val local = WhiteboardImage.unrotatePoint(cx, cy, x, y, -rotation)
+        val dst = getDstRect()
+        return local.x in (dst.left - radius)..(dst.right + radius) &&
+            local.y in (dst.top - radius)..(dst.bottom + radius)
+    }
+
+    fun getDstRect(): RectF = BoxHandleGeometry.dstRect(x, y, width, height)
+
+    fun getBounds(): RectF = getDstRect()
+
+    fun getActionMenuCardRect(scaleFactor: Float): RectF =
+        BoxHandleGeometry.actionMenuCardRect(getDstRect(), scaleFactor, rowCount = 3)
+
+    fun getDeleteRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        val rowH = card.height() / 3f
+        return RectF(card.left, card.top, card.right, card.top + rowH)
+    }
+
+    fun getCopyRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        val rowH = card.height() / 3f
+        return RectF(card.left, card.top + rowH, card.right, card.top + rowH * 2f)
+    }
+
+    fun getEditRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        val rowH = card.height() / 3f
+        return RectF(card.left, card.top + rowH * 2f, card.right, card.bottom)
+    }
+
+    fun getRotationHandlePos(scaleFactor: Float): PointF =
+        BoxHandleGeometry.rotationHandlePos(getDstRect(), scaleFactor)
+
+    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType =
+        BoxHandleGeometry.getHandleHit(
+            worldX = worldX,
+            worldY = worldY,
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            rotation = rotation,
+            scaleFactor = scaleFactor,
+            thirdAction = ImageHandleType.ACTION_EDIT
+        )
+
+    fun deepCopy(offsetX: Float = 0f, offsetY: Float = 0f): WhiteboardText {
+        return WhiteboardText(
+            text = text,
+            x = x + offsetX,
+            y = y + offsetY,
+            width = width,
+            height = height,
+            fontSize = fontSize,
+            color = color,
+            rotation = rotation,
+            isSelected = false
+        )
+    }
+}
+
+data class TextTransformState(
+    val textItem: WhiteboardText,
+    val text: String,
+    val x: Float,
+    val y: Float,
+    val width: Float,
+    val height: Float,
+    val fontSize: Float,
+    val rotation: Float
+)
+
 data class WhiteboardSelectionGroup(
     val strokes: MutableList<DrawingStroke> = mutableListOf(),
     val images: MutableList<WhiteboardImage> = mutableListOf(),
+    val texts: MutableList<WhiteboardText> = mutableListOf(),
     var x: Float = 0f,
     var y: Float = 0f,
     var width: Float = 0f,
@@ -929,7 +1201,7 @@ data class WhiteboardSelectionGroup(
     var rotation: Float = 0f
 ) {
     fun calculateBounds() {
-        if (strokes.isEmpty() && images.isEmpty()) {
+        if (strokes.isEmpty() && images.isEmpty() && texts.isEmpty()) {
             width = 0f
             height = 0f
             return
@@ -950,6 +1222,14 @@ data class WhiteboardSelectionGroup(
 
         for (img in images) {
             val b = img.getDstRect()
+            minX = min(minX, b.left)
+            minY = min(minY, b.top)
+            maxX = max(maxX, b.right)
+            maxY = max(maxY, b.bottom)
+        }
+
+        for (txt in texts) {
+            val b = txt.getDstRect()
             minX = min(minX, b.left)
             minY = min(minY, b.top)
             maxX = max(maxX, b.right)
@@ -984,24 +1264,30 @@ data class WhiteboardSelectionGroup(
 
     fun getBounds(): RectF = getDstRect()
 
-    fun getActionMenuCardRect(scaleFactor: Float): RectF {
-        val dst = getDstRect()
-        val cardMargin = 12f / scaleFactor
-        val cardWidth = 105f / scaleFactor
-        val cardHeight = 76f / scaleFactor
-        val cardLeft = dst.right + cardMargin
-        val cardTop = dst.top
-        return RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight)
+    fun getActionMenuCardRect(scaleFactor: Float, showToTextAction: Boolean = false): RectF =
+        BoxHandleGeometry.actionMenuCardRect(
+            getDstRect(),
+            scaleFactor,
+            rowCount = if (showToTextAction) 3 else 2
+        )
+
+    fun getDeleteRowRect(scaleFactor: Float, showToTextAction: Boolean = false): RectF {
+        val card = getActionMenuCardRect(scaleFactor, showToTextAction)
+        val rows = if (showToTextAction) 3 else 2
+        return RectF(card.left, card.top, card.right, card.top + card.height() / rows)
     }
 
-    fun getDeleteRowRect(scaleFactor: Float): RectF {
-        val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top, card.right, card.top + card.height() / 2f)
+    fun getCopyRowRect(scaleFactor: Float, showToTextAction: Boolean = false): RectF {
+        val card = getActionMenuCardRect(scaleFactor, showToTextAction)
+        val rows = if (showToTextAction) 3 else 2
+        val rowH = card.height() / rows
+        return RectF(card.left, card.top + rowH, card.right, card.top + rowH * 2f)
     }
 
-    fun getCopyRowRect(scaleFactor: Float): RectF {
-        val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top + card.height() / 2f, card.right, card.bottom)
+    fun getToTextRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor, showToTextAction = true)
+        val rowH = card.height() / 3f
+        return RectF(card.left, card.top + rowH * 2f, card.right, card.bottom)
     }
 
     fun getRotationHandlePos(scaleFactor: Float): PointF {
@@ -1010,52 +1296,22 @@ data class WhiteboardSelectionGroup(
         return PointF(dst.centerX(), dst.top - stemLen)
     }
 
-    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType {
-        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
-        val dst = getDstRect()
-
-        // 1. Action Card: Delete & Copy rows
-        val cardRect = getActionMenuCardRect(scaleFactor)
-        val pad = 6f / scaleFactor
-        val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
-        if (paddedCard.contains(local.x, local.y)) {
-            val midY = cardRect.top + cardRect.height() / 2f
-            return if (local.y <= midY) ImageHandleType.ACTION_DELETE else ImageHandleType.ACTION_COPY
-        }
-
-        // 2. Rotation Handle
-        val rotCenter = getRotationHandlePos(scaleFactor)
-        val rotHitRadius = max(24f / scaleFactor, 36f)
-        val dxRot = local.x - rotCenter.x
-        val dyRot = local.y - rotCenter.y
-        if (dxRot * dxRot + dyRot * dyRot <= rotHitRadius * rotHitRadius) {
-            return ImageHandleType.ROTATION
-        }
-
-        // 3. 8 Resize Handles
-        val handleHitRadius = max(20f / scaleFactor, 32f)
-        val handleRadiusSq = handleHitRadius * handleHitRadius
-
-        fun isNear(hx: Float, hy: Float): Boolean {
-            val dx = local.x - hx
-            val dy = local.y - hy
-            return (dx * dx + dy * dy) <= handleRadiusSq
-        }
-
-        // Corners first
-        if (isNear(dst.left, dst.top)) return ImageHandleType.TOP_LEFT
-        if (isNear(dst.right, dst.top)) return ImageHandleType.TOP_RIGHT
-        if (isNear(dst.left, dst.bottom)) return ImageHandleType.BOTTOM_LEFT
-        if (isNear(dst.right, dst.bottom)) return ImageHandleType.BOTTOM_RIGHT
-
-        // Edge centers
-        if (isNear(dst.centerX(), dst.top)) return ImageHandleType.TOP_CENTER
-        if (isNear(dst.right, dst.centerY())) return ImageHandleType.RIGHT_CENTER
-        if (isNear(dst.centerX(), dst.bottom)) return ImageHandleType.BOTTOM_CENTER
-        if (isNear(dst.left, dst.centerY())) return ImageHandleType.LEFT_CENTER
-
-        return ImageHandleType.NONE
-    }
+    fun getHandleHit(
+        worldX: Float,
+        worldY: Float,
+        scaleFactor: Float,
+        showToTextAction: Boolean = false
+    ): ImageHandleType = BoxHandleGeometry.getHandleHit(
+        worldX = worldX,
+        worldY = worldY,
+        x = x,
+        y = y,
+        width = width,
+        height = height,
+        rotation = rotation,
+        scaleFactor = scaleFactor,
+        thirdAction = if (showToTextAction) ImageHandleType.ACTION_TO_TEXT else ImageHandleType.NONE
+    )
 }
 
 enum class EraserMode {

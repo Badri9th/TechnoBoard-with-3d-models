@@ -38,6 +38,8 @@ import com.techno.whiteboard.model.UserToolState
 import com.techno.whiteboard.model.WhiteboardImage
 import com.techno.whiteboard.model.WhiteboardSelectionGroup
 import com.techno.whiteboard.model.ImageTransformState
+import com.techno.whiteboard.model.TextTransformState
+import com.techno.whiteboard.model.WhiteboardText
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
@@ -60,7 +62,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private val undoStack = mutableListOf<CanvasAction>()
     private val redoStack = mutableListOf<CanvasAction>()
     val images = mutableListOf<WhiteboardImage>()
+    val texts = mutableListOf<WhiteboardText>()
     var pdfBitmap: Bitmap? = null
+    var onEditTextRequested: ((WhiteboardText) -> Unit)? = null
 
     // Multi-touch active strokes
     private val activeStrokes = mutableMapOf<Int, DrawingStroke>()
@@ -248,6 +252,36 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private val actionCardCopyTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#334155")
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    private val actionCardAccentTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#0284C7")
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    private val handwritingPillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#0F172A")
+        style = Paint.Style.FILL
+    }
+
+    private val handwritingPillBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#38BDF8")
+        style = Paint.Style.STROKE
+    }
+
+    private val handwritingPillBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#0EA5E9")
+        style = Paint.Style.FILL
+    }
+
+    private val handwritingPillBadgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    private val handwritingPillPreviewTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#E2E8F0")
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
     }
 
     private val deleteIconDrawable by lazy {
@@ -600,6 +634,28 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private var initialGroupH = 1f
     private var initialGroupStrokes = mutableListOf<DrawingStroke>()
     private var initialGroupImages = mutableListOf<WhiteboardImage>()
+    private var initialGroupTexts = mutableListOf<WhiteboardText>()
+
+    // Active single text selection / manipulation state
+    var selectedText: WhiteboardText? = null
+    private var textTouchMode = ImageTouchMode.NONE
+    private var textDragStartWorld = PointF()
+    private var initialTextPos = PointF()
+    private var initialTextRot = 0f
+    private var initialTextW = 1f
+    private var initialTextH = 1f
+    private var initialTextFontSize = 44f
+    private var lastTextTapTimeMs = 0L
+    private var lastTappedTextId: String? = null
+
+    // Handwriting-to-Text clustering & floating 'Abc' pill state
+    private val pendingHandwritingStrokes = mutableListOf<DrawingStroke>()
+    var pendingHandwritingCandidateText: String? = null
+        private set
+    private var pendingHandwritingClusterBounds: RectF? = null
+    private var handwritingPillScreenRect = RectF()
+    private var handwritingSessionGeneration: Long = 0L
+    private val handwritingPauseRunnable = Runnable { onHandwritingPauseTriggered() }
 
     // Action types for Undo/Redo
     sealed class CanvasAction {
@@ -621,15 +677,59 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val newH: Float,
             val newRot: Float
         ) : CanvasAction()
-        data class AddStrokesAndImages(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
-        data class RemoveStrokesAndImages(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
+        data class AddText(val textItem: WhiteboardText) : CanvasAction()
+        data class RemoveText(val textItem: WhiteboardText) : CanvasAction()
+        data class TransformText(
+            val textItem: WhiteboardText,
+            val oldX: Float,
+            val oldY: Float,
+            val oldW: Float,
+            val oldH: Float,
+            val oldFontSize: Float,
+            val oldRot: Float,
+            val newX: Float,
+            val newY: Float,
+            val newW: Float,
+            val newH: Float,
+            val newFontSize: Float,
+            val newRot: Float
+        ) : CanvasAction()
+        data class EditTextContent(
+            val textItem: WhiteboardText,
+            val oldText: String,
+            val oldW: Float,
+            val oldH: Float,
+            val newText: String,
+            val newW: Float,
+            val newH: Float
+        ) : CanvasAction()
+        data class ConvertStrokesToText(
+            val removedStrokes: List<DrawingStroke>,
+            val addedText: WhiteboardText
+        ) : CanvasAction()
+        data class AddStrokesAndImages(
+            val strokes: List<DrawingStroke>,
+            val images: List<WhiteboardImage>,
+            val texts: List<WhiteboardText> = emptyList()
+        ) : CanvasAction()
+        data class RemoveStrokesAndImages(
+            val strokes: List<DrawingStroke>,
+            val images: List<WhiteboardImage>,
+            val texts: List<WhiteboardText> = emptyList()
+        ) : CanvasAction()
         data class TransformGroup(
             val oldStrokes: List<Pair<DrawingStroke, DrawingStroke>>,
             val newStrokes: List<Pair<DrawingStroke, DrawingStroke>>,
             val oldImages: List<ImageTransformState>,
-            val newImages: List<ImageTransformState>
+            val newImages: List<ImageTransformState>,
+            val oldTexts: List<TextTransformState> = emptyList(),
+            val newTexts: List<TextTransformState> = emptyList()
         ) : CanvasAction()
-        data class ClearAll(val strokes: List<DrawingStroke>, val images: List<WhiteboardImage>) : CanvasAction()
+        data class ClearAll(
+            val strokes: List<DrawingStroke>,
+            val images: List<WhiteboardImage>,
+            val texts: List<WhiteboardText> = emptyList()
+        ) : CanvasAction()
     }
 
     init {
@@ -823,6 +923,22 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         return true
     }
 
+    private fun computeResizeAnchor(handle: ImageHandleType, cx: Float, cy: Float, w: Float, h: Float) {
+        val halfW = w / 2f
+        val halfH = h / 2f
+        when (handle) {
+            ImageHandleType.TOP_LEFT -> { resizeFixedAnchorX = cx + halfW; resizeFixedAnchorY = cy + halfH }
+            ImageHandleType.TOP_RIGHT -> { resizeFixedAnchorX = cx - halfW; resizeFixedAnchorY = cy + halfH }
+            ImageHandleType.BOTTOM_LEFT -> { resizeFixedAnchorX = cx + halfW; resizeFixedAnchorY = cy - halfH }
+            ImageHandleType.BOTTOM_RIGHT -> { resizeFixedAnchorX = cx - halfW; resizeFixedAnchorY = cy - halfH }
+            ImageHandleType.TOP_CENTER -> { resizeFixedAnchorX = cx; resizeFixedAnchorY = cy + halfH }
+            ImageHandleType.BOTTOM_CENTER -> { resizeFixedAnchorX = cx; resizeFixedAnchorY = cy - halfH }
+            ImageHandleType.LEFT_CENTER -> { resizeFixedAnchorX = cx + halfW; resizeFixedAnchorY = cy }
+            ImageHandleType.RIGHT_CENTER -> { resizeFixedAnchorX = cx - halfW; resizeFixedAnchorY = cy }
+            else -> {}
+        }
+    }
+
     private fun handlePointerDown(pointerId: Int, worldPt: PointF, event: MotionEvent, actionIndex: Int) {
         if (isPalmToEraseEnabled && isPalmContact(event, actionIndex)) {
             val palmRadius = getPalmEraserRadius(event, actionIndex)
@@ -835,18 +951,44 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return
         }
 
+        // -1. Check if user tapped the floating 'Abc' Handwriting-to-Text pill (in screen coords)
+        val rawScreenX = event.getX(actionIndex)
+        val rawScreenY = event.getY(actionIndex)
+        if (!handwritingPillScreenRect.isEmpty && pendingHandwritingCandidateText != null) {
+            val tapPad = 14f * resources.displayMetrics.density
+            val hitPillRect = RectF(
+                handwritingPillScreenRect.left - tapPad,
+                handwritingPillScreenRect.top - tapPad,
+                handwritingPillScreenRect.right + tapPad,
+                handwritingPillScreenRect.bottom + tapPad
+            )
+            if (hitPillRect.contains(rawScreenX, rawScreenY)) {
+                val candidate = pendingHandwritingCandidateText!!
+                val cluster = pendingHandwritingStrokes.filter { strokes.contains(it) }
+                clearPendingHandwriting()
+                if (cluster.isNotEmpty()) {
+                    convertHandwritingStrokesToText(cluster, candidate)
+                    performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                }
+                invalidate()
+                return
+            }
+        }
+
         val effectiveTool = resolveEffectiveTool(event, actionIndex)
 
         // 0. Check if user tapped on ACTIVE SELECTION GROUP (handles, inside, or outside)
         if (activeSelectionGroup != null) {
-            val handle = activeSelectionGroup!!.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
+            val grp = activeSelectionGroup!!
+            val showToText = isHandwritingToTextEnabled && grp.strokes.any { it.toolType == ToolType.PEN && it.shapeType == ShapeType.NONE }
+            val handle = grp.getHandleHit(worldPt.x, worldPt.y, scaleFactor, showToTextAction = showToText)
             if (handle != ImageHandleType.NONE) {
                 when (handle) {
                     ImageHandleType.ACTION_DELETE -> {
-                        val grp = activeSelectionGroup!!
                         strokes.removeAll(grp.strokes.toSet())
                         images.removeAll(grp.images.toSet())
-                        undoStack.add(CanvasAction.RemoveStrokesAndImages(grp.strokes.toList(), grp.images.toList()))
+                        texts.removeAll(grp.texts.toSet())
+                        undoStack.add(CanvasAction.RemoveStrokesAndImages(grp.strokes.toList(), grp.images.toList(), grp.texts.toList()))
                         redoStack.clear()
                         activeSelectionGroup = null
                         groupTouchMode = ImageTouchMode.NONE
@@ -855,31 +997,51 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         return
                     }
                     ImageHandleType.ACTION_COPY -> {
-                        val grp = activeSelectionGroup!!
                         val copyOffset = 30f / scaleFactor
                         val newStrokes = grp.strokes.map { val c = it.deepCopy(); c.translate(copyOffset, copyOffset); c }.toMutableList()
                         val newImages = grp.images.map { val c = it.deepCopy(); c.translate(copyOffset, copyOffset); c }.toMutableList()
+                        val newTexts = grp.texts.map { it.deepCopy(copyOffset, copyOffset) }.toMutableList()
                         strokes.addAll(newStrokes)
                         images.addAll(newImages)
-                        val newGrp = WhiteboardSelectionGroup(newStrokes, newImages)
+                        texts.addAll(newTexts)
+                        val newGrp = WhiteboardSelectionGroup(newStrokes, newImages, newTexts)
                         newGrp.calculateBounds()
                         activeSelectionGroup = newGrp
-                        undoStack.add(CanvasAction.AddStrokesAndImages(newStrokes.toList(), newImages.toList()))
+                        undoStack.add(CanvasAction.AddStrokesAndImages(newStrokes.toList(), newImages.toList(), newTexts.toList()))
                         redoStack.clear()
                         groupTouchMode = ImageTouchMode.NONE
                         activeHandleType = ImageHandleType.NONE
                         invalidate()
                         return
                     }
+                    ImageHandleType.ACTION_TO_TEXT -> {
+                        val penStrokes = grp.strokes.filter { it.toolType == ToolType.PEN && it.shapeType == ShapeType.NONE }
+                        activeSelectionGroup = null
+                        groupTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        if (penStrokes.isNotEmpty()) {
+                            HandwritingRecognitionManager.recognizeStrokes(penStrokes) { recognized ->
+                                if (!recognized.isNullOrBlank() && penStrokes.all { strokes.contains(it) }) {
+                                    convertHandwritingStrokesToText(penStrokes, recognized)
+                                } else {
+                                    Toast.makeText(context, "Could not recognize handwriting", Toast.LENGTH_SHORT).show()
+                                }
+                                invalidate()
+                            }
+                        }
+                        invalidate()
+                        return
+                    }
                     ImageHandleType.ROTATION -> {
                         groupTouchMode = ImageTouchMode.DRAG_ROTATE
                         activeHandleType = ImageHandleType.ROTATION
-                        initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
-                        initialGroupRot = activeSelectionGroup!!.rotation
-                        initialGroupW = activeSelectionGroup!!.width
-                        initialGroupH = activeSelectionGroup!!.height
-                        initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
-                        initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                        initialGroupPos = PointF(grp.x, grp.y)
+                        initialGroupRot = grp.rotation
+                        initialGroupW = grp.width
+                        initialGroupH = grp.height
+                        initialGroupStrokes = grp.strokes.map { it.deepCopy() }.toMutableList()
+                        initialGroupImages = grp.images.map { it.deepCopy() }.toMutableList()
+                        initialGroupTexts = grp.texts.map { it.deepCopy() }.toMutableList()
                         groupDragStartWorld = PointF(worldPt.x, worldPt.y)
                         invalidate()
                         return
@@ -887,65 +1049,30 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     else -> {
                         groupTouchMode = ImageTouchMode.DRAG_RESIZE
                         activeHandleType = handle
-                        initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
-                        initialGroupRot = activeSelectionGroup!!.rotation
-                        initialGroupW = activeSelectionGroup!!.width
-                        initialGroupH = activeSelectionGroup!!.height
-                        initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
-                        initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                        initialGroupPos = PointF(grp.x, grp.y)
+                        initialGroupRot = grp.rotation
+                        initialGroupW = grp.width
+                        initialGroupH = grp.height
+                        initialGroupStrokes = grp.strokes.map { it.deepCopy() }.toMutableList()
+                        initialGroupImages = grp.images.map { it.deepCopy() }.toMutableList()
+                        initialGroupTexts = grp.texts.map { it.deepCopy() }.toMutableList()
                         resizeAspectRatio = initialGroupW / max(1f, initialGroupH)
-
-                        val halfW = initialGroupW / 2f
-                        val halfH = initialGroupH / 2f
-                        when (handle) {
-                            ImageHandleType.TOP_LEFT -> {
-                                resizeFixedAnchorX = initialGroupPos.x + halfW
-                                resizeFixedAnchorY = initialGroupPos.y + halfH
-                            }
-                            ImageHandleType.TOP_RIGHT -> {
-                                resizeFixedAnchorX = initialGroupPos.x - halfW
-                                resizeFixedAnchorY = initialGroupPos.y + halfH
-                            }
-                            ImageHandleType.BOTTOM_LEFT -> {
-                                resizeFixedAnchorX = initialGroupPos.x + halfW
-                                resizeFixedAnchorY = initialGroupPos.y - halfH
-                            }
-                            ImageHandleType.BOTTOM_RIGHT -> {
-                                resizeFixedAnchorX = initialGroupPos.x - halfW
-                                resizeFixedAnchorY = initialGroupPos.y - halfH
-                            }
-                            ImageHandleType.TOP_CENTER -> {
-                                resizeFixedAnchorX = initialGroupPos.x
-                                resizeFixedAnchorY = initialGroupPos.y + halfH
-                            }
-                            ImageHandleType.BOTTOM_CENTER -> {
-                                resizeFixedAnchorX = initialGroupPos.x
-                                resizeFixedAnchorY = initialGroupPos.y - halfH
-                            }
-                            ImageHandleType.LEFT_CENTER -> {
-                                resizeFixedAnchorX = initialGroupPos.x + halfW
-                                resizeFixedAnchorY = initialGroupPos.y
-                            }
-                            ImageHandleType.RIGHT_CENTER -> {
-                                resizeFixedAnchorX = initialGroupPos.x - halfW
-                                resizeFixedAnchorY = initialGroupPos.y
-                            }
-                            else -> {}
-                        }
+                        computeResizeAnchor(handle, initialGroupPos.x, initialGroupPos.y, initialGroupW, initialGroupH)
                         invalidate()
                         return
                     }
                 }
-            } else if (activeSelectionGroup!!.contains(worldPt.x, worldPt.y)) {
+            } else if (grp.contains(worldPt.x, worldPt.y)) {
                 groupTouchMode = ImageTouchMode.DRAG_MOVE
                 activeHandleType = ImageHandleType.NONE
                 groupDragStartWorld = PointF(worldPt.x, worldPt.y)
-                initialGroupPos = PointF(activeSelectionGroup!!.x, activeSelectionGroup!!.y)
-                initialGroupRot = activeSelectionGroup!!.rotation
-                initialGroupW = activeSelectionGroup!!.width
-                initialGroupH = activeSelectionGroup!!.height
-                initialGroupStrokes = activeSelectionGroup!!.strokes.map { it.deepCopy() }.toMutableList()
-                initialGroupImages = activeSelectionGroup!!.images.map { it.deepCopy() }.toMutableList()
+                initialGroupPos = PointF(grp.x, grp.y)
+                initialGroupRot = grp.rotation
+                initialGroupW = grp.width
+                initialGroupH = grp.height
+                initialGroupStrokes = grp.strokes.map { it.deepCopy() }.toMutableList()
+                initialGroupImages = grp.images.map { it.deepCopy() }.toMutableList()
+                initialGroupTexts = grp.texts.map { it.deepCopy() }.toMutableList()
                 invalidate()
                 return
             } else {
@@ -960,11 +1087,75 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (effectiveTool == ToolType.LASSO_SELECT) {
             selectedImage?.isSelected = false
             selectedImage = null
+            selectedText?.isSelected = false
+            selectedText = null
             selectionLassoPoints.clear()
             selectionLassoPoints.add(worldPt)
             isSelectingLasso = true
             invalidate()
             return
+        }
+
+        // 1A. Check handles on currently SELECTED TEXT
+        if (selectedText != null) {
+            val txt = selectedText!!
+            val handle = txt.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
+            if (handle != ImageHandleType.NONE) {
+                when (handle) {
+                    ImageHandleType.ACTION_DELETE -> {
+                        texts.remove(txt)
+                        undoStack.add(CanvasAction.RemoveText(txt))
+                        redoStack.clear()
+                        selectedText = null
+                        textTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ACTION_COPY -> {
+                        val copyOffset = 30f / scaleFactor
+                        val copy = txt.deepCopy(copyOffset, copyOffset).apply { isSelected = true }
+                        txt.isSelected = false
+                        texts.add(copy)
+                        selectedText = copy
+                        undoStack.add(CanvasAction.AddText(copy))
+                        redoStack.clear()
+                        textTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
+                    ImageHandleType.ACTION_EDIT -> {
+                        onEditTextRequested?.invoke(txt)
+                        return
+                    }
+                    ImageHandleType.ROTATION -> {
+                        textTouchMode = ImageTouchMode.DRAG_ROTATE
+                        activeHandleType = ImageHandleType.ROTATION
+                        initialTextPos = PointF(txt.x, txt.y)
+                        initialTextRot = txt.rotation
+                        initialTextW = txt.width
+                        initialTextH = txt.height
+                        initialTextFontSize = txt.fontSize
+                        textDragStartWorld = PointF(worldPt.x, worldPt.y)
+                        invalidate()
+                        return
+                    }
+                    else -> {
+                        textTouchMode = ImageTouchMode.DRAG_RESIZE
+                        activeHandleType = handle
+                        initialTextPos = PointF(txt.x, txt.y)
+                        initialTextRot = txt.rotation
+                        initialTextW = txt.width
+                        initialTextH = txt.height
+                        initialTextFontSize = txt.fontSize
+                        resizeAspectRatio = initialTextW / max(1f, initialTextH)
+                        computeResizeAnchor(handle, initialTextPos.x, initialTextPos.y, initialTextW, initialTextH)
+                        invalidate()
+                        return
+                    }
+                }
+            }
         }
 
         // 1. Check if user tapped any handle or action menu on the SELECTED image
@@ -1025,44 +1216,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         initialImageW = selectedImage!!.width
                         initialImageH = selectedImage!!.height
                         resizeAspectRatio = initialImageW / max(1f, initialImageH)
-
-                        val halfW = initialImageW / 2f
-                        val halfH = initialImageH / 2f
-                        when (handle) {
-                            ImageHandleType.TOP_LEFT -> {
-                                resizeFixedAnchorX = initialImagePos.x + halfW
-                                resizeFixedAnchorY = initialImagePos.y + halfH
-                            }
-                            ImageHandleType.TOP_RIGHT -> {
-                                resizeFixedAnchorX = initialImagePos.x - halfW
-                                resizeFixedAnchorY = initialImagePos.y + halfH
-                            }
-                            ImageHandleType.BOTTOM_LEFT -> {
-                                resizeFixedAnchorX = initialImagePos.x + halfW
-                                resizeFixedAnchorY = initialImagePos.y - halfH
-                            }
-                            ImageHandleType.BOTTOM_RIGHT -> {
-                                resizeFixedAnchorX = initialImagePos.x - halfW
-                                resizeFixedAnchorY = initialImagePos.y - halfH
-                            }
-                            ImageHandleType.TOP_CENTER -> {
-                                resizeFixedAnchorX = initialImagePos.x
-                                resizeFixedAnchorY = initialImagePos.y + halfH
-                            }
-                            ImageHandleType.BOTTOM_CENTER -> {
-                                resizeFixedAnchorX = initialImagePos.x
-                                resizeFixedAnchorY = initialImagePos.y - halfH
-                            }
-                            ImageHandleType.LEFT_CENTER -> {
-                                resizeFixedAnchorX = initialImagePos.x + halfW
-                                resizeFixedAnchorY = initialImagePos.y
-                            }
-                            ImageHandleType.RIGHT_CENTER -> {
-                                resizeFixedAnchorX = initialImagePos.x - halfW
-                                resizeFixedAnchorY = initialImagePos.y
-                            }
-                            else -> {}
-                        }
+                        computeResizeAnchor(handle, initialImagePos.x, initialImagePos.y, initialImageW, initialImageH)
                         invalidate()
                         return
                     }
@@ -1070,9 +1224,46 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Did user tap inside an image? (searches from topmost down to bottom)
+        // 2. Did user tap inside a text item? (topmost first)
+        val hitText = texts.lastOrNull { it.contains(worldPt.x, worldPt.y) }
+        if (hitText != null) {
+            selectedImage?.isSelected = false
+            selectedImage = null
+            imageTouchMode = ImageTouchMode.NONE
+            if (selectedText != hitText) {
+                selectedText?.isSelected = false
+                hitText.isSelected = true
+                selectedText = hitText
+            }
+            val nowMs = SystemClock.uptimeMillis()
+            if (lastTappedTextId == hitText.id && (nowMs - lastTextTapTimeMs) < 350L) {
+                lastTappedTextId = null
+                textTouchMode = ImageTouchMode.NONE
+                onEditTextRequested?.invoke(hitText)
+                invalidate()
+                return
+            }
+            lastTappedTextId = hitText.id
+            lastTextTapTimeMs = nowMs
+
+            textTouchMode = ImageTouchMode.DRAG_MOVE
+            activeHandleType = ImageHandleType.NONE
+            textDragStartWorld = PointF(worldPt.x, worldPt.y)
+            initialTextPos = PointF(hitText.x, hitText.y)
+            initialTextRot = hitText.rotation
+            initialTextW = hitText.width
+            initialTextH = hitText.height
+            initialTextFontSize = hitText.fontSize
+            invalidate()
+            return
+        }
+
+        // 2B. Did user tap inside an image? (searches from topmost down to bottom)
         val hitImg = images.lastOrNull { it.contains(worldPt.x, worldPt.y) }
         if (hitImg != null) {
+            selectedText?.isSelected = false
+            selectedText = null
+            textTouchMode = ImageTouchMode.NONE
             if (selectedImage != hitImg) {
                 selectedImage?.isSelected = false
                 hitImg.isSelected = true
@@ -1089,10 +1280,20 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return
         } else {
             // Tapped on empty canvas -> deselect
+            var deselected = false
             if (selectedImage != null) {
                 selectedImage?.isSelected = false
                 selectedImage = null
                 imageTouchMode = ImageTouchMode.NONE
+                deselected = true
+            }
+            if (selectedText != null) {
+                selectedText?.isSelected = false
+                selectedText = null
+                textTouchMode = ImageTouchMode.NONE
+                deselected = true
+            }
+            if (deselected) {
                 activeHandleType = ImageHandleType.NONE
                 invalidate()
             }
@@ -1167,6 +1368,102 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
     }
 
+    private data class ResizedBox(val centerX: Float, val centerY: Float, val width: Float, val height: Float)
+
+    private fun snapCompassAngle(currentPt: PointF, cx: Float, cy: Float): Float {
+        val angleRad = atan2((currentPt.y - cy).toDouble(), (currentPt.x - cx).toDouble())
+        var rot = Math.toDegrees(angleRad).toFloat() + 90f
+        while (rot < 0f) rot += 360f
+        rot %= 360f
+        return when {
+            rot < 3.5f || rot > 356.5f -> 0f
+            kotlin.math.abs(rot - 90f) < 3.5f -> 90f
+            kotlin.math.abs(rot - 180f) < 3.5f -> 180f
+            kotlin.math.abs(rot - 270f) < 3.5f -> 270f
+            else -> rot
+        }
+    }
+
+    private fun computeResizedBox(
+        handle: ImageHandleType,
+        currentPt: PointF,
+        initPos: PointF,
+        initW: Float,
+        initH: Float,
+        initRot: Float,
+        aspect: Float,
+        maxSize: Float
+    ): ResizedBox {
+        val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initPos.x, initPos.y, -initRot)
+        var newW = initW
+        var newH = initH
+        var newLocalCenterX = initPos.x
+        var newLocalCenterY = initPos.y
+
+        when (handle) {
+            ImageHandleType.BOTTOM_RIGHT -> {
+                val scale = max(0.1f, (((localCur.x - resizeFixedAnchorX) / initW) + ((localCur.y - resizeFixedAnchorY) / initH)) / 2f)
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                newLocalCenterY = resizeFixedAnchorY + newH / 2f
+            }
+            ImageHandleType.TOP_LEFT -> {
+                val scale = max(0.1f, (((resizeFixedAnchorX - localCur.x) / initW) + ((resizeFixedAnchorY - localCur.y) / initH)) / 2f)
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                newLocalCenterY = resizeFixedAnchorY - newH / 2f
+            }
+            ImageHandleType.TOP_RIGHT -> {
+                val scale = max(0.1f, (((localCur.x - resizeFixedAnchorX) / initW) + ((resizeFixedAnchorY - localCur.y) / initH)) / 2f)
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                newLocalCenterY = resizeFixedAnchorY - newH / 2f
+            }
+            ImageHandleType.BOTTOM_LEFT -> {
+                val scale = max(0.1f, (((resizeFixedAnchorX - localCur.x) / initW) + ((localCur.y - resizeFixedAnchorY) / initH)) / 2f)
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                newLocalCenterY = resizeFixedAnchorY + newH / 2f
+            }
+            ImageHandleType.RIGHT_CENTER -> {
+                val scale = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f) / initW
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX + newW / 2f
+                newLocalCenterY = resizeFixedAnchorY
+            }
+            ImageHandleType.LEFT_CENTER -> {
+                val scale = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f) / initW
+                newW = (initW * scale).coerceIn(60f, maxSize)
+                newH = newW / aspect
+                newLocalCenterX = resizeFixedAnchorX - newW / 2f
+                newLocalCenterY = resizeFixedAnchorY
+            }
+            ImageHandleType.BOTTOM_CENTER -> {
+                val scale = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f) / initH
+                newH = (initH * scale).coerceIn(60f, maxSize)
+                newW = newH * aspect
+                newLocalCenterX = resizeFixedAnchorX
+                newLocalCenterY = resizeFixedAnchorY + newH / 2f
+            }
+            ImageHandleType.TOP_CENTER -> {
+                val scale = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f) / initH
+                newH = (initH * scale).coerceIn(60f, maxSize)
+                newW = newH * aspect
+                newLocalCenterX = resizeFixedAnchorX
+                newLocalCenterY = resizeFixedAnchorY - newH / 2f
+            }
+            else -> {}
+        }
+
+        val worldCenter = WhiteboardImage.unrotatePoint(newLocalCenterX, newLocalCenterY, initPos.x, initPos.y, initRot)
+        return ResizedBox(worldCenter.x, worldCenter.y, newW, newH)
+    }
+
     private fun handlePointerMove(event: MotionEvent) {
         if (groupTouchMode == ImageTouchMode.DRAG_MOVE && activeSelectionGroup != null) {
             val currentPt = screenToWorld(event.x, event.y)
@@ -1187,19 +1484,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.x = orig.x + dx
                 target.y = orig.y + dy
             }
+            for (i in activeSelectionGroup!!.texts.indices) {
+                val target = activeSelectionGroup!!.texts[i]
+                val orig = initialGroupTexts[i]
+                target.x = orig.x + dx
+                target.y = orig.y + dy
+            }
             invalidate()
             return
         } else if (groupTouchMode == ImageTouchMode.DRAG_ROTATE && activeSelectionGroup != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val angleRad = atan2((currentPt.y - initialGroupPos.y).toDouble(), (currentPt.x - initialGroupPos.x).toDouble())
-            val angleDeg = Math.toDegrees(angleRad).toFloat()
-            var rot = angleDeg + 90f
-            while (rot < 0f) rot += 360f
-            rot = rot % 360f
-            if (rot < 3.5f || rot > 356.5f) rot = 0f
-            else if (kotlin.math.abs(rot - 90f) < 3.5f) rot = 90f
-            else if (kotlin.math.abs(rot - 180f) < 3.5f) rot = 180f
-            else if (kotlin.math.abs(rot - 270f) < 3.5f) rot = 270f
+            val rot = snapCompassAngle(currentPt, initialGroupPos.x, initialGroupPos.y)
             val deltaRot = rot - initialGroupRot
             activeSelectionGroup!!.rotation = rot
 
@@ -1217,98 +1512,30 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.rotation = orig.rotation
                 target.rotateAround(deltaRot, initialGroupPos.x, initialGroupPos.y)
             }
+            for (i in activeSelectionGroup!!.texts.indices) {
+                val target = activeSelectionGroup!!.texts[i]
+                val orig = initialGroupTexts[i]
+                target.x = orig.x
+                target.y = orig.y
+                target.rotation = orig.rotation
+                target.rotateAround(deltaRot, initialGroupPos.x, initialGroupPos.y)
+            }
             invalidate()
             return
         } else if (groupTouchMode == ImageTouchMode.DRAG_RESIZE && activeSelectionGroup != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initialGroupPos.x, initialGroupPos.y, -initialGroupRot)
-            val aspect = resizeAspectRatio
-            var newW = initialGroupW
-            var newH = initialGroupH
-            var newLocalCenterX = initialGroupPos.x
-            var newLocalCenterY = initialGroupPos.y
-
-            when (activeHandleType) {
-                ImageHandleType.BOTTOM_RIGHT -> {
-                    val rawW = localCur.x - resizeFixedAnchorX
-                    val rawH = localCur.y - resizeFixedAnchorY
-                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.TOP_LEFT -> {
-                    val rawW = resizeFixedAnchorX - localCur.x
-                    val rawH = resizeFixedAnchorY - localCur.y
-                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                ImageHandleType.TOP_RIGHT -> {
-                    val rawW = localCur.x - resizeFixedAnchorX
-                    val rawH = resizeFixedAnchorY - localCur.y
-                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                ImageHandleType.BOTTOM_LEFT -> {
-                    val rawW = resizeFixedAnchorX - localCur.x
-                    val rawH = localCur.y - resizeFixedAnchorY
-                    val scale = max(0.1f, ((rawW / initialGroupW) + (rawH / initialGroupH)) / 2f)
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.RIGHT_CENTER -> {
-                    val rawW = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f)
-                    val scale = rawW / initialGroupW
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY
-                }
-                ImageHandleType.LEFT_CENTER -> {
-                    val rawW = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f)
-                    val scale = rawW / initialGroupW
-                    newW = (initialGroupW * scale).coerceIn(60f, 6000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY
-                }
-                ImageHandleType.BOTTOM_CENTER -> {
-                    val rawH = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f)
-                    val scale = rawH / initialGroupH
-                    newH = (initialGroupH * scale).coerceIn(60f, 6000f)
-                    newW = newH * aspect
-                    newLocalCenterX = resizeFixedAnchorX
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.TOP_CENTER -> {
-                    val rawH = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f)
-                    val scale = rawH / initialGroupH
-                    newH = (initialGroupH * scale).coerceIn(60f, 6000f)
-                    newW = newH * aspect
-                    newLocalCenterX = resizeFixedAnchorX
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                else -> {}
-            }
-
-            val worldCenter = WhiteboardImage.unrotatePoint(newLocalCenterX, newLocalCenterY, initialGroupPos.x, initialGroupPos.y, initialGroupRot)
-            val scaleFactorW = newW / initialGroupW
-            val scaleFactorH = newH / initialGroupH
+            val resized = computeResizedBox(
+                activeHandleType, currentPt, initialGroupPos,
+                initialGroupW, initialGroupH, initialGroupRot, resizeAspectRatio, 6000f
+            )
+            val scaleFactorW = resized.width / initialGroupW
+            val scaleFactorH = resized.height / initialGroupH
             val worldAnchor = WhiteboardImage.unrotatePoint(resizeFixedAnchorX, resizeFixedAnchorY, initialGroupPos.x, initialGroupPos.y, initialGroupRot)
 
-            activeSelectionGroup!!.width = newW
-            activeSelectionGroup!!.height = newH
-            activeSelectionGroup!!.x = worldCenter.x
-            activeSelectionGroup!!.y = worldCenter.y
+            activeSelectionGroup!!.width = resized.width
+            activeSelectionGroup!!.height = resized.height
+            activeSelectionGroup!!.x = resized.centerX
+            activeSelectionGroup!!.y = resized.centerY
 
             for (i in activeSelectionGroup!!.strokes.indices) {
                 val target = activeSelectionGroup!!.strokes[i]
@@ -1325,120 +1552,69 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.height = orig.height
                 target.scale(scaleFactorW, scaleFactorH, worldAnchor.x, worldAnchor.y)
             }
+            for (i in activeSelectionGroup!!.texts.indices) {
+                val target = activeSelectionGroup!!.texts[i]
+                val orig = initialGroupTexts[i]
+                target.x = orig.x
+                target.y = orig.y
+                target.width = orig.width
+                target.height = orig.height
+                target.fontSize = orig.fontSize
+                target.scale(scaleFactorW, scaleFactorH, worldAnchor.x, worldAnchor.y)
+            }
 
+            invalidate()
+            return
+        }
+
+        if (textTouchMode == ImageTouchMode.DRAG_MOVE && selectedText != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            selectedText?.x = initialTextPos.x + (currentPt.x - textDragStartWorld.x)
+            selectedText?.y = initialTextPos.y + (currentPt.y - textDragStartWorld.y)
+            invalidate()
+            return
+        } else if (textTouchMode == ImageTouchMode.DRAG_ROTATE && selectedText != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            selectedText!!.rotation = snapCompassAngle(currentPt, selectedText!!.x, selectedText!!.y)
+            invalidate()
+            return
+        } else if (textTouchMode == ImageTouchMode.DRAG_RESIZE && selectedText != null) {
+            val currentPt = screenToWorld(event.x, event.y)
+            val resized = computeResizedBox(
+                activeHandleType, currentPt, initialTextPos,
+                initialTextW, initialTextH, initialTextRot, resizeAspectRatio, 4000f
+            )
+            val scaleFactorAvg = ((resized.width / initialTextW) + (resized.height / initialTextH)) / 2f
+            selectedText!!.width = resized.width
+            selectedText!!.height = resized.height
+            selectedText!!.x = resized.centerX
+            selectedText!!.y = resized.centerY
+            selectedText!!.fontSize = (initialTextFontSize * scaleFactorAvg).coerceIn(14f, 220f)
             invalidate()
             return
         }
 
         if (imageTouchMode == ImageTouchMode.DRAG_MOVE && selectedImage != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val dx = currentPt.x - imageDragStartWorld.x
-            val dy = currentPt.y - imageDragStartWorld.y
-            selectedImage?.x = initialImagePos.x + dx
-            selectedImage?.y = initialImagePos.y + dy
+            selectedImage?.x = initialImagePos.x + (currentPt.x - imageDragStartWorld.x)
+            selectedImage?.y = initialImagePos.y + (currentPt.y - imageDragStartWorld.y)
             invalidate()
             return
         } else if (imageTouchMode == ImageTouchMode.DRAG_ROTATE && selectedImage != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val angleRad = atan2((currentPt.y - selectedImage!!.y).toDouble(), (currentPt.x - selectedImage!!.x).toDouble())
-            val angleDeg = Math.toDegrees(angleRad).toFloat()
-            var rot = angleDeg + 90f
-            while (rot < 0f) rot += 360f
-            rot = rot % 360f
-            // Snap to 0, 90, 180, 270 if close
-            if (rot < 3.5f || rot > 356.5f) rot = 0f
-            else if (kotlin.math.abs(rot - 90f) < 3.5f) rot = 90f
-            else if (kotlin.math.abs(rot - 180f) < 3.5f) rot = 180f
-            else if (kotlin.math.abs(rot - 270f) < 3.5f) rot = 270f
-            selectedImage!!.rotation = rot
+            selectedImage!!.rotation = snapCompassAngle(currentPt, selectedImage!!.x, selectedImage!!.y)
             invalidate()
             return
         } else if (imageTouchMode == ImageTouchMode.DRAG_RESIZE && selectedImage != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initialImagePos.x, initialImagePos.y, -initialImageRot)
-            val aspect = resizeAspectRatio
-            var newW = initialImageW
-            var newH = initialImageH
-            var newLocalCenterX = initialImagePos.x
-            var newLocalCenterY = initialImagePos.y
-
-            when (activeHandleType) {
-                ImageHandleType.BOTTOM_RIGHT -> {
-                    val rawW = localCur.x - resizeFixedAnchorX
-                    val rawH = localCur.y - resizeFixedAnchorY
-                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.TOP_LEFT -> {
-                    val rawW = resizeFixedAnchorX - localCur.x
-                    val rawH = resizeFixedAnchorY - localCur.y
-                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                ImageHandleType.TOP_RIGHT -> {
-                    val rawW = localCur.x - resizeFixedAnchorX
-                    val rawH = resizeFixedAnchorY - localCur.y
-                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                ImageHandleType.BOTTOM_LEFT -> {
-                    val rawW = resizeFixedAnchorX - localCur.x
-                    val rawH = localCur.y - resizeFixedAnchorY
-                    val scale = max(0.1f, ((rawW / initialImageW) + (rawH / initialImageH)) / 2f)
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.RIGHT_CENTER -> {
-                    val rawW = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f)
-                    val scale = rawW / initialImageW
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX + newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY
-                }
-                ImageHandleType.LEFT_CENTER -> {
-                    val rawW = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f)
-                    val scale = rawW / initialImageW
-                    newW = (initialImageW * scale).coerceIn(60f, 4000f)
-                    newH = newW / aspect
-                    newLocalCenterX = resizeFixedAnchorX - newW / 2f
-                    newLocalCenterY = resizeFixedAnchorY
-                }
-                ImageHandleType.BOTTOM_CENTER -> {
-                    val rawH = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f)
-                    val scale = rawH / initialImageH
-                    newH = (initialImageH * scale).coerceIn(60f, 4000f)
-                    newW = newH * aspect
-                    newLocalCenterX = resizeFixedAnchorX
-                    newLocalCenterY = resizeFixedAnchorY + newH / 2f
-                }
-                ImageHandleType.TOP_CENTER -> {
-                    val rawH = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f)
-                    val scale = rawH / initialImageH
-                    newH = (initialImageH * scale).coerceIn(60f, 4000f)
-                    newW = newH * aspect
-                    newLocalCenterX = resizeFixedAnchorX
-                    newLocalCenterY = resizeFixedAnchorY - newH / 2f
-                }
-                else -> {}
-            }
-
-            val worldCenter = WhiteboardImage.unrotatePoint(newLocalCenterX, newLocalCenterY, initialImagePos.x, initialImagePos.y, initialImageRot)
-            selectedImage!!.width = newW
-            selectedImage!!.height = newH
-            selectedImage!!.x = worldCenter.x
-            selectedImage!!.y = worldCenter.y
+            val resized = computeResizedBox(
+                activeHandleType, currentPt, initialImagePos,
+                initialImageW, initialImageH, initialImageRot, resizeAspectRatio, 4000f
+            )
+            selectedImage!!.width = resized.width
+            selectedImage!!.height = resized.height
+            selectedImage!!.x = resized.centerX
+            selectedImage!!.y = resized.centerY
             invalidate()
             return
         }
@@ -1596,13 +1772,29 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             if (initialGroupPos.x != grp.x || initialGroupPos.y != grp.y || initialGroupW != grp.width || initialGroupH != grp.height || initialGroupRot != grp.rotation) {
                 val oldStrokesPairs = grp.strokes.zip(initialGroupStrokes).map { (target, orig) -> Pair(target, orig.deepCopy()) }
                 val newStrokesPairs = grp.strokes.map { Pair(it, it.deepCopy()) }
-                val oldImagesStates = initialGroupImages.map { ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation) }
+                val oldImagesStates = grp.images.zip(initialGroupImages).map { (target, orig) -> ImageTransformState(target, orig.x, orig.y, orig.width, orig.height, orig.rotation) }
                 val newImagesStates = grp.images.map { ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation) }
-                undoStack.add(CanvasAction.TransformGroup(oldStrokesPairs, newStrokesPairs, oldImagesStates, newImagesStates))
+                val oldTextsStates = grp.texts.zip(initialGroupTexts).map { (target, orig) -> TextTransformState(target, orig.text, orig.x, orig.y, orig.width, orig.height, orig.fontSize, orig.rotation) }
+                val newTextsStates = grp.texts.map { TextTransformState(it, it.text, it.x, it.y, it.width, it.height, it.fontSize, it.rotation) }
+                undoStack.add(CanvasAction.TransformGroup(oldStrokesPairs, newStrokesPairs, oldImagesStates, newImagesStates, oldTextsStates, newTextsStates))
                 redoStack.clear()
             }
         }
         groupTouchMode = ImageTouchMode.NONE
+
+        // Handle transform undo recording for selectedText
+        if (selectedText != null && (textTouchMode == ImageTouchMode.DRAG_MOVE || textTouchMode == ImageTouchMode.DRAG_RESIZE || textTouchMode == ImageTouchMode.DRAG_ROTATE)) {
+            val txt = selectedText!!
+            if (initialTextPos.x != txt.x || initialTextPos.y != txt.y || initialTextW != txt.width || initialTextH != txt.height || initialTextRot != txt.rotation) {
+                undoStack.add(CanvasAction.TransformText(
+                    txt,
+                    initialTextPos.x, initialTextPos.y, initialTextW, initialTextH, initialTextFontSize, initialTextRot,
+                    txt.x, txt.y, txt.width, txt.height, txt.fontSize, txt.rotation
+                ))
+                redoStack.clear()
+            }
+        }
+        textTouchMode = ImageTouchMode.NONE
 
         // Handle transform undo recording for selectedImage
         if (selectedImage != null && (imageTouchMode == ImageTouchMode.DRAG_MOVE || imageTouchMode == ImageTouchMode.DRAG_RESIZE || imageTouchMode == ImageTouchMode.DRAG_ROTATE)) {
@@ -1679,16 +1871,111 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         holdPointerId = -1
     }
 
+    internal fun getHandwritingPillScreenRect(): RectF = RectF(handwritingPillScreenRect)
+
+    private fun clearPendingHandwriting() {
+        holdHandler.removeCallbacks(handwritingPauseRunnable)
+        pendingHandwritingStrokes.clear()
+        pendingHandwritingCandidateText = null
+        pendingHandwritingClusterBounds = null
+        handwritingPillScreenRect.setEmpty()
+        handwritingSessionGeneration++
+    }
+
+    private fun onHandwritingPauseTriggered() {
+        if (!isHandwritingToTextEnabled) {
+            clearPendingHandwriting()
+            return
+        }
+        val cluster = pendingHandwritingStrokes.filter { strokes.contains(it) }
+        if (cluster.isEmpty()) {
+            clearPendingHandwriting()
+            return
+        }
+        val gen = ++handwritingSessionGeneration
+        HandwritingRecognitionManager.recognizeStrokes(cluster) { recognized ->
+            if (gen != handwritingSessionGeneration) return@recognizeStrokes
+            val liveCluster = cluster.filter { strokes.contains(it) }
+            if (liveCluster.isEmpty() || recognized.isNullOrBlank()) {
+                pendingHandwritingCandidateText = null
+                pendingHandwritingClusterBounds = null
+                handwritingPillScreenRect.setEmpty()
+                invalidate()
+                return@recognizeStrokes
+            }
+            if (isAutoConvertTextEnabled) {
+                clearPendingHandwriting()
+                convertHandwritingStrokesToText(liveCluster, recognized)
+            } else {
+                pendingHandwritingCandidateText = recognized
+                pendingHandwritingClusterBounds = HandwritingRecognitionManager.computeClusterBounds(liveCluster)
+                invalidate()
+            }
+        }
+    }
+
+    fun convertHandwritingStrokesToText(cluster: List<DrawingStroke>, recognizedText: String) {
+        if (cluster.isEmpty() || recognizedText.isBlank()) return
+        val bounds = HandwritingRecognitionManager.computeClusterBounds(cluster)
+        val fontSize = HandwritingRecognitionManager.estimateFontSize(cluster)
+        val dominantColor = cluster.first().color
+        val textItem = WhiteboardText.createFitted(
+            text = recognizedText,
+            centerX = bounds.centerX(),
+            centerY = bounds.centerY(),
+            fontSize = fontSize,
+            color = dominantColor
+        )
+        strokes.removeAll(cluster.toSet())
+        texts.add(textItem)
+        undoStack.add(CanvasAction.ConvertStrokesToText(cluster.toList(), textItem))
+        redoStack.clear()
+        invalidate()
+    }
+
+    fun updateTextContent(textItem: WhiteboardText, newText: String) {
+        val clean = newText.trimEnd()
+        if (clean.isBlank() || clean == textItem.text) return
+        val oldText = textItem.text
+        val oldW = textItem.width
+        val oldH = textItem.height
+        textItem.text = clean
+        textItem.refitToText()
+        undoStack.add(
+            CanvasAction.EditTextContent(
+                textItem = textItem,
+                oldText = oldText,
+                oldW = oldW,
+                oldH = oldH,
+                newText = clean,
+                newW = textItem.width,
+                newH = textItem.height
+            )
+        )
+        redoStack.clear()
+        invalidate()
+    }
+
     private fun finalizeStroke(pointerId: Int) {
         val stroke = activeStrokes.remove(pointerId) ?: return
         if (stroke.points.isEmpty() && (stroke.startPoint == null || stroke.endPoint == null)) return
 
         // Check Scribble-to-Erase before committing normal PEN ink
         if (isScribbleToEraseEnabled && stroke.toolType == ToolType.PEN && stroke.penStyle == PenStyle.NORMAL) {
-            val targets = StylusGestureDetector.detectScribbleEraseTargets(stroke, strokes, scaleFactor)
-            if (targets.isNotEmpty()) {
-                strokes.removeAll(targets.toSet())
-                undoStack.add(CanvasAction.RemoveStrokes(targets))
+            val strokeTargets = StylusGestureDetector.detectScribbleEraseTargets(stroke, strokes, scaleFactor)
+            val textTargets = StylusGestureDetector.detectScribbleEraseTextTargets(stroke, texts, scaleFactor)
+            if (strokeTargets.isNotEmpty() || textTargets.isNotEmpty()) {
+                if (strokeTargets.isNotEmpty()) {
+                    strokes.removeAll(strokeTargets.toSet())
+                    pendingHandwritingStrokes.removeAll(strokeTargets.toSet())
+                    if (pendingHandwritingStrokes.isEmpty()) clearPendingHandwriting()
+                    undoStack.add(CanvasAction.RemoveStrokes(strokeTargets))
+                }
+                if (textTargets.isNotEmpty()) {
+                    texts.removeAll(textTargets.toSet())
+                    textTargets.forEach { if (selectedText == it) selectedText = null }
+                    textTargets.forEach { undoStack.add(CanvasAction.RemoveText(it)) }
+                }
                 redoStack.clear()
                 performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 invalidate()
@@ -1703,6 +1990,24 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         strokes.add(stroke)
         undoStack.add(CanvasAction.AddStroke(stroke))
         redoStack.clear()
+
+        if (isHandwritingToTextEnabled && stroke.toolType == ToolType.PEN && stroke.shapeType == ShapeType.NONE) {
+            if (pendingHandwritingStrokes.isNotEmpty() &&
+                !HandwritingRecognitionManager.shouldAppendToCluster(pendingHandwritingStrokes, stroke)
+            ) {
+                clearPendingHandwriting()
+            } else {
+                pendingHandwritingCandidateText = null
+                pendingHandwritingClusterBounds = null
+                handwritingPillScreenRect.setEmpty()
+                handwritingSessionGeneration++
+            }
+            pendingHandwritingStrokes.add(stroke)
+            holdHandler.removeCallbacks(handwritingPauseRunnable)
+            holdHandler.postDelayed(handwritingPauseRunnable, 1500L)
+        } else {
+            clearPendingHandwriting()
+        }
     }
 
     private fun performErase(point: PointF, radius: Float) {
@@ -1721,6 +2026,18 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             if (stroke.intersects(point, radius)) {
                 removed.add(stroke)
                 it.remove()
+            }
+        }
+
+        val txtIt = texts.iterator()
+        while (txtIt.hasNext()) {
+            val txt = txtIt.next()
+            if (txt.intersects(point.x, point.y, radius)) {
+                undoStack.add(CanvasAction.RemoveText(txt))
+                redoStack.clear()
+                txtIt.remove()
+                if (selectedText == txt) selectedText = null
+                invalidate()
             }
         }
 
@@ -1911,13 +2228,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (selectionLassoPoints.size >= 3) {
             val polygon = selectionLassoPoints.toList()
             val (selectedStrokes, selectedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            val selectedTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
 
-            if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty()) {
+            if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty() || selectedTexts.isNotEmpty()) {
                 selectedImage?.isSelected = false
                 selectedImage = null
+                selectedText?.isSelected = false
+                selectedText = null
                 val group = WhiteboardSelectionGroup(
                     strokes = selectedStrokes,
-                    images = selectedImages
+                    images = selectedImages,
+                    texts = selectedTexts
                 )
                 group.calculateBounds()
                 activeSelectionGroup = group
@@ -1936,8 +2257,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (selectionLassoPoints.size >= 3) {
             val polygon = selectionLassoPoints.toList()
             val (removedStrokes, enclosedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            val removedTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
             if (removedStrokes.isNotEmpty()) {
                 strokes.removeAll(removedStrokes.toSet())
+            }
+            if (removedTexts.isNotEmpty()) {
+                texts.removeAll(removedTexts.toSet())
+                removedTexts.forEach { if (selectedText == it) selectedText = null }
             }
 
             val removedImages = mutableListOf<WhiteboardImage>()
@@ -1951,15 +2277,18 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 }
             }
 
-            if (removedStrokes.isNotEmpty() || removedImages.isNotEmpty()) {
+            if (removedStrokes.isNotEmpty() || removedImages.isNotEmpty() || removedTexts.isNotEmpty()) {
                 if (removedStrokes.isNotEmpty()) {
                     undoStack.add(CanvasAction.RemoveStrokes(removedStrokes))
                 }
                 for (img in removedImages) {
                     undoStack.add(CanvasAction.RemoveImage(img))
                 }
+                for (txt in removedTexts) {
+                    undoStack.add(CanvasAction.RemoveText(txt))
+                }
                 redoStack.clear()
-                val count = removedStrokes.size + removedImages.size
+                val count = removedStrokes.size + removedImages.size + removedTexts.size
                 Toast.makeText(context, "$count item(s) erased", Toast.LENGTH_SHORT).show()
             }
         }
@@ -2012,121 +2341,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 canvas.drawBitmap(img.bitmap, null, dstRect, imagePaint)
 
                 if (img.isSelected) {
-                    // 1. Dashed Selection Border (Soft periwinkle)
-                    selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
-                    selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
-                    canvas.drawRect(dstRect, selectionDashedBorderPaint)
-
-                    // 2. 8 Circular Handle Dots (4 corners + 4 edge centers)
-                    val dotRadius = 6.5f / scaleFactor
-                    selectionHandleBorderPaint.strokeWidth = 2f / scaleFactor
-
-                    fun drawDot(cx: Float, cy: Float) {
-                        canvas.drawCircle(cx, cy, dotRadius, selectionHandleFillPaint)
-                        canvas.drawCircle(cx, cy, dotRadius, selectionHandleBorderPaint)
-                    }
-
-                    // 4 Corners
-                    drawDot(dstRect.left, dstRect.top)
-                    drawDot(dstRect.right, dstRect.top)
-                    drawDot(dstRect.left, dstRect.bottom)
-                    drawDot(dstRect.right, dstRect.bottom)
-
-                    // 4 Edge Centers
-                    drawDot(dstRect.centerX(), dstRect.top)
-                    drawDot(dstRect.right, dstRect.centerY())
-                    drawDot(dstRect.centerX(), dstRect.bottom)
-                    drawDot(dstRect.left, dstRect.centerY())
-
-                    // 3. Rotation Stem and Handle
-                    val stemLen = 24f / scaleFactor
-                    val rotCenter = PointF(dstRect.centerX(), dstRect.top - stemLen)
-                    selectionStemPaint.strokeWidth = 2f / scaleFactor
-                    canvas.drawLine(dstRect.centerX(), dstRect.top, rotCenter.x, rotCenter.y, selectionStemPaint)
-
-                    val rotRadius = 9.5f / scaleFactor
-                    canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleFillPaint)
-                    canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleBorderPaint)
-
-                    // Rotate Icon inside handle
-                    rotateIconDrawable?.let { d ->
-                        val iconR = 6f / scaleFactor
-                        d.setBounds(
-                            (rotCenter.x - iconR).toInt(),
-                            (rotCenter.y - iconR).toInt(),
-                            (rotCenter.x + iconR).toInt(),
-                            (rotCenter.y + iconR).toInt()
-                        )
-                        d.setTint(Color.parseColor("#818CF8"))
-                        d.draw(canvas)
-                    }
-
-                    // 4. Floating Action Menu Card (Delete & Copy)
-                    val cardRect = img.getActionMenuCardRect(scaleFactor)
-                    val cardRadius = 12f / scaleFactor
-
-                    // Soft drop shadow
-                    val shadowRect = RectF(
-                        cardRect.left,
-                        cardRect.top + 2f / scaleFactor,
-                        cardRect.right,
-                        cardRect.bottom + 3f / scaleFactor
-                    )
-                    canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
-
-                    // White card background and crisp border
-                    canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBgPaint)
-                    actionCardBorderPaint.strokeWidth = 1f / scaleFactor
-                    canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBorderPaint)
-
-                    // Row divider
-                    val midY = cardRect.top + cardRect.height() / 2f
-                    actionCardDividerPaint.strokeWidth = 1f / scaleFactor
-                    canvas.drawLine(
-                        cardRect.left + 8f / scaleFactor,
-                        midY,
-                        cardRect.right - 8f / scaleFactor,
-                        midY,
-                        actionCardDividerPaint
-                    )
-
-                    // Row 1: Delete
-                    val row1CenterY = cardRect.top + cardRect.height() * 0.25f
-                    val iconRadius = 8f / scaleFactor
-                    val iconCenterX = cardRect.left + 18f / scaleFactor
-                    val textStartX = cardRect.left + 34f / scaleFactor
-
-                    deleteIconDrawable?.let { d ->
-                        d.setBounds(
-                            (iconCenterX - iconRadius).toInt(),
-                            (row1CenterY - iconRadius).toInt(),
-                            (iconCenterX + iconRadius).toInt(),
-                            (row1CenterY + iconRadius).toInt()
-                        )
-                        d.setTint(Color.parseColor("#EF4444"))
-                        d.draw(canvas)
-                    }
-
-                    actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
-                    val textY1 = row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f
-                    canvas.drawText("Delete", textStartX, textY1, actionCardDeleteTextPaint)
-
-                    // Row 2: Copy
-                    val row2CenterY = cardRect.top + cardRect.height() * 0.75f
-                    duplicateIconDrawable?.let { d ->
-                        d.setBounds(
-                            (iconCenterX - iconRadius).toInt(),
-                            (row2CenterY - iconRadius).toInt(),
-                            (iconCenterX + iconRadius).toInt(),
-                            (row2CenterY + iconRadius).toInt()
-                        )
-                        d.setTint(Color.parseColor("#475569"))
-                        d.draw(canvas)
-                    }
-
-                    actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
-                    val textY2 = row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f
-                    canvas.drawText("Copy", textStartX, textY2, actionCardCopyTextPaint)
+                    drawSelectionChrome(canvas, dstRect, img.getActionMenuCardRect(scaleFactor))
                 }
 
                 canvas.restore()
@@ -2135,6 +2350,31 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             // Draw Finished Strokes
             for (stroke in strokes) {
                 renderStroke(canvas, stroke)
+            }
+
+            // Draw Vector Text Items
+            for (txt in texts) {
+                val dstRect = txt.getDstRect()
+                canvas.save()
+                if (txt.rotation != 0f) {
+                    canvas.rotate(txt.rotation, txt.x, txt.y)
+                }
+                val textPaint = WhiteboardText.buildTextPaint(txt.fontSize, txt.color)
+                val layout = WhiteboardText.buildStaticLayout(txt.text, textPaint, txt.width)
+                canvas.save()
+                canvas.translate(dstRect.left + 8f, dstRect.top + 8f)
+                layout.draw(canvas)
+                canvas.restore()
+
+                if (txt.isSelected) {
+                    drawSelectionChrome(
+                        canvas = canvas,
+                        dstRect = dstRect,
+                        cardRect = txt.getActionMenuCardRect(scaleFactor),
+                        thirdActionLabel = "Edit"
+                    )
+                }
+                canvas.restore()
             }
 
             // Draw Active Strokes (being drawn right now)
@@ -2205,128 +2445,160 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             activeSelectionGroup?.let { group ->
                 canvas.save()
                 canvas.rotate(group.rotation, group.x, group.y)
-
-                val dstRect = group.getDstRect()
-
-                // 1. Dashed Selection Border (Soft periwinkle)
-                selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
-                selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
-                canvas.drawRect(dstRect, selectionDashedBorderPaint)
-
-                // 2. 8 Circular Handle Dots (4 corners + 4 edge centers)
-                val dotRadius = 6.5f / scaleFactor
-                selectionHandleBorderPaint.strokeWidth = 2f / scaleFactor
-
-                fun drawDot(cx: Float, cy: Float) {
-                    canvas.drawCircle(cx, cy, dotRadius, selectionHandleFillPaint)
-                    canvas.drawCircle(cx, cy, dotRadius, selectionHandleBorderPaint)
-                }
-
-                // 4 Corners
-                drawDot(dstRect.left, dstRect.top)
-                drawDot(dstRect.right, dstRect.top)
-                drawDot(dstRect.left, dstRect.bottom)
-                drawDot(dstRect.right, dstRect.bottom)
-
-                // 4 Edge Centers
-                drawDot(dstRect.centerX(), dstRect.top)
-                drawDot(dstRect.right, dstRect.centerY())
-                drawDot(dstRect.centerX(), dstRect.bottom)
-                drawDot(dstRect.left, dstRect.centerY())
-
-                // 3. Rotation Stem and Handle
-                val stemLen = 24f / scaleFactor
-                val rotCenter = PointF(dstRect.centerX(), dstRect.top - stemLen)
-                selectionStemPaint.strokeWidth = 2f / scaleFactor
-                canvas.drawLine(dstRect.centerX(), dstRect.top, rotCenter.x, rotCenter.y, selectionStemPaint)
-
-                val rotRadius = 9.5f / scaleFactor
-                canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleFillPaint)
-                canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleBorderPaint)
-
-                // Rotate Icon inside handle
-                rotateIconDrawable?.let { d ->
-                    val iconR = 6f / scaleFactor
-                    d.setBounds(
-                        (rotCenter.x - iconR).toInt(),
-                        (rotCenter.y - iconR).toInt(),
-                        (rotCenter.x + iconR).toInt(),
-                        (rotCenter.y + iconR).toInt()
-                    )
-                    d.setTint(Color.parseColor("#818CF8"))
-                    d.draw(canvas)
-                }
-
-                // 4. Floating Action Menu Card (Delete & Copy)
-                val cardRect = group.getActionMenuCardRect(scaleFactor)
-                val cardRadius = 12f / scaleFactor
-
-                // Soft drop shadow
-                val shadowRect = RectF(
-                    cardRect.left,
-                    cardRect.top + 2f / scaleFactor,
-                    cardRect.right,
-                    cardRect.bottom + 3f / scaleFactor
+                val showToText = isHandwritingToTextEnabled && group.strokes.any { it.toolType == ToolType.PEN && it.shapeType == ShapeType.NONE }
+                drawSelectionChrome(
+                    canvas = canvas,
+                    dstRect = group.getDstRect(),
+                    cardRect = group.getActionMenuCardRect(scaleFactor, showToTextAction = showToText),
+                    thirdActionLabel = if (showToText) "To Text" else null
                 )
-                canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
-
-                // White card background and crisp border
-                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBgPaint)
-                actionCardBorderPaint.strokeWidth = 1f / scaleFactor
-                canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBorderPaint)
-
-                // Row divider
-                val midY = cardRect.top + cardRect.height() / 2f
-                actionCardDividerPaint.strokeWidth = 1f / scaleFactor
-                canvas.drawLine(
-                    cardRect.left + 8f / scaleFactor,
-                    midY,
-                    cardRect.right - 8f / scaleFactor,
-                    midY,
-                    actionCardDividerPaint
-                )
-
-                // Row 1: Delete
-                val row1CenterY = cardRect.top + cardRect.height() * 0.25f
-                val iconRadius = 8f / scaleFactor
-                val iconCenterX = cardRect.left + 18f / scaleFactor
-                val textStartX = cardRect.left + 34f / scaleFactor
-
-                deleteIconDrawable?.let { d ->
-                    d.setBounds(
-                        (iconCenterX - iconRadius).toInt(),
-                        (row1CenterY - iconRadius).toInt(),
-                        (iconCenterX + iconRadius).toInt(),
-                        (row1CenterY + iconRadius).toInt()
-                    )
-                    d.setTint(Color.parseColor("#EF4444"))
-                    d.draw(canvas)
-                }
-
-                actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
-                val textY1 = row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f
-                canvas.drawText("Delete", textStartX, textY1, actionCardDeleteTextPaint)
-
-                // Row 2: Copy
-                val row2CenterY = cardRect.top + cardRect.height() * 0.75f
-                duplicateIconDrawable?.let { d ->
-                    d.setBounds(
-                        (iconCenterX - iconRadius).toInt(),
-                        (row2CenterY - iconRadius).toInt(),
-                        (iconCenterX + iconRadius).toInt(),
-                        (row2CenterY + iconRadius).toInt()
-                    )
-                    d.setTint(Color.parseColor("#475569"))
-                    d.draw(canvas)
-                }
-
-                actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
-                val textY2 = row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f
-                canvas.drawText("Copy", textStartX, textY2, actionCardCopyTextPaint)
-
                 canvas.restore()
             }
         }
+
+        // Screen-space floating Handwriting-to-Text 'Abc' conversion pill
+        drawHandwritingPillOverlay(canvas)
+    }
+
+    private fun drawSelectionChrome(
+        canvas: Canvas,
+        dstRect: RectF,
+        cardRect: RectF,
+        thirdActionLabel: String? = null
+    ) {
+        // 1. Dashed Selection Border
+        selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
+        selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
+        canvas.drawRect(dstRect, selectionDashedBorderPaint)
+
+        // 2. 8 Circular Handle Dots (4 corners + 4 edge centers)
+        val dotRadius = 6.5f / scaleFactor
+        selectionHandleBorderPaint.strokeWidth = 2f / scaleFactor
+        fun drawDot(cx: Float, cy: Float) {
+            canvas.drawCircle(cx, cy, dotRadius, selectionHandleFillPaint)
+            canvas.drawCircle(cx, cy, dotRadius, selectionHandleBorderPaint)
+        }
+        drawDot(dstRect.left, dstRect.top)
+        drawDot(dstRect.right, dstRect.top)
+        drawDot(dstRect.left, dstRect.bottom)
+        drawDot(dstRect.right, dstRect.bottom)
+        drawDot(dstRect.centerX(), dstRect.top)
+        drawDot(dstRect.right, dstRect.centerY())
+        drawDot(dstRect.centerX(), dstRect.bottom)
+        drawDot(dstRect.left, dstRect.centerY())
+
+        // 3. Rotation Stem and Handle
+        val stemLen = 24f / scaleFactor
+        val rotCenter = PointF(dstRect.centerX(), dstRect.top - stemLen)
+        selectionStemPaint.strokeWidth = 2f / scaleFactor
+        canvas.drawLine(dstRect.centerX(), dstRect.top, rotCenter.x, rotCenter.y, selectionStemPaint)
+        val rotRadius = 9.5f / scaleFactor
+        canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleFillPaint)
+        canvas.drawCircle(rotCenter.x, rotCenter.y, rotRadius, selectionHandleBorderPaint)
+        rotateIconDrawable?.let { d ->
+            val iconR = 6f / scaleFactor
+            d.setBounds((rotCenter.x - iconR).toInt(), (rotCenter.y - iconR).toInt(), (rotCenter.x + iconR).toInt(), (rotCenter.y + iconR).toInt())
+            d.setTint(Color.parseColor("#818CF8"))
+            d.draw(canvas)
+        }
+
+        // 4. Floating Action Menu Card (2 or 3 rows)
+        val rows = if (thirdActionLabel != null) 3 else 2
+        val cardRadius = 12f / scaleFactor
+        val shadowRect = RectF(cardRect.left, cardRect.top + 2f / scaleFactor, cardRect.right, cardRect.bottom + 3f / scaleFactor)
+        canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBgPaint)
+        actionCardBorderPaint.strokeWidth = 1f / scaleFactor
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, actionCardBorderPaint)
+
+        val rowH = cardRect.height() / rows
+        actionCardDividerPaint.strokeWidth = 1f / scaleFactor
+        for (r in 1 until rows) {
+            val divY = cardRect.top + rowH * r
+            canvas.drawLine(cardRect.left + 8f / scaleFactor, divY, cardRect.right - 8f / scaleFactor, divY, actionCardDividerPaint)
+        }
+
+        val iconRadius = 8f / scaleFactor
+        val iconCenterX = cardRect.left + 18f / scaleFactor
+        val textStartX = cardRect.left + 34f / scaleFactor
+
+        // Row 1: Delete
+        val row1CenterY = cardRect.top + rowH * 0.5f
+        deleteIconDrawable?.let { d ->
+            d.setBounds((iconCenterX - iconRadius).toInt(), (row1CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row1CenterY + iconRadius).toInt())
+            d.setTint(Color.parseColor("#EF4444"))
+            d.draw(canvas)
+        }
+        actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
+        canvas.drawText("Delete", textStartX, row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+
+        // Row 2: Copy
+        val row2CenterY = cardRect.top + rowH * 1.5f
+        duplicateIconDrawable?.let { d ->
+            d.setBounds((iconCenterX - iconRadius).toInt(), (row2CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row2CenterY + iconRadius).toInt())
+            d.setTint(Color.parseColor("#475569"))
+            d.draw(canvas)
+        }
+        actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
+        canvas.drawText("Copy", textStartX, row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f, actionCardCopyTextPaint)
+
+        // Optional Row 3: Edit / To Text
+        if (thirdActionLabel != null) {
+            val row3CenterY = cardRect.top + rowH * 2.5f
+            actionCardAccentTextPaint.textSize = 11.5f / scaleFactor
+            val badgeText = "Abc"
+            actionCardAccentTextPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(badgeText, iconCenterX, row3CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+            actionCardAccentTextPaint.textAlign = Paint.Align.LEFT
+            actionCardAccentTextPaint.textSize = 12.5f / scaleFactor
+            canvas.drawText(thirdActionLabel, textStartX, row3CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+        }
+    }
+
+    private fun drawHandwritingPillOverlay(canvas: Canvas) {
+        val candidate = pendingHandwritingCandidateText
+        val worldBounds = pendingHandwritingClusterBounds
+        if (!isHandwritingToTextEnabled || candidate.isNullOrBlank() || worldBounds == null || width <= 0 || height <= 0) {
+            handwritingPillScreenRect.setEmpty()
+            return
+        }
+
+        val screenBounds = RectF()
+        worldMatrix.mapRect(screenBounds, worldBounds)
+
+        val d = resources.displayMetrics.density.coerceAtLeast(1f)
+        val snippet = if (candidate.length > 22) candidate.take(21) + "..." else candidate
+        val badgeText = "Abc"
+        val previewText = snippet
+
+        handwritingPillBadgeTextPaint.textSize = 12f * d
+        handwritingPillPreviewTextPaint.textSize = 12.5f * d
+        val badgeW = handwritingPillBadgeTextPaint.measureText(badgeText) + 16f * d
+        val previewW = handwritingPillPreviewTextPaint.measureText(previewText)
+        val pillW = (badgeW + previewW + 26f * d).coerceAtLeast(96f * d)
+        val pillH = 34f * d
+
+        var pillLeft = screenBounds.centerX() - pillW / 2f
+        var pillTop = screenBounds.bottom + 12f * d
+        if (pillTop + pillH > height - 16f * d) {
+            pillTop = (screenBounds.top - pillH - 12f * d).coerceAtLeast(12f * d)
+        }
+        pillLeft = pillLeft.coerceIn(12f * d, max(12f * d, width - pillW - 12f * d))
+        pillTop = pillTop.coerceIn(12f * d, max(12f * d, height - pillH - 12f * d))
+
+        handwritingPillScreenRect.set(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH)
+        val r = pillH / 2f
+        canvas.drawRoundRect(handwritingPillScreenRect, r, r, handwritingPillBgPaint)
+        handwritingPillBorderPaint.strokeWidth = 1.5f * d
+        canvas.drawRoundRect(handwritingPillScreenRect, r, r, handwritingPillBorderPaint)
+
+        val badgeRect = RectF(pillLeft + 5f * d, pillTop + 5f * d, pillLeft + 5f * d + badgeW, pillTop + pillH - 5f * d)
+        canvas.drawRoundRect(badgeRect, badgeRect.height() / 2f, badgeRect.height() / 2f, handwritingPillBadgePaint)
+        val badgeCenterY = badgeRect.centerY() - (handwritingPillBadgeTextPaint.descent() + handwritingPillBadgeTextPaint.ascent()) / 2f
+        canvas.drawText(badgeText, badgeRect.left + 8f * d, badgeCenterY, handwritingPillBadgeTextPaint)
+
+        val prevCenterY = handwritingPillScreenRect.centerY() - (handwritingPillPreviewTextPaint.descent() + handwritingPillPreviewTextPaint.ascent()) / 2f
+        canvas.drawText(previewText, badgeRect.right + 8f * d, prevCenterY, handwritingPillPreviewTextPaint)
     }
 
     private fun drawLaserTrail(canvas: Canvas) {
@@ -2790,6 +3062,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     // Public Canvas API
     fun undo() {
         if (undoStack.isEmpty()) return
+        clearPendingHandwriting()
         val action = undoStack.removeAt(undoStack.size - 1)
         redoStack.add(action)
 
@@ -2823,19 +3096,53 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 selectedImage = action.image
                 action.image.isSelected = true
             }
+            is CanvasAction.AddText -> {
+                texts.remove(action.textItem)
+                if (selectedText == action.textItem) selectedText = null
+            }
+            is CanvasAction.RemoveText -> {
+                texts.add(action.textItem)
+                selectedText?.isSelected = false
+                action.textItem.isSelected = true
+                selectedText = action.textItem
+            }
+            is CanvasAction.TransformText -> {
+                action.textItem.x = action.oldX
+                action.textItem.y = action.oldY
+                action.textItem.width = action.oldW
+                action.textItem.height = action.oldH
+                action.textItem.fontSize = action.oldFontSize
+                action.textItem.rotation = action.oldRot
+                selectedText?.isSelected = false
+                selectedText = action.textItem
+                action.textItem.isSelected = true
+            }
+            is CanvasAction.EditTextContent -> {
+                action.textItem.text = action.oldText
+                action.textItem.width = action.oldW
+                action.textItem.height = action.oldH
+            }
+            is CanvasAction.ConvertStrokesToText -> {
+                texts.remove(action.addedText)
+                if (selectedText == action.addedText) selectedText = null
+                strokes.addAll(action.removedStrokes)
+            }
             is CanvasAction.ClearAll -> {
                 strokes.addAll(action.strokes)
                 images.addAll(action.images)
+                texts.addAll(action.texts)
             }
             is CanvasAction.AddStrokesAndImages -> {
                 strokes.removeAll(action.strokes.toSet())
                 images.removeAll(action.images.toSet())
+                texts.removeAll(action.texts.toSet())
                 activeSelectionGroup = null
             }
             is CanvasAction.RemoveStrokesAndImages -> {
                 strokes.addAll(action.strokes)
                 images.addAll(action.images)
-                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList())
+                texts.addAll(action.texts)
+                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList(), action.texts.toMutableList())
                 grp.calculateBounds()
                 activeSelectionGroup = grp
             }
@@ -2850,6 +3157,15 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     state.image.height = state.height
                     state.image.rotation = state.rotation
                 }
+                for (state in action.oldTexts) {
+                    state.textItem.text = state.text
+                    state.textItem.x = state.x
+                    state.textItem.y = state.y
+                    state.textItem.width = state.width
+                    state.textItem.height = state.height
+                    state.textItem.fontSize = state.fontSize
+                    state.textItem.rotation = state.rotation
+                }
                 activeSelectionGroup?.calculateBounds()
             }
         }
@@ -2858,6 +3174,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     fun redo() {
         if (redoStack.isEmpty()) return
+        clearPendingHandwriting()
         val action = redoStack.removeAt(redoStack.size - 1)
         undoStack.add(action)
 
@@ -2891,16 +3208,48 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 selectedImage = action.image
                 action.image.isSelected = true
             }
+            is CanvasAction.AddText -> {
+                texts.add(action.textItem)
+                selectedText?.isSelected = false
+                action.textItem.isSelected = true
+                selectedText = action.textItem
+            }
+            is CanvasAction.RemoveText -> {
+                texts.remove(action.textItem)
+                if (selectedText == action.textItem) selectedText = null
+            }
+            is CanvasAction.TransformText -> {
+                action.textItem.x = action.newX
+                action.textItem.y = action.newY
+                action.textItem.width = action.newW
+                action.textItem.height = action.newH
+                action.textItem.fontSize = action.newFontSize
+                action.textItem.rotation = action.newRot
+                selectedText?.isSelected = false
+                selectedText = action.textItem
+                action.textItem.isSelected = true
+            }
+            is CanvasAction.EditTextContent -> {
+                action.textItem.text = action.newText
+                action.textItem.width = action.newW
+                action.textItem.height = action.newH
+            }
+            is CanvasAction.ConvertStrokesToText -> {
+                strokes.removeAll(action.removedStrokes.toSet())
+                texts.add(action.addedText)
+            }
             is CanvasAction.AddStrokesAndImages -> {
                 strokes.addAll(action.strokes)
                 images.addAll(action.images)
-                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList())
+                texts.addAll(action.texts)
+                val grp = WhiteboardSelectionGroup(action.strokes.toMutableList(), action.images.toMutableList(), action.texts.toMutableList())
                 grp.calculateBounds()
                 activeSelectionGroup = grp
             }
             is CanvasAction.RemoveStrokesAndImages -> {
                 strokes.removeAll(action.strokes.toSet())
                 images.removeAll(action.images.toSet())
+                texts.removeAll(action.texts.toSet())
                 activeSelectionGroup = null
             }
             is CanvasAction.TransformGroup -> {
@@ -2914,12 +3263,23 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     state.image.height = state.height
                     state.image.rotation = state.rotation
                 }
+                for (state in action.newTexts) {
+                    state.textItem.text = state.text
+                    state.textItem.x = state.x
+                    state.textItem.y = state.y
+                    state.textItem.width = state.width
+                    state.textItem.height = state.height
+                    state.textItem.fontSize = state.fontSize
+                    state.textItem.rotation = state.rotation
+                }
                 activeSelectionGroup?.calculateBounds()
             }
             is CanvasAction.ClearAll -> {
                 strokes.clear()
                 images.clear()
+                texts.clear()
                 selectedImage = null
+                selectedText = null
                 activeSelectionGroup = null
             }
         }
@@ -2927,16 +3287,21 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     }
 
     fun clearCanvas() {
-        if (strokes.isEmpty() && images.isEmpty()) return
+        clearPendingHandwriting()
+        if (strokes.isEmpty() && images.isEmpty() && texts.isEmpty()) return
         val savedStrokes = strokes.toList()
         val savedImages = images.toList()
-        undoStack.add(CanvasAction.ClearAll(savedStrokes, savedImages))
+        val savedTexts = texts.toList()
+        undoStack.add(CanvasAction.ClearAll(savedStrokes, savedImages, savedTexts))
         redoStack.clear()
 
         strokes.clear()
         images.clear()
+        texts.clear()
         selectedImage?.isSelected = false
         selectedImage = null
+        selectedText?.isSelected = false
+        selectedText = null
         activeSelectionGroup = null
         invalidate()
     }
@@ -2945,6 +3310,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         activeSelectionGroup = null
         selectedImage?.isSelected = false
         selectedImage = null
+        selectedText?.isSelected = false
+        selectedText = null
         invalidate()
     }
 
