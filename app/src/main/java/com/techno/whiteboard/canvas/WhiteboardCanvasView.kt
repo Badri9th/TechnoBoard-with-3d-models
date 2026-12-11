@@ -371,6 +371,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     var isCircleToSelectEnabled: Boolean = true
     var isScribbleToEraseEnabled: Boolean = true
     var isTwoFingerTapUndoEnabled: Boolean = true
+    var isThreeFingerGesturesEnabled: Boolean = true
     var isSmoothInkEnabled: Boolean = true
     var isShapeRecognitionEnabled: Boolean = true
     var isHandwritingToTextEnabled: Boolean = true
@@ -393,6 +394,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private var secondFingerDownY: Float = 0f
     private var twoFingerTapCandidate: Boolean = false
     private var maxPointerCountInGesture: Int = 0
+
+    // Three-finger swipe gesture state (Swipe Left = Undo, Right = Redo, Down = Clear)
+    private var threeFingerSwipeActive: Boolean = false
+    private var threeFingerSwipeConsumed: Boolean = false
+    private var threeFingerStartX: Float = 0f
+    private var threeFingerStartY: Float = 0f
 
     // Tracks which active eraser pointers are palm-driven and their effective eraser radius (in world coords)
     private val activePalmPointers = mutableMapOf<Int, Float>()
@@ -860,6 +867,64 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             } else if (event.pointerCount > 2) {
                 twoFingerTapCandidate = false
             }
+
+            if (isThreeFingerGesturesEnabled && event.pointerCount == 3 && !hasStylus && !hasPalm) {
+                activeStrokes.clear()
+                activeEraserPoints.clear()
+                cancelHoldCheck()
+                twoFingerTapCandidate = false
+                threeFingerSwipeActive = true
+                threeFingerSwipeConsumed = false
+                threeFingerStartX = (event.getX(0) + event.getX(1) + event.getX(2)) / 3f
+                threeFingerStartY = (event.getY(0) + event.getY(1) + event.getY(2)) / 3f
+                invalidate()
+                return true
+            }
+        }
+
+        if (threeFingerSwipeActive) {
+            if (action == MotionEvent.ACTION_MOVE && event.pointerCount >= 3 && !threeFingerSwipeConsumed) {
+                val cx = (event.getX(0) + event.getX(1) + event.getX(2)) / 3f
+                val cy = (event.getY(0) + event.getY(1) + event.getY(2)) / 3f
+                val dx = cx - threeFingerStartX
+                val dy = cy - threeFingerStartY
+                val horizThresh = 55f * density
+                val vertThresh = 70f * density
+
+                when {
+                    dx <= -horizThresh && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f -> {
+                        threeFingerSwipeConsumed = true
+                        if (undoStack.isNotEmpty()) {
+                            undo()
+                            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            Toast.makeText(context, "Undo", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    dx >= horizThresh && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f -> {
+                        threeFingerSwipeConsumed = true
+                        if (redoStack.isNotEmpty()) {
+                            redo()
+                            performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            Toast.makeText(context, "Redo", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    dy >= vertThresh && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.35f -> {
+                        threeFingerSwipeConsumed = true
+                        if (strokes.isNotEmpty() || images.isNotEmpty() || texts.isNotEmpty()) {
+                            clearCanvas()
+                            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            Toast.makeText(context, "Canvas cleared", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                return true
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                threeFingerSwipeActive = false
+                threeFingerSwipeConsumed = false
+                return true
+            } else if (event.pointerCount >= 3) {
+                return true
+            }
         }
 
         if (twoFingerTapCandidate && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
@@ -1224,8 +1289,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Did user tap inside a text item? (topmost first)
-        val hitText = texts.lastOrNull { it.contains(worldPt.x, worldPt.y) }
+        // 2. Did user tap inside a text or image item? (Skip selection grab when explicitly drawing a Shape/Connector)
+        val allowObjectSelect = effectiveTool != ToolType.SHAPE
+        val hitText = if (allowObjectSelect) texts.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitText != null) {
             selectedImage?.isSelected = false
             selectedImage = null
@@ -1259,7 +1325,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
 
         // 2B. Did user tap inside an image? (searches from topmost down to bottom)
-        val hitImg = images.lastOrNull { it.contains(worldPt.x, worldPt.y) }
+        val hitImg = if (allowObjectSelect) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitImg != null) {
             selectedText?.isSelected = false
             selectedText = null
@@ -1490,6 +1556,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.x = orig.x + dx
                 target.y = orig.y + dy
             }
+            updateGroupBoundConnectors(activeSelectionGroup!!)
             invalidate()
             return
         } else if (groupTouchMode == ImageTouchMode.DRAG_ROTATE && activeSelectionGroup != null) {
@@ -1520,6 +1587,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.rotation = orig.rotation
                 target.rotateAround(deltaRot, initialGroupPos.x, initialGroupPos.y)
             }
+            updateGroupBoundConnectors(activeSelectionGroup!!)
             invalidate()
             return
         } else if (groupTouchMode == ImageTouchMode.DRAG_RESIZE && activeSelectionGroup != null) {
@@ -1562,7 +1630,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 target.fontSize = orig.fontSize
                 target.scale(scaleFactorW, scaleFactorH, worldAnchor.x, worldAnchor.y)
             }
-
+            updateGroupBoundConnectors(activeSelectionGroup!!)
             invalidate()
             return
         }
@@ -1571,6 +1639,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val currentPt = screenToWorld(event.x, event.y)
             selectedText?.x = initialTextPos.x + (currentPt.x - textDragStartWorld.x)
             selectedText?.y = initialTextPos.y + (currentPt.y - textDragStartWorld.y)
+            ConnectorHelper.updateConnectorsForTarget(selectedText!!.id, selectedText!!.getDstRect(), strokes)
             invalidate()
             return
         } else if (textTouchMode == ImageTouchMode.DRAG_ROTATE && selectedText != null) {
@@ -1590,6 +1659,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             selectedText!!.x = resized.centerX
             selectedText!!.y = resized.centerY
             selectedText!!.fontSize = (initialTextFontSize * scaleFactorAvg).coerceIn(14f, 220f)
+            ConnectorHelper.updateConnectorsForTarget(selectedText!!.id, selectedText!!.getDstRect(), strokes)
             invalidate()
             return
         }
@@ -1598,6 +1668,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val currentPt = screenToWorld(event.x, event.y)
             selectedImage?.x = initialImagePos.x + (currentPt.x - imageDragStartWorld.x)
             selectedImage?.y = initialImagePos.y + (currentPt.y - imageDragStartWorld.y)
+            ConnectorHelper.updateConnectorsForTarget(selectedImage!!.id, selectedImage!!.getDstRect(), strokes)
             invalidate()
             return
         } else if (imageTouchMode == ImageTouchMode.DRAG_ROTATE && selectedImage != null) {
@@ -1615,6 +1686,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             selectedImage!!.height = resized.height
             selectedImage!!.x = resized.centerX
             selectedImage!!.y = resized.centerY
+            ConnectorHelper.updateConnectorsForTarget(selectedImage!!.id, selectedImage!!.getDstRect(), strokes)
             invalidate()
             return
         }
@@ -1853,8 +1925,18 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Shape Recognition (Draw & Hold ~0.4s): chevron on existing line OR standalone geometric shapes
+        // 2. Shape Recognition (Draw & Hold ~0.4s): chevron on line/arc, table divider, or standalone shape
         if (isShapeRecognitionEnabled) {
+            val tableMatch = ShapeRecognizer.tryRecognizeTableDivider(stroke.points, strokes, scaleFactor)
+            if (tableMatch != null) {
+                activeStrokes.remove(pId)
+                cancelHoldCheck()
+                applyTableDividerMatch(tableMatch)
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                invalidate()
+                return
+            }
+
             val chevronMatch = ShapeRecognizer.tryRecognizeChevronOnLine(stroke.points, strokes, scaleFactor)
             if (chevronMatch != null) {
                 activeStrokes.remove(pId)
@@ -1871,8 +1953,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 stroke.shapeType = recognized.shapeType
                 stroke.startPoint = recognized.startPoint
                 stroke.endPoint = recognized.endPoint
+                stroke.curveSign = recognized.curveSign
                 stroke.points.clear()
                 stroke.invalidateCache()
+                if (ConnectorHelper.isConnector(stroke)) {
+                    ConnectorHelper.bindConnectorEndpoints(stroke, strokes, texts, images, 38f / scaleFactor)
+                }
                 snappedShapePointerId = pId
                 holdPointerId = -1
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -1927,6 +2013,43 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
     }
 
+    private fun updateGroupBoundConnectors(grp: WhiteboardSelectionGroup) {
+        val movingStrokeIds = grp.strokes.map { it.id }.toSet()
+        for (s in grp.strokes) {
+            if (ConnectorHelper.isConnectableNode(s)) {
+                ConnectorHelper.getRawShapeBounds(s)?.let { rect ->
+                    ConnectorHelper.updateConnectorsForTarget(s.id, rect, strokes, movingStrokeIds)
+                }
+            }
+        }
+        for (img in grp.images) {
+            ConnectorHelper.updateConnectorsForTarget(img.id, img.getDstRect(), strokes, movingStrokeIds)
+        }
+        for (txt in grp.texts) {
+            ConnectorHelper.updateConnectorsForTarget(txt.id, txt.getDstRect(), strokes, movingStrokeIds)
+        }
+    }
+
+    private fun applyTableDividerMatch(match: TableDividerMatch) {
+        val target = match.targetTable
+        val updated = match.updatedTable
+        val idx = strokes.indexOf(target)
+        if (idx >= 0) {
+            strokes[idx] = updated
+        } else {
+            strokes.add(updated)
+        }
+        activeSelectionGroup?.strokes?.let { grpStrokes ->
+            val gIdx = grpStrokes.indexOf(target)
+            if (gIdx >= 0) {
+                grpStrokes[gIdx] = updated
+                activeSelectionGroup?.calculateBounds()
+            }
+        }
+        undoStack.add(CanvasAction.ReplaceStrokes(listOf(target), listOf(updated)))
+        redoStack.clear()
+    }
+
     private fun applyAttachedArrowMatch(match: AttachedArrowMatch) {
         val target = match.targetStroke
         val arrowStroke = DrawingStroke(
@@ -1936,8 +2059,10 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             penStyle = target.penStyle,
             shapeType = match.resultShapeType,
             startPoint = match.newStartPoint,
-            endPoint = match.newEndPoint
+            endPoint = match.newEndPoint,
+            curveSign = match.curveSign
         )
+        ConnectorHelper.bindConnectorEndpoints(arrowStroke, strokes, texts, images, 38f / scaleFactor)
         val idx = strokes.indexOf(target)
         if (idx >= 0) {
             strokes[idx] = arrowStroke
@@ -2029,6 +2154,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
 
         if (isShapeRecognitionEnabled && stroke.toolType == ToolType.PEN && stroke.shapeType == ShapeType.NONE) {
+            val tableMatch = ShapeRecognizer.tryRecognizeTableDivider(stroke.points, strokes, scaleFactor)
+            if (tableMatch != null) {
+                applyTableDividerMatch(tableMatch)
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                invalidate()
+                return
+            }
+
             val chevronMatch = ShapeRecognizer.tryRecognizeChevronOnLine(stroke.points, strokes, scaleFactor)
             if (chevronMatch != null) {
                 applyAttachedArrowMatch(chevronMatch)
@@ -2036,6 +2169,10 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 invalidate()
                 return
             }
+        }
+
+        if (ConnectorHelper.isConnector(stroke)) {
+            ConnectorHelper.bindConnectorEndpoints(stroke, strokes, texts, images, 38f / scaleFactor)
         }
 
         if (isSmoothInkEnabled && (stroke.toolType == ToolType.PEN || stroke.toolType == ToolType.HIGHLIGHTER)) {
@@ -3228,6 +3365,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 activeSelectionGroup?.calculateBounds()
             }
         }
+        ConnectorHelper.syncAllConnectors(strokes, texts, images)
         invalidate()
     }
 
@@ -3342,6 +3480,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 activeSelectionGroup = null
             }
         }
+        ConnectorHelper.syncAllConnectors(strokes, texts, images)
         invalidate()
     }
 

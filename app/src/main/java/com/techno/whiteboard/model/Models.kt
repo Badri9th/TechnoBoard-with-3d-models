@@ -66,7 +66,8 @@ enum class ShapeType {
     PYRAMID,
     // Math & Charts
     COORDINATE_AXES,
-    NUMBER_LINE
+    NUMBER_LINE,
+    TABLE
 }
 
 enum class TemplateType {
@@ -115,7 +116,12 @@ data class DrawingStroke(
     var startPoint: DrawingPoint? = null,
     var endPoint: DrawingPoint? = null,
     var isFilled: Boolean = false,
-    var fillColor: Int = Color.TRANSPARENT
+    var fillColor: Int = Color.TRANSPARENT,
+    var curveSign: Float = 1f,
+    val tableColSplits: MutableList<Float> = mutableListOf(),
+    val tableRowSplits: MutableList<Float> = mutableListOf(),
+    var startConnectedTargetId: String? = null,
+    var endConnectedTargetId: String? = null
 ) {
     @Transient
     private var cachedPath: Path? = null
@@ -379,7 +385,7 @@ data class DrawingStroke(
                 val dist = sqrt(dx * dx + dy * dy)
                 val perpX = -dy / max(1f, dist)
                 val perpY = dx / max(1f, dist)
-                val ctrlDist = dist * 0.28f
+                val ctrlDist = dist * 0.28f * curveSign
                 val ctrlX = midX + perpX * ctrlDist
                 val ctrlY = midY + perpY * ctrlDist
                 path.moveTo(start.x, start.y)
@@ -509,6 +515,19 @@ data class DrawingStroke(
                     path.moveTo(x, midY - tickLen)
                     path.lineTo(x, midY + tickLen)
                     x += step
+                }
+            }
+            ShapeType.TABLE -> {
+                path.addRect(left, top, right, bottom, Path.Direction.CW)
+                for (frac in tableColSplits) {
+                    val colX = left + w * frac.coerceIn(0.05f, 0.95f)
+                    path.moveTo(colX, top)
+                    path.lineTo(colX, bottom)
+                }
+                for (frac in tableRowSplits) {
+                    val rowY = top + h * frac.coerceIn(0.05f, 0.95f)
+                    path.moveTo(left, rowY)
+                    path.lineTo(right, rowY)
                 }
             }
             else -> {}
@@ -684,7 +703,12 @@ data class DrawingStroke(
             startPoint = newStart,
             endPoint = newEnd,
             isFilled = isFilled,
-            fillColor = fillColor
+            fillColor = fillColor,
+            curveSign = curveSign,
+            tableColSplits = tableColSplits.toMutableList(),
+            tableRowSplits = tableRowSplits.toMutableList(),
+            startConnectedTargetId = startConnectedTargetId,
+            endConnectedTargetId = endConnectedTargetId
         )
     }
 
@@ -700,6 +724,13 @@ data class DrawingStroke(
         shapeType = other.shapeType
         isFilled = other.isFilled
         fillColor = other.fillColor
+        curveSign = other.curveSign
+        tableColSplits.clear()
+        tableColSplits.addAll(other.tableColSplits)
+        tableRowSplits.clear()
+        tableRowSplits.addAll(other.tableRowSplits)
+        startConnectedTargetId = other.startConnectedTargetId
+        endConnectedTargetId = other.endConnectedTargetId
         invalidateCache()
     }
 }

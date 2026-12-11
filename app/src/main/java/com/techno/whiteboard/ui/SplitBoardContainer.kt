@@ -607,12 +607,14 @@ class SplitBoardContainer @JvmOverloads constructor(
         smoothInk: Boolean,
         shapeRecognition: Boolean,
         handwritingToText: Boolean,
-        autoConvertText: Boolean
+        autoConvertText: Boolean,
+        threeFingerGestures: Boolean = true
     ) {
         for (zone in zoneContainers) {
             zone.canvas.isCircleToSelectEnabled = circleToSelect
             zone.canvas.isScribbleToEraseEnabled = scribbleToErase
             zone.canvas.isTwoFingerTapUndoEnabled = twoFingerUndo
+            zone.canvas.isThreeFingerGesturesEnabled = threeFingerGestures
             zone.canvas.isSmoothInkEnabled = smoothInk
             zone.canvas.isShapeRecognitionEnabled = shapeRecognition
             zone.canvas.isHandwritingToTextEnabled = handwritingToText

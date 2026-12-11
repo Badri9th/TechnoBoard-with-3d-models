@@ -414,7 +414,8 @@ class MainActivity : AppCompatActivity() {
             smoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true),
             shapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true),
             handwritingToText = handwritingEnabled,
-            autoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
+            autoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false),
+            threeFingerGestures = prefs.getBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, true)
         )
         splitBoardContainer.setOnEditTextRequestedListener { textItem, canvas ->
             showEditTextDialog(textItem, canvas)
@@ -1968,6 +1969,7 @@ class MainActivity : AppCompatActivity() {
         var curCircleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true)
         var curScribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true)
         var curTwoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true)
+        var curThreeFingerGestures = prefs.getBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, true)
         var curSmoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true)
         var curShapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true)
         var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
@@ -2517,6 +2519,7 @@ class MainActivity : AppCompatActivity() {
         val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
         val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
         val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
+        val swThreeFingerGestures = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swThreeFingerGestures)
         val swSmoothInk = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swSmoothInk)
         val tvCurrentAppVersion = dialog.findViewById<TextView>(R.id.tvCurrentAppVersion)
         val tvSettingsUpdateStatus = dialog.findViewById<TextView>(R.id.tvSettingsUpdateStatus)
@@ -2641,6 +2644,7 @@ class MainActivity : AppCompatActivity() {
             swCircleToSelect?.isChecked = curCircleToSelect
             swScribbleToErase?.isChecked = curScribbleToErase
             swTwoFingerUndo?.isChecked = curTwoFingerUndo
+            swThreeFingerGestures?.isChecked = curThreeFingerGestures
             swSmoothInk?.isChecked = curSmoothInk
             swShapeRecognition?.isChecked = curShapeRecognition
             swHandwritingToText?.isChecked = curHandwritingToText
@@ -2732,6 +2736,7 @@ class MainActivity : AppCompatActivity() {
         swCircleToSelect?.setOnCheckedChangeListener { _, isChecked -> curCircleToSelect = isChecked }
         swScribbleToErase?.setOnCheckedChangeListener { _, isChecked -> curScribbleToErase = isChecked }
         swTwoFingerUndo?.setOnCheckedChangeListener { _, isChecked -> curTwoFingerUndo = isChecked }
+        swThreeFingerGestures?.setOnCheckedChangeListener { _, isChecked -> curThreeFingerGestures = isChecked }
         swSmoothInk?.setOnCheckedChangeListener { _, isChecked -> curSmoothInk = isChecked }
         swShapeRecognition?.setOnCheckedChangeListener { _, isChecked -> curShapeRecognition = isChecked }
         swHandwritingToText?.setOnCheckedChangeListener { _, isChecked ->
@@ -2901,6 +2906,7 @@ class MainActivity : AppCompatActivity() {
             curCircleToSelect = true
             curScribbleToErase = true
             curTwoFingerUndo = true
+            curThreeFingerGestures = true
             curSmoothInk = true
             curShapeRecognition = true
             curHandwritingToText = true
@@ -2958,6 +2964,7 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, curCircleToSelect)
                 .putBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, curScribbleToErase)
                 .putBoolean(KEY_STYLUS_TWO_FINGER_UNDO, curTwoFingerUndo)
+                .putBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, curThreeFingerGestures)
                 .putBoolean(KEY_STYLUS_SMOOTH_INK, curSmoothInk)
                 .putBoolean(KEY_RECOG_SHAPE_SNAP, curShapeRecognition)
                 .putBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, curHandwritingToText)
@@ -3005,7 +3012,8 @@ class MainActivity : AppCompatActivity() {
                 smoothInk = curSmoothInk,
                 shapeRecognition = curShapeRecognition,
                 handwritingToText = curHandwritingToText,
-                autoConvertText = curAutoConvertText
+                autoConvertText = curAutoConvertText,
+                threeFingerGestures = curThreeFingerGestures
             )
 
             for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
@@ -4821,6 +4829,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_STYLUS_CIRCLE_TO_SELECT = "stylus_circle_to_select_enabled"
         const val KEY_STYLUS_SCRIBBLE_TO_ERASE = "stylus_scribble_to_erase_enabled"
         const val KEY_STYLUS_TWO_FINGER_UNDO = "stylus_two_finger_undo_enabled"
+        const val KEY_STYLUS_THREE_FINGER_GESTURES = "stylus_three_finger_gestures_enabled"
         const val KEY_STYLUS_SMOOTH_INK = "stylus_smooth_ink_enabled"
         const val KEY_RECOG_SHAPE_SNAP = "recog_shape_snap_enabled"
         const val KEY_RECOG_HANDWRITING_TO_TEXT = "recog_handwriting_to_text_enabled"

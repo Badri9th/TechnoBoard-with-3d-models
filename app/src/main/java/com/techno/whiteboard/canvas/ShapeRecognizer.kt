@@ -19,14 +19,21 @@ import kotlin.math.sqrt
 data class RecognizedShape(
     val shapeType: ShapeType,
     val startPoint: DrawingPoint,
-    val endPoint: DrawingPoint
+    val endPoint: DrawingPoint,
+    val curveSign: Float = 1f
 )
 
 data class AttachedArrowMatch(
     val targetStroke: DrawingStroke,
     val newStartPoint: DrawingPoint,
     val newEndPoint: DrawingPoint,
-    val resultShapeType: ShapeType
+    val resultShapeType: ShapeType,
+    val curveSign: Float = 1f
+)
+
+data class TableDividerMatch(
+    val targetTable: DrawingStroke,
+    val updatedTable: DrawingStroke
 )
 
 /**
@@ -67,6 +74,7 @@ object ShapeRecognizer {
 
         if (!isClosedLoop) {
             tryRecognizeArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
+            tryRecognizeCurvedArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
             tryRecognizeLine(rawPoints, first, last, totalLen, scaleFactor)?.let { return it }
             return null
         }
@@ -246,6 +254,78 @@ object ShapeRecognizer {
         return RecognizedShape(ShapeType.ARROW, first, snappedApex)
     }
 
+    private fun tryRecognizeCurvedArrow(
+        pts: List<DrawingPoint>,
+        first: DrawingPoint,
+        last: DrawingPoint,
+        diag: Float,
+        scaleFactor: Float
+    ): RecognizedShape? {
+        if (pts.size < 6) return null
+        // Pick candidate apex (point maximizing shaft bend + terminal hook, not closing back to first)
+        var maxDist = 0f
+        var apexIdx = -1
+        for (i in 2 until pts.size - 1) {
+            val d = hypot(pts[i].x - first.x, pts[i].y - first.y)
+            if (d > maxDist) {
+                maxDist = d
+                apexIdx = i
+            }
+        }
+        if (apexIdx < 2 || apexIdx >= pts.size - 1) return null
+        val apex = pts[apexIdx]
+        val chordLen = maxDist
+        if (chordLen < max(45f / scaleFactor, 36f)) return null
+
+        val shaftPts = pts.subList(0, apexIdx + 1)
+        val arcLen = StylusGestureDetector.computePathLength(shaftPts)
+        val chordArcRatio = chordLen / max(1f, arcLen)
+        // Curved arc bends smoothly away from straight chord (between ~0.65 and ~0.95)
+        if (chordArcRatio !in 0.65f..0.95f) return null
+
+        val curveSign = detectArcCurveSign(shaftPts, first, apex, chordLen, scaleFactor) ?: return null
+
+        val tailPts = pts.subList(apexIdx, pts.size)
+        val tailLen = StylusGestureDetector.computePathLength(tailPts)
+        if (tailLen < max(12f / scaleFactor, chordLen * 0.06f) || tailLen > chordLen * 0.75f) return null
+        val maxTailSpread = tailPts.maxOf { hypot(it.x - apex.x, it.y - apex.y) }
+        if (maxTailSpread > min(chordLen * 0.52f, max(diag * 0.55f, 110f / scaleFactor))) return null
+        if (hypot(last.x - first.x, last.y - first.y) < chordLen * 0.35f) return null
+
+        return RecognizedShape(ShapeType.CURVED_ARROW, first, apex, curveSign = curveSign)
+    }
+
+    /**
+     * Checks that [arcPts] from [start] to [end] bows consistently onto one side of the chord
+     * (distinguishing an arc from a zig-zag or straight line) and returns the perpendicular
+     * sign matching `Models.kt`'s `ShapeType.CURVED_ARROW` control offset (`+1f` or `-1f`).
+     */
+    private fun detectArcCurveSign(
+        arcPts: List<DrawingPoint>,
+        start: DrawingPoint,
+        end: DrawingPoint,
+        chordLen: Float,
+        scaleFactor: Float
+    ): Float? {
+        val dx = end.x - start.x
+        val dy = end.y - start.y
+        val perpX = -dy / max(1f, chordLen)
+        val perpY = dx / max(1f, chordLen)
+
+        var maxPos = 0f
+        var maxNeg = 0f
+        for (p in arcPts) {
+            val signedOffset = (p.x - start.x) * perpX + (p.y - start.y) * perpY
+            if (signedOffset > maxPos) maxPos = signedOffset
+            if (-signedOffset > maxNeg) maxNeg = -signedOffset
+        }
+        val dom = max(maxPos, maxNeg)
+        val minor = min(maxPos, maxNeg)
+        if (dom < max(14f / scaleFactor, chordLen * 0.10f)) return null
+        if (minor > dom * 0.35f) return null
+        return if (maxPos >= maxNeg) 1f else -1f
+    }
+
     /**
      * Detects a standalone chevron (`>`, `<`, `^`, `v`) drawn near an endpoint of an existing
      * straight line (or opposite end of an arrow) so two-stroke `----` + `>` cleanly converts
@@ -306,7 +386,8 @@ object ShapeRecognizer {
         var bestDist = Float.MAX_VALUE
 
         for (candidate in existingStrokes) {
-            val (lineStart, lineEnd) = extractLineEndpoints(candidate) ?: continue
+            val extracted = extractLineOrArcEndpoints(candidate, scaleFactor) ?: continue
+            val (lineStart, lineEnd, detectedCurveSign) = extracted
             val shaftLen = hypot(lineEnd.x - lineStart.x, lineEnd.y - lineStart.y)
             if (shaftLen < max(36f / scaleFactor, diag * 0.75f)) continue
 
@@ -322,47 +403,139 @@ object ShapeRecognizer {
             val outX = (tipAnchor.x - tailAnchor.x) / shaftLen
             val outY = (tipAnchor.y - tailAnchor.y) / shaftLen
 
-            // Both wings must sweep backward from outward line direction and flank opposite sides of shaft
+            // Both wings must sweep backward from outward line/tangent direction
             val dot1 = w1x * outX + w1y * outY
             val dot2 = w2x * outX + w2y * outY
-            if (dot1 > -0.10f || dot2 > -0.10f) continue
+            if (dot1 > 0.15f || dot2 > 0.15f) continue
+            if (dot1 > -0.10f && dot2 > -0.10f) continue
 
             val cross1 = outX * w1y - outY * w1x
             val cross2 = outX * w2y - outY * w2x
-            if (cross1 * cross2 > 0.05f) continue
+            if (cross1 * cross2 > 0.10f) continue
 
-            val resultType = if (candidate.shapeType == ShapeType.ARROW && !matchNearEnd) {
-                ShapeType.DOUBLE_ARROW
-            } else {
-                ShapeType.ARROW
+            val resultType = when {
+                detectedCurveSign != null -> ShapeType.CURVED_ARROW
+                candidate.shapeType == ShapeType.ARROW && !matchNearEnd -> ShapeType.DOUBLE_ARROW
+                else -> ShapeType.ARROW
             }
+            val finalCurveSign = detectedCurveSign?.let { if (matchNearEnd) it else -it } ?: 1f
 
             bestDist = nearDist
             bestMatch = AttachedArrowMatch(
                 targetStroke = candidate,
                 newStartPoint = DrawingPoint(tailAnchor.x, tailAnchor.y),
                 newEndPoint = DrawingPoint(tipAnchor.x, tipAnchor.y),
-                resultShapeType = resultType
+                resultShapeType = resultType,
+                curveSign = finalCurveSign
             )
         }
 
         return bestMatch
     }
 
-    private fun extractLineEndpoints(stroke: DrawingStroke): Pair<DrawingPoint, DrawingPoint>? {
+    /**
+     * Detects when the user draws a vertical or horizontal dividing stroke inside an existing
+     * rectangle / rounded-rectangle / square / table on canvas, snapping it cleanly into columns/rows.
+     */
+    fun tryRecognizeTableDivider(
+        linePts: List<DrawingPoint>,
+        existingStrokes: List<DrawingStroke>,
+        scaleFactor: Float
+    ): TableDividerMatch? {
+        if (linePts.size < 2 || existingStrokes.isEmpty()) return null
+        val first = linePts.first()
+        val last = linePts.last()
+        val dx = abs(last.x - first.x)
+        val dy = abs(last.y - first.y)
+        val chord = hypot(dx, dy)
+        val totalLen = StylusGestureDetector.computePathLength(linePts)
+        if (chord < max(28f / scaleFactor, 24f) || chord / max(1f, totalLen) < 0.84f) return null
+        if (maxPerpendicularDeviation(linePts, first, last) > max(20f / scaleFactor, chord * 0.10f)) return null
+
+        val isVertical = dy >= dx * 2.2f
+        val isHorizontal = dx >= dy * 2.2f
+        if (!isVertical && !isHorizontal) return null
+
+        val boxTypes = setOf(ShapeType.RECTANGLE, ShapeType.ROUNDED_RECTANGLE, ShapeType.SQUARE, ShapeType.TABLE)
+        val tol = max(32f / scaleFactor, 24f)
+
+        for (i in existingStrokes.indices.reversed()) {
+            val cand = existingStrokes[i]
+            if (cand.toolType != ToolType.SHAPE || cand.shapeType !in boxTypes) continue
+            val sp = cand.startPoint ?: continue
+            val ep = cand.endPoint ?: continue
+            val left = min(sp.x, ep.x)
+            val right = max(sp.x, ep.x)
+            val top = min(sp.y, ep.y)
+            val bottom = max(sp.y, ep.y)
+            val w = right - left
+            val h = bottom - top
+            if (w < 60f || h < 60f) continue
+
+            if (isVertical) {
+                val midX = (first.x + last.x) / 2f
+                val minY = min(first.y, last.y)
+                val maxY = max(first.y, last.y)
+                if (midX !in (left + w * 0.08f)..(right - w * 0.08f)) continue
+                if (minY < top - tol || maxY > bottom + tol || (maxY - minY) < h * 0.55f) continue
+
+                val frac = ((midX - left) / w).coerceIn(0.08f, 0.92f)
+                if (cand.tableColSplits.any { abs(it - frac) < 0.06f }) continue
+
+                val updated = cand.deepCopy().apply {
+                    shapeType = ShapeType.TABLE
+                    tableColSplits.add(frac)
+                    tableColSplits.sort()
+                    invalidateCache()
+                }
+                return TableDividerMatch(cand, updated)
+            } else {
+                val midY = (first.y + last.y) / 2f
+                val minX = min(first.x, last.x)
+                val maxX = max(first.x, last.x)
+                if (midY !in (top + h * 0.08f)..(bottom - h * 0.08f)) continue
+                if (minX < left - tol || maxX > right + tol || (maxX - minX) < w * 0.55f) continue
+
+                val frac = ((midY - top) / h).coerceIn(0.08f, 0.92f)
+                if (cand.tableRowSplits.any { abs(it - frac) < 0.06f }) continue
+
+                val updated = cand.deepCopy().apply {
+                    shapeType = ShapeType.TABLE
+                    tableRowSplits.add(frac)
+                    tableRowSplits.sort()
+                    invalidateCache()
+                }
+                return TableDividerMatch(cand, updated)
+            }
+        }
+        return null
+    }
+
+    private fun extractLineOrArcEndpoints(
+        stroke: DrawingStroke,
+        scaleFactor: Float
+    ): Triple<DrawingPoint, DrawingPoint, Float?>? {
         if (stroke.toolType == ToolType.SHAPE &&
             (stroke.shapeType == ShapeType.LINE || stroke.shapeType == ShapeType.DASHED_LINE || stroke.shapeType == ShapeType.ARROW) &&
             stroke.startPoint != null && stroke.endPoint != null
         ) {
-            return Pair(stroke.startPoint!!, stroke.endPoint!!)
+            return Triple(stroke.startPoint!!, stroke.endPoint!!, null)
         }
         if (stroke.toolType == ToolType.PEN && stroke.shapeType == ShapeType.NONE && stroke.points.size >= 2) {
             val first = stroke.points.first()
             val last = stroke.points.last()
             val chord = hypot(last.x - first.x, last.y - first.y)
             val totalLen = StylusGestureDetector.computePathLength(stroke.points)
+            val maxDev = maxPerpendicularDeviation(stroke.points, first, last)
+            if (chord >= 36f && chord / max(1f, totalLen) >= 0.94f && maxDev <= max(14f / scaleFactor, chord * 0.06f)) {
+                return Triple(first, snapLineEndpoint(first, last), null)
+            }
+            if (chord >= 45f && (chord / max(1f, totalLen)) in 0.65f..0.96f) {
+                val cSign = detectArcCurveSign(stroke.points, first, last, chord, scaleFactor)
+                if (cSign != null) return Triple(first, last, cSign)
+            }
             if (chord >= 36f && chord / max(1f, totalLen) >= 0.88f) {
-                return Pair(first, snapLineEndpoint(first, last))
+                return Triple(first, snapLineEndpoint(first, last), null)
             }
         }
         return null
