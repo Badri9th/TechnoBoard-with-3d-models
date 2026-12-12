@@ -125,14 +125,19 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
 
-            <!-- Category 1 Container: 2D Shapes -->
+            <!-- Category 1 Container: 2D Shapes (3 Compact Rows) -->
             <LinearLayout
                 android:id="@+id/layoutShapes2D"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:orientation="vertical"
                 android:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <!-- Rectangle -->
                 <LinearLayout
@@ -280,6 +285,15 @@
                         android:textSize="10sp" />
                 </LinearLayout>
 
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
                 <!-- Right Triangle -->
                 <LinearLayout
                     android:id="@+id/cardShapeRightTriangle"
@@ -425,6 +439,15 @@
                         android:textSize="10sp" />
                 </LinearLayout>
 
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
                 <!-- Hexagon -->
                 <LinearLayout
                     android:id="@+id/cardShapeHexagon"
@@ -511,6 +534,7 @@
                         android:textSize="10sp" />
                 </LinearLayout>
 
+            </LinearLayout>
             </LinearLayout>
 
             <!-- Category 2 Container: Lines & Arrows -->

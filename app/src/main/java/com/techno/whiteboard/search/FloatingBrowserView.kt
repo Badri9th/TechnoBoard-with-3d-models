@@ -831,7 +831,6 @@ class FloatingBrowserView @JvmOverloads constructor(
                 flashInsertedConfirmation()
             } else {
                 post {
-                    android.widget.Toast.makeText(context, "Could not load image file from source site", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         }

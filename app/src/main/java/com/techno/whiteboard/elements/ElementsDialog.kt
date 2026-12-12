@@ -90,7 +90,6 @@ class ElementsDialog(
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     if (bmp != null) {
                         onElementSelected(bmp)
-                        Toast.makeText(context, "3D Element inserted to whiteboard!", Toast.LENGTH_SHORT).show()
                         dismiss()
                     }
                 } catch (e: Exception) {
@@ -375,7 +374,6 @@ class ElementsDialog(
         btnConfirm.setOnClickListener {
             confirmDialog.dismiss()
             ElementsManager.deleteLibrary(context, cat)
-            Toast.makeText(context, "Deleted \"$cat\" library", Toast.LENGTH_SHORT).show()
             activeCategory = "All"
             refreshIconsData()
         }

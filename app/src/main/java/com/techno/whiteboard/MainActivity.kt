@@ -181,10 +181,10 @@ class MainActivity : AppCompatActivity() {
     val currentToolbarSide: String get() = topToolbarSide
     private var timerScale = 1.0f
 
-    // PDF file picker
-    private val openPdfLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+    // Multi-format Document picker (PDF, DOCX, XLSX/CSV, PPTX)
+    private val openDocumentLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            loadPdfDocument(uri)
+            handleSelectedDocument(uri)
         }
     }
 
@@ -197,12 +197,6 @@ class MainActivity : AppCompatActivity() {
             if (AppUpdateManager.canInstallPackages(this) && apkFile != null && apkFile.exists()) {
                 pendingInstallApkFile = null
                 startActivity(AppUpdateManager.buildInstallApkIntent(this, apkFile))
-            } else if (apkFile != null && !AppUpdateManager.canInstallPackages(this)) {
-                Toast.makeText(
-                    this,
-                    "Enable \"Allow from this source\" to install the update",
-                    Toast.LENGTH_LONG
-                ).show()
             }
         }
 
@@ -211,10 +205,8 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             val libName = ElementsManager.importLibraryFromUri(this, uri)
             if (libName != null) {
-                Toast.makeText(this, "Imported library: $libName", Toast.LENGTH_SHORT).show()
                 activeElementsDialog?.refreshIconsData()
             } else {
-                Toast.makeText(this, "Could not import library", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -227,11 +219,9 @@ class MainActivity : AppCompatActivity() {
                     val bytes = inputStream.readBytes()
                     val base64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
                     activeElementsDialog?.loadCustomGLBIntoViewer(base64)
-                    Toast.makeText(this, "Loaded 3D model into viewer!", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                Toast.makeText(this, "Failed to load 3D model: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -731,7 +721,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<ImageButton>(R.id.btnGlobalPdf).setOnClickListener {
-            openPdfLauncher.launch("application/pdf")
+            openDocumentLauncher.launch(
+                arrayOf(
+                    "application/pdf",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                    "text/csv",
+                    "text/comma-separated-values",
+                    "*/*"
+                )
+            )
         }
 
         findViewById<ImageButton>(R.id.btnGlobalExport).setOnClickListener {
@@ -803,13 +803,11 @@ class MainActivity : AppCompatActivity() {
                 when (item.itemId) {
                     1 -> {
                         splitBoardContainer.getActiveCanvas().clearCanvas()
-                        Toast.makeText(this, "Zone $activeZoneNum cleared", Toast.LENGTH_SHORT).show()
                     }
                     2 -> {
                         for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
                             splitBoardContainer.getCanvasForZone(i).clearCanvas()
                         }
-                        Toast.makeText(this, "All split zones cleared", Toast.LENGTH_SHORT).show()
                     }
                 }
                 true
@@ -820,7 +818,6 @@ class MainActivity : AppCompatActivity() {
         btnSplitExitToFull.setOnClickListener {
             splitBoardContainer.setSplitMode(SplitMode.FULL_SCREEN)
             updateLayoutForSplitMode(SplitMode.FULL_SCREEN)
-            Toast.makeText(this, "Exited to Full Canvas", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<ImageButton>(R.id.btnSplitSettings).setOnClickListener {
@@ -969,12 +966,10 @@ class MainActivity : AppCompatActivity() {
                     canvas.toolState.toolType = ToolType.PAN_ZOOM
                     canvas.clearSelection()
                     btnUnifiedHand.setImageResource(R.drawable.ic_hand)
-                    Toast.makeText(this, "Hand / Pan", Toast.LENGTH_SHORT).show()
                 } else {
                     currentHandToolType = ToolType.LASSO_SELECT
                     canvas.toolState.toolType = ToolType.LASSO_SELECT
                     btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
-                    Toast.makeText(this, "Lasso Select", Toast.LENGTH_SHORT).show()
                 }
                 syncUnifiedToolbarState(canvas)
             } else {
@@ -1029,11 +1024,11 @@ class MainActivity : AppCompatActivity() {
 
         // --- PDF Controls ---
         btnPdfPrev.setOnClickListener {
-            if (pdfHelper.previousPage()) updatePdfDisplay(fitToScreen = true)
+            if (pdfHelper.previousPage()) updatePdfDisplay(fitToScreen = false)
         }
 
         btnPdfNext.setOnClickListener {
-            if (pdfHelper.nextPage()) updatePdfDisplay(fitToScreen = true)
+            if (pdfHelper.nextPage()) updatePdfDisplay(fitToScreen = false)
         }
 
         tvPdfPageIndicator.setOnClickListener {
@@ -1747,7 +1742,6 @@ class MainActivity : AppCompatActivity() {
 
         popupView.findViewById<View>(R.id.btnMenuResetAll).setOnClickListener {
             ScoreboardManager.resetAllScores()
-            Toast.makeText(this, "All scores reset to 0", Toast.LENGTH_SHORT).show()
             popupWindow.dismiss()
         }
 
@@ -2866,7 +2860,6 @@ class MainActivity : AppCompatActivity() {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
                 imm?.hideSoftInputFromWindow(etAndyPassword?.windowToken, 0)
                 updateAndyStateUI()
-                Toast.makeText(this, "Andy Admin Unlocked", Toast.LENGTH_SHORT).show()
             } else {
                 tvAndyLockError?.text = "Incorrect password. Try again."
                 tvAndyLockError?.visibility = View.VISIBLE
@@ -2876,7 +2869,6 @@ class MainActivity : AppCompatActivity() {
         btnAndyLockNow?.setOnClickListener {
             isAndyAdminUnlocked = false
             updateAndyStateUI()
-            Toast.makeText(this, "Admin mode locked", Toast.LENGTH_SHORT).show()
         }
 
         swAndySplashEnabled?.isChecked = curSplashEnabled
@@ -2940,7 +2932,6 @@ class MainActivity : AppCompatActivity() {
                 layoutAndyChangePassForm?.postDelayed({
                     layoutAndyChangePassForm?.visibility = View.GONE
                 }, 1200)
-                Toast.makeText(this, "Admin password updated", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -2991,7 +2982,6 @@ class MainActivity : AppCompatActivity() {
             activeTimerView?.applyScale(1.0f * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
 
             updateAllControlsFromState()
-            Toast.makeText(this, "Reset to factory defaults", Toast.LENGTH_SHORT).show()
         }
 
         btnSave.setOnClickListener {
@@ -3097,7 +3087,6 @@ class MainActivity : AppCompatActivity() {
             val active = splitBoardContainer.getActiveCanvas()
             syncUnifiedToolbarState(active)
             dialog.dismiss()
-            Toast.makeText(this, "Settings saved: ${if (curTheme == "light") "Light Theme" else "Dark Theme"}", Toast.LENGTH_SHORT).show()
         }
 
         btnClose.setOnClickListener { dialog.dismiss() }
@@ -3112,33 +3101,72 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun showBrowserScaleInputDialog(currentPercent: Int, onApplied: (Int) -> Unit) {
-        val dm = resources.displayMetrics
-        val pad = (16 * dm.density).toInt()
-        val input = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(currentPercent.toString())
-            setSelection(text.length)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            hint = "25 - 200"
-            setPadding(pad, pad / 2, pad, pad / 2)
-        }
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Browser Scale (25% – 200%)")
-            .setView(input)
-            .setPositiveButton("Apply") { _, _ ->
-                val parsed = com.techno.whiteboard.ui.UiScaleHelper.parseScalePercentageInput(
-                    input.text.toString(), 25, 200
-                )
-                if (parsed != null) {
-                    onApplied(parsed)
-                } else {
-                    Toast.makeText(this, "Enter a valid scale percentage (25–200)", Toast.LENGTH_SHORT).show()
-                }
+    private fun showStyledNumberInputDialog(
+        title: String,
+        subtitle: String,
+        initialValue: String,
+        hintText: String,
+        confirmLabel: String,
+        minVal: Int,
+        maxVal: Int,
+        onConfirmed: (Int) -> Unit
+    ) {
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_number_input)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvNumberDialogTitle)
+        val tvSubtitle = dialog.findViewById<TextView>(R.id.tvNumberDialogSubtitle)
+        val etInput = dialog.findViewById<EditText>(R.id.etNumberDialogInput)
+        val btnCancel = dialog.findViewById<TextView>(R.id.btnNumberDialogCancel)
+        val btnConfirm = dialog.findViewById<TextView>(R.id.btnNumberDialogConfirm)
+
+        tvTitle.text = title
+        tvSubtitle.text = subtitle
+        etInput.hint = hintText
+        etInput.setText(initialValue)
+        etInput.setSelection(etInput.text.length)
+        btnConfirm.text = confirmLabel
+
+        fun submit() {
+            val parsed = com.techno.whiteboard.ui.UiScaleHelper.parseScalePercentageInput(
+                etInput.text.toString(), minVal, maxVal
+            )
+            if (parsed != null) {
+                dialog.dismiss()
+                onConfirmed(parsed)
+            } else {
+                etInput.error = "$minVal-$maxVal"
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener { submit() }
+        etInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                submit()
+                true
+            } else false
+        }
+
+        dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
+        etInput.requestFocus()
+    }
+
+    private fun showBrowserScaleInputDialog(currentPercent: Int, onApplied: (Int) -> Unit) {
+        showStyledNumberInputDialog(
+            title = "Browser Scale",
+            subtitle = "Enter scale percentage (25% - 200%)",
+            initialValue = currentPercent.toString(),
+            hintText = "25 - 200",
+            confirmLabel = "Apply",
+            minVal = 25,
+            maxVal = 200,
+            onConfirmed = onApplied
+        )
     }
 
     private fun showEditTextDialog(
@@ -3335,16 +3363,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchApkInstallFlow(apkFile: File) {
         if (!apkFile.exists()) {
-            Toast.makeText(this, "Downloaded APK file not found", Toast.LENGTH_SHORT).show()
             return
         }
         if (!AppUpdateManager.canInstallPackages(this)) {
             pendingInstallApkFile = apkFile
-            Toast.makeText(
-                this,
-                "Please allow \"Install unknown apps\" for Techno Board to install updates",
-                Toast.LENGTH_LONG
-            ).show()
             unknownSourcesPermissionLauncher.launch(AppUpdateManager.buildInstallPermissionIntent(this))
             return
         }
@@ -4351,7 +4373,6 @@ class MainActivity : AppCompatActivity() {
         // Clear All
         btnClearAll.setOnClickListener {
             targetCanvas.clearCanvas()
-            Toast.makeText(this, "Canvas cleared (Can Undo)", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
 
@@ -4632,7 +4653,7 @@ class MainActivity : AppCompatActivity() {
         TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalBrowser), "Floating Web Browser", "Open an in-app browser window for websites and screenshots.")
         TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalTimer), "Timer & Stopwatch", "Open draggable floating timer with stopwatch & countdown modes.")
         androidx.appcompat.widget.TooltipCompat.setTooltipText(findViewById(R.id.btnGlobalScoreboard), "Scoreboard: Tap to toggle Per-Zone scoreboards. Hold for menu.")
-        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalPdf), "PDF Import", "Import PDF documents to display and annotate.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalPdf), "Import Document", "Import PDF, Word (.docx), Excel (.xlsx/.csv), or PowerPoint (.pptx).")
         TooltipHelper.setupTooltip(findViewById(R.id.btnGlobalExport), "Export Whiteboard", "Save board as PNG image to device storage.")
 
         // Split Top Toolbar
@@ -4677,7 +4698,6 @@ class MainActivity : AppCompatActivity() {
                     SvgRasterizer.isColorDark(targetCanvas.canvasBackgroundColor)
                 )
                 targetCanvas.addImageAtCenter(adapted)
-                Toast.makeText(this, "Element added to canvas!", Toast.LENGTH_SHORT).show()
             },
             onRequestImportLibrary = {
                 importLibraryLauncher.launch("*/*")
@@ -4738,7 +4758,6 @@ class MainActivity : AppCompatActivity() {
             floating3D.loadSketchfabModel(item.uid)
         }
 
-        Toast.makeText(this, "Interactive 3D model added! Drag inside to rotate 360°", Toast.LENGTH_SHORT).show()
     }
 
     private fun openSketchfab3DDialog() {
@@ -4764,7 +4783,6 @@ class MainActivity : AppCompatActivity() {
             },
             onInsertBitmap = { bmp, title ->
                 splitBoardContainer.getActiveCanvas().addImageAtCenter(bmp)
-                Toast.makeText(this, "Inserted: $title", Toast.LENGTH_SHORT).show()
             },
             onPackImported = { _ ->
                 activeElementsDialog?.refreshIconsData()
@@ -4859,13 +4877,35 @@ class MainActivity : AppCompatActivity() {
     private fun openImageSearchDialog(targetCanvas: WhiteboardCanvasView) {
         val dialog = ImageSearchDialog(this) { bitmap ->
             targetCanvas.addImageAtCenter(bitmap)
-            Toast.makeText(this, "Image added to canvas!", Toast.LENGTH_SHORT).show()
         }
         dialog.show()
     }
 
 
 
+
+    private fun handleSelectedDocument(uri: Uri) {
+        lifecycleScope.launch {
+            val session = com.techno.whiteboard.pdf.DocumentImportParser.openDocument(this@MainActivity, uri)
+            if (session == null || session.pageCount <= 0) {
+                return@launch
+            }
+            val dialog = com.techno.whiteboard.pdf.ImportPagesDialog(
+                context = this@MainActivity,
+                session = session,
+                onImportPages = { bitmaps, arrangeMode ->
+                    splitBoardContainer.getActiveCanvas().addImportedDocumentPages(bitmaps, arrangeMode)
+                },
+                onOpenPdfReader = if (session.format == com.techno.whiteboard.pdf.DocumentFormat.PDF) {
+                    {
+                        session.close()
+                        loadPdfDocument(uri)
+                    }
+                } else null
+            )
+            dialog.show()
+        }
+    }
 
     private fun loadPdfDocument(uri: Uri) {
         pdfRenderJob?.cancel()
@@ -4882,7 +4922,6 @@ class MainActivity : AppCompatActivity() {
                     canvas.toolState.color = Color.parseColor("#0F172A")
                     didAutoSwitchPdfDarkInk = true
                     syncUnifiedToolbarState(canvas)
-                    Toast.makeText(this@MainActivity, "Pen ink switched to black for PDF visibility", Toast.LENGTH_SHORT).show()
                 } else {
                     didAutoSwitchPdfDarkInk = false
                 }
@@ -4891,7 +4930,6 @@ class MainActivity : AppCompatActivity() {
                 applyToolbarScale(toolbarScale)
                 updatePdfDisplay(fitToScreen = true)
             } else {
-                Toast.makeText(this@MainActivity, "Could not open PDF", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -4933,32 +4971,20 @@ class MainActivity : AppCompatActivity() {
     private fun showPdfGoToPageDialog() {
         val total = pdfHelper.pageCount
         if (total <= 0) return
-        val dm = resources.displayMetrics
-        val pad = (16 * dm.density).toInt()
-        val input = EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText((pdfHelper.currentPageIndex + 1).toString())
-            setSelection(text.length)
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            hint = "1 - $total"
-            setPadding(pad, pad / 2, pad, pad / 2)
-        }
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Go to PDF Page (1 – $total)")
-            .setView(input)
-            .setPositiveButton("Go") { _, _ ->
-                val num = input.text.toString().trim().toIntOrNull()
-                if (num != null && num in 1..total) {
-                    if (pdfHelper.jumpToPage(num)) {
-                        updatePdfDisplay(fitToScreen = true)
-                    }
-                } else {
-                    Toast.makeText(this, "Enter a page between 1 and $total", Toast.LENGTH_SHORT).show()
+        showStyledNumberInputDialog(
+            title = "Go to Page",
+            subtitle = "Enter page number (1 - $total)",
+            initialValue = (pdfHelper.currentPageIndex + 1).toString(),
+            hintText = "1 - $total",
+            confirmLabel = "Go",
+            minVal = 1,
+            maxVal = total,
+            onConfirmed = { num ->
+                if (pdfHelper.jumpToPage(num)) {
+                    updatePdfDisplay(fitToScreen = false)
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        )
     }
 
     private fun saveWhiteboardImage() {
@@ -4978,10 +5004,8 @@ class MainActivity : AppCompatActivity() {
             val stream: OutputStream? = contentResolver.openOutputStream(uri)
             stream?.use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-                Toast.makeText(this, "Saved to Pictures/TechnoWhiteboard", Toast.LENGTH_LONG).show()
             }
         } else {
-            Toast.makeText(this, "Export failed", Toast.LENGTH_SHORT).show()
         }
     }
 

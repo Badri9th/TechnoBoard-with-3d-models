@@ -62,7 +62,6 @@ class ImageSearchDialog(
                     onImageSelected(bitmap)
                     dismiss()
                 } else {
-                    Toast.makeText(context, "Failed to download image", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -81,7 +80,6 @@ class ImageSearchDialog(
                 items.addAll(results)
                 adapter.notifyDataSetChanged()
                 if (results.isEmpty()) {
-                    Toast.makeText(context, "No images found for: $q", Toast.LENGTH_SHORT).show()
                 }
             }
         }

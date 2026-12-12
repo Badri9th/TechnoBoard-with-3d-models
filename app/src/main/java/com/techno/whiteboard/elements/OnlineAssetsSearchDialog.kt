@@ -412,11 +412,9 @@ class OnlineAssetsSearchDialog(
     }
 
     private fun handleSvgIconClick(icon: OnlineSvgIcon) {
-        Toast.makeText(context, "Adding ${icon.name}...", Toast.LENGTH_SHORT).show()
         scope.launch {
             val highResBmp = SvgIconSearchService.fetchAndRenderSvg(icon.svgUrl, targetSizePx = 320)
             if (highResBmp == null) {
-                Toast.makeText(context, "Could not download ${icon.name}", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             val adapted = SvgRasterizer.adaptBitmapForCanvasBackground(highResBmp, isDarkCanvasProvider())
@@ -436,7 +434,6 @@ class OnlineAssetsSearchDialog(
             if (result == null) {
                 tvDrawerStatus.text = "Click any pack to download, import & insert elements"
                 adapter.notifyDataSetChanged()
-                Toast.makeText(context, "Failed to download ${pack.name}", Toast.LENGTH_SHORT).show()
                 return@launch
             }
             val (categoryName, items) = result
@@ -451,7 +448,6 @@ class OnlineAssetsSearchDialog(
                 "Empty pack",
                 "No drawable elements found inside this Excalidraw pack"
             )
-            Toast.makeText(context, "Imported '${pack.name}' (${items.size} items)", Toast.LENGTH_SHORT).show()
         }
     }
 

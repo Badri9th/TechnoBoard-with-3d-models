@@ -899,7 +899,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         if (undoStack.isNotEmpty()) {
                             undo()
                             performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            Toast.makeText(context, "Undo", Toast.LENGTH_SHORT).show()
                         }
                     }
                     dx >= horizThresh && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f -> {
@@ -907,7 +906,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         if (redoStack.isNotEmpty()) {
                             redo()
                             performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                            Toast.makeText(context, "Redo", Toast.LENGTH_SHORT).show()
                         }
                     }
                     dy >= vertThresh && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.35f -> {
@@ -915,7 +913,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         if (strokes.isNotEmpty() || images.isNotEmpty() || texts.isNotEmpty()) {
                             clearCanvas()
                             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                            Toast.makeText(context, "Canvas cleared", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -940,7 +937,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 if (undoStack.isNotEmpty()) {
                     undo()
                     performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    Toast.makeText(context, "Undo", Toast.LENGTH_SHORT).show()
                 }
                 invalidate()
                 return true
@@ -1091,7 +1087,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                                 if (!recognized.isNullOrBlank() && penStrokes.all { strokes.contains(it) }) {
                                     convertHandwritingStrokesToText(penStrokes, recognized)
                                 } else {
-                                    Toast.makeText(context, "Could not recognize handwriting", Toast.LENGTH_SHORT).show()
                                 }
                                 invalidate()
                             }
@@ -2604,7 +2599,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 }
                 redoStack.clear()
                 val count = removedStrokes.size + removedImages.size + removedTexts.size
-                Toast.makeText(context, "$count item(s) erased", Toast.LENGTH_SHORT).show()
             }
         }
         selectionLassoPoints.clear()
@@ -3274,7 +3268,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             image.height = newH
             tvDimensions.text = "${newW.toInt()} × ${newH.toInt()} px"
             invalidate()
-            Toast.makeText(context, "Resized to ${newW.toInt()} × ${newH.toInt()} px", Toast.LENGTH_SHORT).show()
         }
 
         val baseW = image.bitmap.width.toFloat().coerceAtMost(600f)
@@ -3320,7 +3313,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val matrix = android.graphics.Matrix().apply { postRotate(90f) }
         image.bitmap = Bitmap.createBitmap(image.bitmap, 0, 0, image.bitmap.width, image.bitmap.height, matrix, true)
         invalidate()
-        Toast.makeText(context, "Image rotated 90°", Toast.LENGTH_SHORT).show()
     }
 
     private fun duplicateImage(image: WhiteboardImage) {
@@ -3339,7 +3331,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         undoStack.add(CanvasAction.AddImage(clone))
         redoStack.clear()
         invalidate()
-        Toast.makeText(context, "Image duplicated", Toast.LENGTH_SHORT).show()
     }
 
     private fun deleteImage(image: WhiteboardImage) {
@@ -3350,7 +3341,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         undoStack.add(CanvasAction.RemoveImage(image))
         redoStack.clear()
         invalidate()
-        Toast.makeText(context, "Image deleted", Toast.LENGTH_SHORT).show()
     }
 
     private fun resetImageSize(image: WhiteboardImage) {
@@ -3359,14 +3349,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         image.width = image.bitmap.width * scale
         image.height = image.bitmap.height * scale
         invalidate()
-        Toast.makeText(context, "Image size reset", Toast.LENGTH_SHORT).show()
     }
 
     private fun bringImageToFront(image: WhiteboardImage) {
         if (images.remove(image)) {
             images.add(image)
             invalidate()
-            Toast.makeText(context, "Brought to front", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3374,7 +3362,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (images.remove(image)) {
             images.add(0, image)
             invalidate()
-            Toast.makeText(context, "Sent to back", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -3667,6 +3654,59 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         undoStack.add(CanvasAction.AddImage(image))
         redoStack.clear()
         invalidate()
+    }
+
+    /**
+     * Inserts rendered document pages onto the canvas as independent movable/resizable/croppable
+     * [WhiteboardImage] objects arranged in a row, grid, or stack, and fits them into view.
+     */
+    fun addImportedDocumentPages(
+        bitmaps: List<Bitmap>,
+        arrangeMode: com.techno.whiteboard.pdf.ImportArrangeMode
+    ) {
+        if (bitmaps.isEmpty()) return
+        val center = screenToWorld(width / 2f, height / 2f)
+        val maxPageDim = 680f
+        val widths = mutableListOf<Float>()
+        val heights = mutableListOf<Float>()
+        for (bmp in bitmaps) {
+            val scale = min(maxPageDim / max(1, bmp.width), maxPageDim / max(1, bmp.height)).coerceAtMost(1.0f)
+            widths.add(bmp.width * scale)
+            heights.add(bmp.height * scale)
+        }
+        val positions = com.techno.whiteboard.pdf.DocumentImportParser.computeArrangeOffsets(
+            widths = widths,
+            heights = heights,
+            mode = arrangeMode,
+            centerX = center.x,
+            centerY = center.y
+        )
+        selectedImage?.isSelected = false
+        selectedText?.isSelected = false
+        selectedText = null
+        activeSelectionGroup = null
+
+        val added = mutableListOf<WhiteboardImage>()
+        for (i in bitmaps.indices) {
+            val img = WhiteboardImage(
+                bitmap = bitmaps[i],
+                x = positions[i].x,
+                y = positions[i].y,
+                width = widths[i],
+                height = heights[i],
+                isSelected = (i == 0)
+            )
+            images.add(img)
+            added.add(img)
+        }
+        selectedImage = added.firstOrNull()
+        undoStack.add(CanvasAction.AddStrokesAndImages(emptyList(), added))
+        redoStack.clear()
+        if (added.size > 1) {
+            fitContentToScreen()
+        } else {
+            invalidate()
+        }
     }
 
     fun getZoomFactor(): Float = scaleFactor
