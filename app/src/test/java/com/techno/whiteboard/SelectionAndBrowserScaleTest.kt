@@ -279,6 +279,10 @@ class SelectionAndBrowserScaleTest {
         if (repoPack.exists()) {
             assertTrue(com.techno.whiteboard.shapes.ShapePackManager.markPackInstalledFromJson(ctx, repoPack.readText()))
             assertEquals(100, com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(ctx))
+            val loaded = com.techno.whiteboard.shapes.ShapePackManager.getLoadedShapes(ctx)
+            assertEquals(100, loaded.size)
+            assertTrue(loaded.all { it.id.isNotBlank() && it.label.isNotBlank() && it.category.isNotBlank() })
+            assertEquals(8, com.techno.whiteboard.shapes.ShapePackManager.getPackPreviewSummary().size)
         }
     }
 

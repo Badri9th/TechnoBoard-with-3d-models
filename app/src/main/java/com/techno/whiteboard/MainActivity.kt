@@ -2876,6 +2876,33 @@ class MainActivity : AppCompatActivity() {
             swAutoConvertText?.isChecked = curAutoConvertText
             swAutoCheckUpdates?.isChecked = curAutoCheckUpdates
             updateAutoConvertRowState()
+            val tvRecogStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
+            val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
+            tvRecogStatus?.text = if (packCount > 0) {
+                "$packCount shapes ready • Tap to view all"
+            } else {
+                "Not downloaded • Tap to preview & download"
+            }
+        }
+
+        val rowRecognizedShapes = dialog.findViewById<View>(R.id.rowRecognizedShapes)
+        val tvRecognizedShapesStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
+        fun refreshRecognizedShapesStatus() {
+            val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
+            tvRecognizedShapesStatus?.text = if (packCount > 0) {
+                "$packCount shapes ready • Tap to view all"
+            } else {
+                "Not downloaded • Tap to preview & download"
+            }
+        }
+        rowRecognizedShapes?.setOnClickListener {
+            showRecognizedShapesDialog(
+                onPackDownloaded = {
+                    curShapeRecognition = true
+                    swShapeRecognition?.isChecked = true
+                    refreshRecognizedShapesStatus()
+                }
+            )
         }
 
         // Listeners for RadioGroups
@@ -5237,11 +5264,43 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
         }
         val subtitle = TextView(this).apply {
-            text = "Download the 15+ shape auto-recognition & correction bundle to enable Shape Snap."
+            text = "Download the 100-shape auto-recognition & correction bundle:"
             textSize = 12f
             setTextColor(Color.parseColor("#94A3B8"))
-            setPadding(0, (6 * dm.density).toInt(), 0, (12 * dm.density).toInt())
+            setPadding(0, (6 * dm.density).toInt(), 0, (8 * dm.density).toInt())
         }
+        val previewScroll = android.widget.ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (150 * dm.density).toInt()
+            )
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1E293B"))
+                cornerRadius = 10f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+            val sp = (10 * dm.density).toInt()
+            setPadding(sp, sp, sp, sp)
+        }
+        val previewList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        com.techno.whiteboard.shapes.ShapePackManager.getPackPreviewSummary().forEach { (catTitle, sampleText) ->
+            previewList.addView(TextView(this).apply {
+                text = catTitle
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#38BDF8"))
+                setPadding(0, (4 * dm.density).toInt(), 0, (1 * dm.density).toInt())
+            })
+            previewList.addView(TextView(this).apply {
+                text = sampleText
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setPadding(0, 0, 0, (5 * dm.density).toInt())
+            })
+        }
+        previewScroll.addView(previewList)
         val progressBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = 0
@@ -5314,12 +5373,185 @@ class MainActivity : AppCompatActivity() {
         btnRow.addView(btnDownload)
         card.addView(title)
         card.addView(subtitle)
+        card.addView(previewScroll)
         card.addView(progressBar)
         card.addView(statusText)
         card.addView(btnRow)
 
         dialog.setContentView(card)
-        dialog.window?.setLayout((290 * dm.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.window?.setLayout((340 * dm.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
+        dialog.show()
+    }
+
+    private fun showRecognizedShapesDialog(onPackDownloaded: (() -> Unit)? = null) {
+        val dm = resources.displayMetrics
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (16 * dm.density).toInt()
+            setPadding(p, p, p, p)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0F172A"))
+                cornerRadius = 14f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val shapes = com.techno.whiteboard.shapes.ShapePackManager.getLoadedShapes(this)
+        val title = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            text = if (shapes.isNotEmpty()) "Recognized Shapes (${shapes.size})" else "Recognized Shapes Pack"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        val btnClose = TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding((8 * dm.density).toInt(), (4 * dm.density).toInt(), (4 * dm.density).toInt(), (4 * dm.density).toInt())
+            setOnClickListener { dialog.dismiss() }
+        }
+        headerRow.addView(title)
+        headerRow.addView(btnClose)
+        card.addView(headerRow)
+
+        val searchBox = EditText(this).apply {
+            hint = "Filter shapes by name or category..."
+            setHintTextColor(Color.parseColor("#64748B"))
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            val hp = (10 * dm.density).toInt()
+            val vp = (7 * dm.density).toInt()
+            setPadding(hp, vp, hp, vp)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1E293B"))
+                cornerRadius = 8f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (8 * dm.density).toInt()
+                bottomMargin = (8 * dm.density).toInt()
+            }
+        }
+        if (shapes.isNotEmpty()) {
+            card.addView(searchBox)
+        }
+
+        val scrollView = android.widget.ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (260 * dm.density).toInt()
+            )
+        }
+        val listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scrollView.addView(listContainer)
+
+        fun renderList(query: String) {
+            listContainer.removeAllViews()
+            if (shapes.isEmpty()) {
+                com.techno.whiteboard.shapes.ShapePackManager.getPackPreviewSummary().forEach { (catTitle, sampleText) ->
+                    listContainer.addView(TextView(this).apply {
+                        text = catTitle
+                        textSize = 12f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.parseColor("#38BDF8"))
+                        setPadding(0, (6 * dm.density).toInt(), 0, (2 * dm.density).toInt())
+                    })
+                    listContainer.addView(TextView(this).apply {
+                        text = sampleText
+                        textSize = 11f
+                        setTextColor(Color.parseColor("#CBD5E1"))
+                    })
+                }
+                return
+            }
+            val q = query.trim().lowercase()
+            val filtered = if (q.isEmpty()) shapes else shapes.filter {
+                it.label.lowercase().contains(q) || it.category.lowercase().contains(q)
+            }
+            val grouped = filtered.groupBy { it.category }
+            if (grouped.isEmpty()) {
+                listContainer.addView(TextView(this).apply {
+                    text = "No matching shapes"
+                    textSize = 12f
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    setPadding(0, (12 * dm.density).toInt(), 0, 0)
+                })
+                return
+            }
+            grouped.forEach { (cat, items) ->
+                listContainer.addView(TextView(this).apply {
+                    text = "$cat (${items.size})"
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#38BDF8"))
+                    setPadding(0, (8 * dm.density).toInt(), 0, (3 * dm.density).toInt())
+                })
+                items.forEach { entry ->
+                    listContainer.addView(TextView(this).apply {
+                        text = "• ${entry.label}"
+                        textSize = 11.5f
+                        setTextColor(Color.parseColor("#E2E8F0"))
+                        setPadding((6 * dm.density).toInt(), (2 * dm.density).toInt(), 0, (2 * dm.density).toInt())
+                    })
+                }
+            }
+        }
+
+        renderList("")
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                renderList(s?.toString() ?: "")
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        })
+
+        card.addView(scrollView)
+
+        if (shapes.isEmpty()) {
+            val btnDownloadNow = TextView(this).apply {
+                text = "Download Shape Pack (100 Shapes)"
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setPadding((14 * dm.density).toInt(), (9 * dm.density).toInt(), (14 * dm.density).toInt(), (9 * dm.density).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.parseColor("#0284C7"))
+                    cornerRadius = 8f * dm.density
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (10 * dm.density).toInt() }
+                setOnClickListener {
+                    dialog.dismiss()
+                    showShapePackDownloadDialog(
+                        onSuccess = { onPackDownloaded?.invoke() },
+                        onCancelOrFail = {}
+                    )
+                }
+            }
+            card.addView(btnDownloadNow)
+        }
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout((350 * dm.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
         com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
         dialog.show()
     }

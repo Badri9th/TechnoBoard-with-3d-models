@@ -291,7 +291,8 @@ class StylusGestureAndSettingsTest {
         assertTrue(root.findViewById<SwitchCompat>(R.id.swScribbleToErase).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swTwoFingerUndo).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swSmoothInk).isChecked)
-        assertTrue(root.findViewById<SwitchCompat>(R.id.swShapeRecognition).isChecked)
+        assertFalse(root.findViewById<SwitchCompat>(R.id.swShapeRecognition).isChecked)
+        assertNotNull(root.findViewById<View>(R.id.rowRecognizedShapes))
         assertTrue(root.findViewById<SwitchCompat>(R.id.swHandwritingToText).isChecked)
         assertFalse(root.findViewById<SwitchCompat>(R.id.swAutoConvertText).isChecked)
     }

@@ -20,8 +20,50 @@ object ShapePackManager {
     const val PACK_URL =
         "https://raw.githubusercontent.com/badrinath8/TechnoBoard-with-3d-models/main/shape_recognition_pack.json"
 
+    data class ShapePackEntry(
+        val id: String,
+        val label: String,
+        val category: String,
+        val closed: Boolean
+    )
+
     private const val PACK_DIR = "shape_pack"
     private const val PACK_FILE = "shape_recognition_pack.json"
+
+    fun getLoadedShapes(context: Context): List<ShapePackEntry> {
+        val file = getPackFile(context)
+        if (!file.exists()) return emptyList()
+        return try {
+            val json = JSONObject(file.readText())
+            val arr = json.optJSONArray("shapes") ?: return emptyList()
+            buildList(arr.length()) {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    add(
+                        ShapePackEntry(
+                            id = obj.optString("id"),
+                            label = obj.optString("label", obj.optString("id")),
+                            category = obj.optString("category", "General"),
+                            closed = obj.optBoolean("closed", true)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getPackPreviewSummary(): List<Pair<String, String>> = listOf(
+        "Basic Lines & Arrows (13)" to "Straight Line, Dashed, Arrow, Double Arrow, Curved Arrow, Zigzag, Wave, Elbow...",
+        "Polygons & Curves (24)" to "Circle, Oval, Semicircle, Triangle, Right Triangle, Square, Rectangle, Diamond, Pentagon..Decagon...",
+        "Stars & Badges (12)" to "4/5/6/8-Point Star, Starburst, Heart, Shield, Ribbon, Crown, Droplet, Leaf, Cloud",
+        "Flowchart & Diagram (12)" to "Process, Decision, Terminator, Data, Document, Database, Manual Input, Preparation...",
+        "Math & Geometry (12)" to "2D Axes, Number Line, Angle Arc, Right Angle, Parallel/Perpendicular, Venn 2/3, Sigma, Infinity...",
+        "Connectors & Brackets (11)" to "Curly Braces, Square Brackets, Parentheses, Block Arrows (L/R/U/D), Chevron",
+        "Callouts & Symbols (10)" to "Speech Bubbles, Thought Bubble, Checkmark, Cross, Plus, Lightning, Warning, Info, Lock",
+        "3D Wireframes & UI (6)" to "3D Cube, Cuboid, Cylinder, Cone, Sphere Grid, Pyramid"
+    )
 
     fun getPackFile(context: Context): File {
         val dir = File(context.filesDir, PACK_DIR)
