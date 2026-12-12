@@ -1285,14 +1285,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val allowObjectSelect = effectiveTool != ToolType.SHAPE
         val hitText = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) texts.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitText != null) {
-            selectedImage?.isSelected = false
-            selectedImage = null
+            selectTextAndBringToFront(hitText)
             imageTouchMode = ImageTouchMode.NONE
-            if (selectedText != hitText) {
-                selectedText?.isSelected = false
-                hitText.isSelected = true
-                selectedText = hitText
-            }
             val nowMs = SystemClock.uptimeMillis()
             if (lastTappedTextId == hitText.id && (nowMs - lastTextTapTimeMs) < 350L) {
                 lastTappedTextId = null
@@ -1320,8 +1314,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         // If NOT already selected, require click-and-hold (300ms) to select so single tap/drag draws/annotates directly on top!
         val hitImg = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitImg != null && selectedImage == hitImg) {
-            selectedText?.isSelected = false
-            selectedText = null
+            selectImageAndBringToFront(hitImg)
             textTouchMode = ImageTouchMode.NONE
             imageTouchMode = ImageTouchMode.DRAG_MOVE
             activeHandleType = ImageHandleType.NONE
@@ -2011,12 +2004,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         cancelHoldCheck()
         cancelImageSelectHold()
 
-        selectedText?.isSelected = false
-        selectedText = null
-        activeSelectionGroup = null
-        selectedImage?.isSelected = false
-        img.isSelected = true
-        selectedImage = img
+        selectImageAndBringToFront(img)
         imageTouchMode = ImageTouchMode.DRAG_MOVE
         activeHandleType = ImageHandleType.NONE
         imageDragStartWorld = PointF(worldPt.x, worldPt.y)
@@ -2560,26 +2548,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val selectedTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
 
             if (selectedStrokes.isEmpty() && selectedTexts.isEmpty() && selectedImages.size == 1) {
-                selectedText?.isSelected = false
-                selectedText = null
-                activeSelectionGroup = null
-                selectedImage?.isSelected = false
-                val img = selectedImages.first()
-                img.isSelected = true
-                selectedImage = img
+                selectImageAndBringToFront(selectedImages.first())
             } else if (selectedStrokes.isEmpty() && selectedImages.isEmpty() && selectedTexts.size == 1) {
-                selectedImage?.isSelected = false
-                selectedImage = null
-                activeSelectionGroup = null
-                selectedText?.isSelected = false
-                val txt = selectedTexts.first()
-                txt.isSelected = true
-                selectedText = txt
+                selectTextAndBringToFront(selectedTexts.first())
             } else if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty() || selectedTexts.isNotEmpty()) {
                 selectedImage?.isSelected = false
                 selectedImage = null
                 selectedText?.isSelected = false
                 selectedText = null
+                selectedImages.forEach { if (images.remove(it)) images.add(it) }
+                selectedStrokes.forEach { if (strokes.remove(it)) strokes.add(it) }
+                selectedTexts.forEach { if (texts.remove(it)) texts.add(it) }
                 val group = WhiteboardSelectionGroup(
                     strokes = selectedStrokes,
                     images = selectedImages,
@@ -2690,6 +2669,74 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         return kotlin.math.sqrt(dx * dx + dy * dy)
     }
 
+    private fun selectImageAndBringToFront(img: WhiteboardImage?) {
+        selectedText?.isSelected = false
+        selectedText = null
+        activeSelectionGroup = null
+        if (selectedImage != img) {
+            selectedImage?.isSelected = false
+        }
+        if (img != null) {
+            img.isSelected = true
+            selectedImage = img
+            if (images.remove(img)) {
+                images.add(img)
+            }
+        } else {
+            selectedImage = null
+        }
+    }
+
+    private fun selectTextAndBringToFront(txt: WhiteboardText?) {
+        selectedImage?.isSelected = false
+        selectedImage = null
+        activeSelectionGroup = null
+        if (selectedText != txt) {
+            selectedText?.isSelected = false
+        }
+        if (txt != null) {
+            txt.isSelected = true
+            selectedText = txt
+            if (texts.remove(txt)) {
+                texts.add(txt)
+            }
+        } else {
+            selectedText = null
+        }
+    }
+
+    private fun drawSingleImage(canvas: Canvas, img: WhiteboardImage) {
+        val halfW = img.width / 2f
+        val halfH = img.height / 2f
+        val dstRect = RectF(img.x - halfW, img.y - halfH, img.x + halfW, img.y + halfH)
+
+        canvas.save()
+        if (img.rotation != 0f) {
+            canvas.rotate(img.rotation, img.x, img.y)
+        }
+        canvas.drawBitmap(img.bitmap, img.getSrcPixelRect(), dstRect, imagePaint)
+        canvas.restore()
+    }
+
+    private fun drawSingleText(canvas: Canvas, txt: WhiteboardText) {
+        val dstRect = txt.getDstRect()
+        canvas.save()
+        if (txt.rotation != 0f) {
+            canvas.rotate(txt.rotation, txt.x, txt.y)
+        }
+        val textPaint = WhiteboardText.buildTextPaint(txt.fontSize, txt.color)
+        val layout = WhiteboardText.buildStaticLayout(txt.text, textPaint, txt.width)
+        val originX = dstRect.left + 8f
+        val originY = dstRect.top + 8f
+        for (lineIdx in 0 until layout.lineCount) {
+            val lineStart = layout.getLineStart(lineIdx)
+            val lineEnd = layout.getLineEnd(lineIdx)
+            val lineBaseline = originY + layout.getLineBaseline(lineIdx)
+            canvas.drawText(txt.text, lineStart, lineEnd, originX, lineBaseline, textPaint)
+        }
+        canvas.restore()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
@@ -2703,51 +2750,46 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 canvas.drawBitmap(bmp, 0f, 0f, imagePaint)
             }
 
-            // Draw Images
+            val selImg = selectedImage?.takeIf { it.isSelected }
+            val selTxt = selectedText?.takeIf { it.isSelected }
+            val groupImgs = activeSelectionGroup?.images?.toSet() ?: emptySet()
+            val groupStrokes = activeSelectionGroup?.strokes?.toSet() ?: emptySet()
+            val groupTexts = activeSelectionGroup?.texts?.toSet() ?: emptySet()
+
+            // Draw Unselected Images
             for (img in images) {
-                val halfW = img.width / 2f
-                val halfH = img.height / 2f
-                val dstRect = RectF(img.x - halfW, img.y - halfH, img.x + halfW, img.y + halfH)
-
-                canvas.save()
-                if (img.rotation != 0f) {
-                    canvas.rotate(img.rotation, img.x, img.y)
+                if (img != selImg && img !in groupImgs) {
+                    drawSingleImage(canvas, img)
                 }
-
-                // Draw Image Bitmap (respecting non-destructive crop rect)
-                canvas.drawBitmap(img.bitmap, img.getSrcPixelRect(), dstRect, imagePaint)
-                canvas.restore()
             }
 
-            // Draw Finished Strokes
+            // Draw Unselected Finished Strokes
             for (stroke in strokes) {
-                renderStroke(canvas, stroke)
+                if (stroke !in groupStrokes) {
+                    renderStroke(canvas, stroke)
+                }
             }
 
-            // Draw Vector Text Items
+            // Draw Unselected Vector Text Items
             for (txt in texts) {
-                val dstRect = txt.getDstRect()
-                canvas.save()
-                if (txt.rotation != 0f) {
-                    canvas.rotate(txt.rotation, txt.x, txt.y)
+                if (txt != selTxt && txt !in groupTexts) {
+                    drawSingleText(canvas, txt)
                 }
-                val textPaint = WhiteboardText.buildTextPaint(txt.fontSize, txt.color)
-                val layout = WhiteboardText.buildStaticLayout(txt.text, textPaint, txt.width)
-                val originX = dstRect.left + 8f
-                val originY = dstRect.top + 8f
-                for (lineIdx in 0 until layout.lineCount) {
-                    val lineStart = layout.getLineStart(lineIdx)
-                    val lineEnd = layout.getLineEnd(lineIdx)
-                    val lineBaseline = originY + layout.getLineBaseline(lineIdx)
-                    canvas.drawText(txt.text, lineStart, lineEnd, originX, lineBaseline, textPaint)
-                }
-                canvas.restore()
             }
 
             // Draw Active Strokes (being drawn right now)
             for (active in activeStrokes.values) {
                 renderStroke(canvas, active)
             }
+
+            // Draw Selected Object(s) on top of all other canvas objects
+            activeSelectionGroup?.let { grp ->
+                for (img in grp.images) drawSingleImage(canvas, img)
+                for (st in grp.strokes) renderStroke(canvas, st)
+                for (txt in grp.texts) drawSingleText(canvas, txt)
+            }
+            selImg?.let { drawSingleImage(canvas, it) }
+            selTxt?.let { drawSingleText(canvas, it) }
 
             // Draw Active Eraser Rings or Selection Lasso
             if (isSelectingLasso && selectionLassoPoints.size >= 2) {

@@ -145,4 +145,47 @@ class SelectionAndBrowserScaleTest {
         // vTimerSelectionBorder + 7 dot handles + flResizeHandle (containing ivResizeHandle) = 9 children
         assertEquals(9, overlay.childCount)
     }
+
+    @Test
+    fun holdingBehindImageBringsItToFrontOfImagesList() {
+        val canvas = WhiteboardCanvasView(themedContext())
+        canvas.layout(0, 0, 1200, 800)
+        canvas.toolState.toolType = ToolType.PEN
+
+        val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        val backImg = WhiteboardImage(bitmap = bmp, x = 250f, y = 250f, width = 200f, height = 200f)
+        val frontImg = WhiteboardImage(bitmap = bmp, x = 600f, y = 250f, width = 200f, height = 200f)
+        canvas.images.add(backImg)
+        canvas.images.add(frontImg)
+        assertEquals(frontImg, canvas.images.last())
+
+        val t0 = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, 250f, 250f, 0)
+        canvas.dispatchTouchEvent(down)
+        ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
+        val up = MotionEvent.obtain(t0, t0 + 350, MotionEvent.ACTION_UP, 250f, 250f, 0)
+        canvas.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+
+        assertEquals(backImg, getSelectedImage(canvas))
+        assertEquals("Selected image must be brought to front (end of list)", backImg, canvas.images.last())
+    }
+
+    @Test
+    fun floatingBrowserReadsDesktopModePrefAndTogglesDesktopUserAgent() {
+        val ctx = themedContext()
+        ctx.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("floating_browser_default_desktop_mode", true)
+            .commit()
+
+        val browser = FloatingBrowserView(ctx)
+        assertTrue(browser.isDesktopModeEnabled())
+
+        val desktopBtn = browser.findViewById<View>(R.id.btnHeaderDesktopMode)
+        assertNotNull(desktopBtn)
+        desktopBtn.performClick()
+        assertEquals(false, browser.isDesktopModeEnabled())
+    }
 }

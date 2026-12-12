@@ -1477,6 +1477,47 @@
                                 android:layout_height="wrap_content"
                                 android:checked="false" />
                         </LinearLayout>
+
+                        <!-- Default Browser Mode -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="DEFAULT BROWSER MODE"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <RadioGroup
+                            android:id="@+id/rgBrowserDefaultMode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:orientation="horizontal"
+                            android:padding="3dp">
+
+                            <RadioButton
+                                android:id="@+id/rbBrowserModeNormal"
+                                android:layout_width="0dp"
+                                android:layout_height="24dp"
+                                android:layout_weight="1"
+                                android:buttonTint="#38BDF8"
+                                android:checked="true"
+                                android:text="Normal"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+
+                            <RadioButton
+                                android:id="@+id/rbBrowserModeDesktop"
+                                android:layout_width="0dp"
+                                android:layout_height="24dp"
+                                android:layout_weight="1"
+                                android:buttonTint="#38BDF8"
+                                android:text="Desktop"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+                        </RadioGroup>
                     </LinearLayout>
 
                     <!-- ================= 7. CLOCK PANEL ================= -->

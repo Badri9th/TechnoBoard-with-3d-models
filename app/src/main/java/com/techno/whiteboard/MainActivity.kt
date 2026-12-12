@@ -2032,6 +2032,7 @@ class MainActivity : AppCompatActivity() {
 
         var curBrowserScale = prefs.getInt(KEY_BROWSER_DEFAULT_SCALE, 67)
         var curBrowserDoubleTap = prefs.getBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, false)
+        var curBrowserDesktopMode = prefs.getBoolean(KEY_BROWSER_DEFAULT_DESKTOP_MODE, false)
 
         var curClockAlertDuration = prefs.getInt(KEY_TIMER_ALERT_DURATION, 5)
         var curClockCountdownMs = prefs.getLong(KEY_TIMER_DEFAULT_COUNTDOWN, 180_000L)
@@ -2435,6 +2436,9 @@ class MainActivity : AppCompatActivity() {
         val btnBrowserScaleDown = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleDown)
         val btnBrowserScaleUp = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleUp)
         val swBrowserDoubleTap = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swBrowserDoubleTap)
+        val rgBrowserDefaultMode = dialog.findViewById<RadioGroup>(R.id.rgBrowserDefaultMode)
+        val rbBrowserModeNormal = dialog.findViewById<RadioButton>(R.id.rbBrowserModeNormal)
+        val rbBrowserModeDesktop = dialog.findViewById<RadioButton>(R.id.rbBrowserModeDesktop)
 
         fun updateBrowserScaleText() {
             tvBrowserScaleValue?.text = "$curBrowserScale%"
@@ -2683,6 +2687,7 @@ class MainActivity : AppCompatActivity() {
             // Browser
             updateBrowserScaleText()
             swBrowserDoubleTap.isChecked = curBrowserDoubleTap
+            if (curBrowserDesktopMode) rbBrowserModeDesktop?.isChecked = true else rbBrowserModeNormal?.isChecked = true
 
             // Clock
             updateClockAlertText()
@@ -2776,6 +2781,10 @@ class MainActivity : AppCompatActivity() {
 
         swBrowserDoubleTap.setOnCheckedChangeListener { _, isChecked ->
             curBrowserDoubleTap = isChecked
+        }
+
+        rgBrowserDefaultMode?.setOnCheckedChangeListener { _, checkedId ->
+            curBrowserDesktopMode = (checkedId == R.id.rbBrowserModeDesktop)
         }
 
         rgClockMode.setOnCheckedChangeListener { _, checkedId ->
@@ -2965,6 +2974,7 @@ class MainActivity : AppCompatActivity() {
             curAutoCheckUpdates = true
             curBrowserScale = 67
             curBrowserDoubleTap = false
+            curBrowserDesktopMode = false
             curClockAlertDuration = 5
             curClockCountdownMs = 180_000L
             curClockMode = "STOPWATCH"
@@ -3022,6 +3032,7 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, curAutoCheckUpdates)
                 .putInt(KEY_BROWSER_DEFAULT_SCALE, curBrowserScale)
                 .putBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, curBrowserDoubleTap)
+                .putBoolean(KEY_BROWSER_DEFAULT_DESKTOP_MODE, curBrowserDesktopMode)
                 .putInt(KEY_TIMER_ALERT_DURATION, curClockAlertDuration)
                 .putLong(KEY_TIMER_DEFAULT_COUNTDOWN, curClockCountdownMs)
                 .putString(KEY_TIMER_DEFAULT_MODE, curClockMode)
@@ -3035,6 +3046,7 @@ class MainActivity : AppCompatActivity() {
             // Update active browsers
             for (browser in activeBrowsers) {
                 browser.setDefaultScale(curBrowserScale)
+                browser.setDesktopMode(curBrowserDesktopMode, reload = true)
             }
 
             // Update active timer
@@ -5067,6 +5079,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_TIMER_SCALE = "floating_timer_scale"
         const val KEY_BROWSER_DEFAULT_SCALE = "floating_browser_default_scale"
         const val KEY_BROWSER_DOUBLE_TAP_ZOOM = "floating_browser_double_tap_zoom"
+        const val KEY_BROWSER_DEFAULT_DESKTOP_MODE = "floating_browser_default_desktop_mode"
         const val KEY_TIMER_ALERT_DURATION = "floating_timer_alert_duration"
         const val KEY_TIMER_DEFAULT_COUNTDOWN = "floating_timer_default_countdown"
         const val KEY_TIMER_DEFAULT_MODE = "floating_timer_default_mode"

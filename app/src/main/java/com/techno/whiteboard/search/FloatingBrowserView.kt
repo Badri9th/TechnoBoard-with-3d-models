@@ -75,6 +75,7 @@ class FloatingBrowserView @JvmOverloads constructor(
     private val ivBrowserIcon: ImageView
     private val tvBrowserTitle: TextView
 
+    private val btnHeaderDesktopMode: ImageButton
     private val btnBrowserIncognito: ImageButton
     private val btnZoomOut: ImageButton
     private val btnZoomIn: ImageButton
@@ -92,8 +93,10 @@ class FloatingBrowserView @JvmOverloads constructor(
     private var contentZoomPercent: Int = 67
     private var isUserManualZoom: Boolean = false
 
-    // Incognito state
+    // Incognito & Desktop Mode state
     private var isIncognito: Boolean = false
+    private var isDesktopMode: Boolean = false
+    private var defaultUserAgent: String? = null
     private var targetZoneLabel: String = ""
 
     // Resize mode state
@@ -148,6 +151,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         ivBrowserIcon = findViewById(R.id.ivBrowserIcon)
         tvBrowserTitle = findViewById(R.id.tvBrowserTitle)
 
+        btnHeaderDesktopMode = findViewById(R.id.btnHeaderDesktopMode)
         btnBrowserIncognito = findViewById(R.id.btnBrowserIncognito)
         btnZoomOut = findViewById(R.id.btnBrowserZoomOut)
         btnZoomIn = findViewById(R.id.btnBrowserZoomIn)
@@ -160,6 +164,7 @@ class FloatingBrowserView @JvmOverloads constructor(
 
         val prefs = context.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
         contentZoomPercent = prefs.getInt("floating_browser_default_scale", 67)
+        isDesktopMode = prefs.getBoolean("floating_browser_default_desktop_mode", false)
 
         setupWebView()
         setupListeners()
@@ -341,6 +346,8 @@ class FloatingBrowserView @JvmOverloads constructor(
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         settings.mediaPlaybackRequiresUserGesture = false
         settings.setSupportMultipleWindows(false)
+        defaultUserAgent = settings.userAgentString
+        applyDesktopModeSettings(isDesktopMode)
         settings.javaScriptCanOpenWindowsAutomatically = true
         val rawUa = settings.userAgentString
         settings.userAgentString = rawUa.replace("; wv", "")
@@ -1123,6 +1130,10 @@ class FloatingBrowserView @JvmOverloads constructor(
             handleImageClicked(url, detectedHighResFallbackUrl)
         }
 
+        btnHeaderDesktopMode.setOnClickListener {
+            setDesktopMode(!isDesktopMode, reload = true)
+        }
+
         etUrl.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
                 actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
@@ -1289,6 +1300,31 @@ class FloatingBrowserView @JvmOverloads constructor(
     fun setDefaultScale(scale: Int) {
         if (!isUserManualZoom) {
             applyContentZoom(scale, fromUser = false)
+        }
+    }
+
+    fun isDesktopModeEnabled(): Boolean = isDesktopMode
+
+    fun setDesktopMode(enabled: Boolean, reload: Boolean = true) {
+        isDesktopMode = enabled
+        applyDesktopModeSettings(enabled)
+        if (reload) {
+            webView.reload()
+        }
+    }
+
+    private fun applyDesktopModeSettings(enabled: Boolean) {
+        val settings = webView.settings
+        if (enabled) {
+            settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            btnHeaderDesktopMode.setColorFilter(Color.parseColor("#38BDF8"))
+        } else {
+            settings.userAgentString = defaultUserAgent ?: WebSettings.getDefaultUserAgent(context)
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            btnHeaderDesktopMode.setColorFilter(Color.parseColor("#94A3B8"))
         }
     }
 
