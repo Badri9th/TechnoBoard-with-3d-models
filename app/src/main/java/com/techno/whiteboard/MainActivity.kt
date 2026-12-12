@@ -1231,10 +1231,13 @@ class MainActivity : AppCompatActivity() {
         llZoomUnhideOption.x = (dm.widthPixels - initPillW - 24f * dm.density).coerceAtLeast(0f)
         llZoomUnhideOption.y = (dm.heightPixels - initPillH - 14f * dm.density).coerceAtLeast(0f)
 
-        llZoomUnhideOption.post {
+        var hasUserMovedZoomPill = false
+        val placeZoomBottomRight = {
             val parentView = llZoomUnhideOption.parent as? View
-            val parentW = parentView?.width?.toFloat() ?: (resources.displayMetrics.widthPixels.toFloat())
-            val parentH = parentView?.height?.toFloat() ?: (resources.displayMetrics.heightPixels.toFloat())
+            val rawW = parentView?.width ?: 0
+            val rawH = parentView?.height ?: 0
+            val parentW = if (rawW > 0) rawW.toFloat() else dm.widthPixels.toFloat()
+            val parentH = if (rawH > 0) rawH.toFloat() else dm.heightPixels.toFloat()
             if (llZoomUnhideOption.width == 0) {
                 llZoomUnhideOption.measure(
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
@@ -1249,6 +1252,18 @@ class MainActivity : AppCompatActivity() {
             val marginBottom = 14f * dm.density
             llZoomUnhideOption.x = (parentW - pillW - marginEnd).coerceAtLeast(0f)
             llZoomUnhideOption.y = (parentH - pillH - marginBottom).coerceAtLeast(0f)
+        }
+        llZoomUnhideOption.post { placeZoomBottomRight() }
+        (llZoomUnhideOption.parent as? View)?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (!hasUserMovedZoomPill && llZoomUnhideOption.visibility == View.VISIBLE &&
+                !llZoomUnhideOption.isPressed
+            ) {
+                placeZoomBottomRight()
+            }
+        }
+        llZoomUnhideOption.setOnTouchListener { v, ev ->
+            if (ev.action == MotionEvent.ACTION_MOVE) hasUserMovedZoomPill = true
+            zoomPillTouchListener.onTouch(v, ev)
         }
     }
 

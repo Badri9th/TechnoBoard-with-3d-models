@@ -188,4 +188,11 @@ class SelectionAndBrowserScaleTest {
         desktopBtn.performClick()
         assertEquals(false, browser.isDesktopModeEnabled())
     }
+
+    @Test
+    fun splitBoardContainerAssignsDistinctOutlineColorsPerZone() {
+        val container = com.techno.whiteboard.ui.SplitBoardContainer(themedContext())
+        val colors = (0..3).map { container.getZoneAccentColor(it) }.toSet()
+        assertEquals("Each of the 4 split zones must have a distinct outline color", 4, colors.size)
+    }
 }

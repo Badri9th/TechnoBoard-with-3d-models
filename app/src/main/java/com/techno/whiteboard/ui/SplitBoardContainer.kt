@@ -532,23 +532,56 @@ class SplitBoardContainer @JvmOverloads constructor(
         onToolbarModeChanged?.invoke(showSeparateToolbars)
     }
 
+    private val zoneAccentColors = intArrayOf(
+        Color.parseColor("#38BDF8"), // Zone 1: Sky Blue
+        Color.parseColor("#10B981"), // Zone 2: Emerald Green
+        Color.parseColor("#F59E0B"), // Zone 3: Amber Gold
+        Color.parseColor("#A855F7")  // Zone 4: Violet Purple
+    )
+
+    fun getZoneAccentColor(zoneIndex: Int): Int =
+        zoneAccentColors[zoneIndex.coerceIn(0, zoneAccentColors.lastIndex)]
+
     fun updateZoneBorderStyles() {
+        val density = resources.displayMetrics.density
         if (splitMode == SplitMode.FULL_SCREEN) {
             for (holder in zoneContainers) {
                 holder.container.foreground = null
+                holder.toolbar.setBackgroundResource(R.drawable.bg_toolbar)
             }
             return
         }
         val count = getVisibleZoneCount()
         for (i in zoneContainers.indices) {
+            val holder = zoneContainers[i]
             if (i < count) {
-                if (i == activeZoneIndex) {
-                    zoneContainers[i].container.foreground = ContextCompat.getDrawable(context, R.drawable.bg_zone_border_active)
+                val baseColor = getZoneAccentColor(i)
+                val isActive = (i == activeZoneIndex)
+                val strokeColor = if (isActive) {
+                    baseColor
                 } else {
-                    zoneContainers[i].container.foreground = ContextCompat.getDrawable(context, R.drawable.bg_zone_border_inactive)
+                    Color.argb(
+                        145,
+                        Color.red(baseColor),
+                        Color.green(baseColor),
+                        Color.blue(baseColor)
+                    )
                 }
+                val borderDrawable = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = 10f * density
+                    setStroke(((if (isActive) 3f else 1.75f) * density).toInt().coerceAtLeast(2), strokeColor)
+                }
+                holder.container.foreground = borderDrawable
+
+                val toolbarBg = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.parseColor("#E60F172A"))
+                    cornerRadius = 18f * density
+                    setStroke(((if (isActive) 1.75f else 1.1f) * density).toInt().coerceAtLeast(1), strokeColor)
+                }
+                holder.toolbar.background = toolbarBg
             } else {
-                zoneContainers[i].container.foreground = null
+                holder.container.foreground = null
             }
         }
     }
