@@ -56,6 +56,9 @@ class FloatingBrowserView @JvmOverloads constructor(
     private val webView: WebView
     private val etUrl: EditText
     private val btnGo: ImageButton
+    private val btnInsertHighRes: ImageButton
+    private var detectedHighResUrl: String? = null
+    private var detectedHighResFallbackUrl: String? = null
     private val btnBack: ImageButton
     private val btnRefresh: ImageButton
     private val btnClose: ImageButton
@@ -128,6 +131,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         etUrl = findViewById(R.id.etBrowserUrl)
         etUrl.setSelectAllOnFocus(true)
         btnGo = findViewById(R.id.btnBrowserGo)
+        btnInsertHighRes = findViewById(R.id.btnBrowserInsertHighRes)
         btnBack = findViewById(R.id.btnBrowserBack)
         btnRefresh = findViewById(R.id.btnBrowserRefresh)
         btnClose = findViewById(R.id.btnCloseBrowser)
@@ -287,6 +291,30 @@ class FloatingBrowserView @JvmOverloads constructor(
         fun onImageLongClickedWithFallback(imageUrl: String, fallbackUrl: String) {
             post {
                 showInsertImagePrompt(imageUrl, fallbackUrl)
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun onHighResImageDetected(imageUrl: String, fallbackUrl: String) {
+            post {
+                if (imageUrl.isNotEmpty() || fallbackUrl.isNotEmpty()) {
+                    detectedHighResUrl = imageUrl.ifEmpty { fallbackUrl }
+                    detectedHighResFallbackUrl = fallbackUrl.ifEmpty { null }
+                    btnInsertHighRes.visibility = View.VISIBLE
+                } else {
+                    detectedHighResUrl = null
+                    detectedHighResFallbackUrl = null
+                    btnInsertHighRes.visibility = View.GONE
+                }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun onHighResImageCleared() {
+            post {
+                detectedHighResUrl = null
+                detectedHighResFallbackUrl = null
+                btnInsertHighRes.visibility = View.GONE
             }
         }
     }
@@ -673,64 +701,23 @@ class FloatingBrowserView @JvmOverloads constructor(
 
                 function updateInsertHighResButton() {
                     var activeImg = findActivePreviewImage();
-                    var btn = document.getElementById('wb-global-insert-btn');
-                    if (!btn) {
-                        btn = document.createElement('button');
-                        btn.id = 'wb-global-insert-btn';
-                        btn.innerHTML = '<span style="font-size:15px; line-height:1;">📥</span> <span style="font-size:12px; font-weight:bold; letter-spacing:0.3px;">Insert High-Res</span>';
-                        btn.style.cssText = 'position:fixed; z-index:2147483647; background:linear-gradient(135deg, #0284c7, #0369a1); color:#ffffff; font-family:sans-serif; padding:8px 14px; border-radius:22px; border:2px solid #38bdf8; box-shadow:0 4px 16px rgba(0,0,0,0.65); cursor:pointer; display:none; align-items:center; gap:6px; user-select:none; -webkit-user-select:none; pointer-events:auto; touch-action:manipulation;';
-                        
-                        function doInsert(ev) {
-                            if (ev) {
-                                ev.preventDefault();
-                                ev.stopPropagation();
-                            }
-                            btn.style.opacity = '0.6';
-                            setTimeout(function() { btn.style.opacity = '1.0'; }, 200);
-                            var target = btn.__activeTargetImg || findActivePreviewImage();
-                            if (target) {
-                                var fallbackSrc = target.currentSrc || target.src || '';
-                                var bestSrc = getHighResImageUrl(target) || fallbackSrc;
-                                if (window.AndroidBridge) {
-                                    if (window.AndroidBridge.onImageClickedWithFallback) {
-                                        window.AndroidBridge.onImageClickedWithFallback(bestSrc, fallbackSrc);
-                                    } else if (window.AndroidBridge.onImageClicked) {
-                                        window.AndroidBridge.onImageClicked(bestSrc);
-                                    }
-                                }
-                            }
-                        }
-
-                        btn.addEventListener('touchstart', function(e) {
-                            e.stopPropagation();
-                        }, { capture: true, passive: true });
-
-                        btn.addEventListener('touchend', function(e) {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            doInsert(e);
-                        }, { capture: true, passive: false });
-
-                        btn.onclick = doInsert;
-                        document.body.appendChild(btn);
-                    }
-
                     if (activeImg) {
                         var r = activeImg.getBoundingClientRect();
                         if (r.bottom < 40 || r.top > window.innerHeight - 30 || r.right < 40 || r.left > window.innerWidth - 30) {
-                            btn.style.display = 'none';
+                            if (window.AndroidBridge && window.AndroidBridge.onHighResImageCleared) {
+                                window.AndroidBridge.onHighResImageCleared();
+                            }
                             return;
                         }
-                        btn.__activeTargetImg = activeImg;
-                        var targetLeft = Math.max(10, Math.min(r.right - 146, window.innerWidth - 150));
-                        var targetTop = Math.max(10, Math.min(r.bottom - 46, window.innerHeight - 56));
-                        btn.style.left = targetLeft + 'px';
-                        btn.style.top = targetTop + 'px';
-                        btn.style.right = 'auto';
-                        btn.style.bottom = 'auto';
-                        btn.style.display = 'flex';
+                        var fallbackSrc = activeImg.currentSrc || activeImg.src || '';
+                        var bestSrc = getHighResImageUrl(activeImg) || fallbackSrc;
+                        if (window.AndroidBridge && window.AndroidBridge.onHighResImageDetected) {
+                            window.AndroidBridge.onHighResImageDetected(bestSrc, fallbackSrc);
+                        }
                     } else {
-                        btn.style.display = 'none';
+                        if (window.AndroidBridge && window.AndroidBridge.onHighResImageCleared) {
+                            window.AndroidBridge.onHighResImageCleared();
+                        }
                     }
                 }
                 window.__wb_update_btn = updateInsertHighResButton;
@@ -852,31 +839,30 @@ class FloatingBrowserView @JvmOverloads constructor(
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
         val dm = resources.displayMetrics
-        val card = CardView(context).apply {
-            radius = 16f * dm.density
-            setCardBackgroundColor(Color.parseColor("#1E293B"))
-            cardElevation = 16f * dm.density
-        }
-
-        val layout = LinearLayout(context).apply {
+        val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val p = (18 * dm.density).toInt()
+            val p = (14 * dm.density).toInt()
             setPadding(p, p, p, p)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#1E293B"))
+                cornerRadius = 14f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
         }
 
         val title = TextView(context).apply {
-            text = "Insert Image to Canvas"
-            textSize = 15f
+            text = "Insert Image?"
+            textSize = 14f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
         }
 
         val desc = TextView(context).apply {
-            text = "Insert this image directly into your whiteboard canvas?"
-            textSize = 12.5f
+            text = "Add this image to your whiteboard."
+            textSize = 11.5f
             setTextColor(Color.parseColor("#94A3B8"))
-            val m = (8 * dm.density).toInt()
-            setPadding(0, m, 0, m * 2)
+            val m = (6 * dm.density).toInt()
+            setPadding(0, m, 0, (12 * dm.density).toInt())
         }
 
         val btnRow = LinearLayout(context).apply {
@@ -884,17 +870,28 @@ class FloatingBrowserView @JvmOverloads constructor(
             gravity = Gravity.END
         }
 
-        val btnCancel = Button(context, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+        val btnCancel = TextView(context).apply {
             text = "Cancel"
+            textSize = 12f
             setTextColor(Color.parseColor("#94A3B8"))
+            val hp = (12 * dm.density).toInt()
+            val vp = (7 * dm.density).toInt()
+            setPadding(hp, vp, hp, vp)
             setOnClickListener { dialog.dismiss() }
         }
 
-        val btnInsert = MaterialButton(context).apply {
+        val btnInsert = TextView(context).apply {
             text = "Insert"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#0284C7"))
-            cornerRadius = (8 * dm.density).toInt()
+            val hp = (14 * dm.density).toInt()
+            val vp = (7 * dm.density).toInt()
+            setPadding(hp, vp, hp, vp)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0284C7"))
+                cornerRadius = 8f * dm.density
+            }
             setOnClickListener {
                 dialog.dismiss()
                 handleImageClicked(imageUrl, fallbackUrl)
@@ -904,12 +901,25 @@ class FloatingBrowserView @JvmOverloads constructor(
         btnRow.addView(btnCancel)
         btnRow.addView(btnInsert)
 
-        layout.addView(title)
-        layout.addView(desc)
-        layout.addView(btnRow)
-        card.addView(layout)
+        card.addView(title)
+        card.addView(desc)
+        card.addView(btnRow)
 
         dialog.setContentView(card)
+        dialog.window?.let { win ->
+            win.setDimAmount(0.25f)
+            val loc = IntArray(2)
+            getLocationOnScreen(loc)
+            val cardWidth = (220 * dm.density).toInt()
+            val cardHeight = (120 * dm.density).toInt()
+            val lp = win.attributes
+            lp.gravity = Gravity.TOP or Gravity.START
+            lp.x = loc[0] + ((width - cardWidth) / 2).coerceAtLeast(8)
+            lp.y = loc[1] + ((height - cardHeight) / 2).coerceAtLeast(8)
+            lp.width = cardWidth
+            win.attributes = lp
+        }
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
         dialog.show()
     }
 
@@ -1106,6 +1116,11 @@ class FloatingBrowserView @JvmOverloads constructor(
             if (input.isNotEmpty()) {
                 loadUrlOrSearch(input)
             }
+        }
+
+        btnInsertHighRes.setOnClickListener {
+            val url = detectedHighResUrl ?: return@setOnClickListener
+            handleImageClicked(url, detectedHighResFallbackUrl)
         }
 
         etUrl.setOnEditorActionListener { _, actionId, _ ->
