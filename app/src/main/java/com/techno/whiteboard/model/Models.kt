@@ -766,6 +766,28 @@ internal object BoxHandleGeometry {
         return RectF(x - halfW, y - halfH, x + halfW, y + halfH)
     }
 
+    fun rotatedBoundingBox(x: Float, y: Float, width: Float, height: Float, rotationDeg: Float): RectF {
+        if (rotationDeg == 0f) return dstRect(x, y, width, height)
+        val rad = Math.toRadians(rotationDeg.toDouble())
+        val cosA = abs(cos(rad)).toFloat()
+        val sinA = abs(sin(rad)).toFloat()
+        return dstRect(x, y, width * cosA + height * sinA, width * sinA + height * cosA)
+    }
+
+    fun uprightActionMenuCardRect(
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        rotationDeg: Float,
+        scaleFactor: Float,
+        rowCount: Int = 2,
+        cardWidthDp: Float = 105f
+    ): RectF {
+        val bbox = rotatedBoundingBox(x, y, width, height, rotationDeg)
+        return actionMenuCardRect(bbox, scaleFactor, rowCount, cardWidthDp)
+    }
+
     fun actionMenuCardRect(
         dst: RectF,
         scaleFactor: Float,
@@ -800,22 +822,23 @@ internal object BoxHandleGeometry {
         cardWidthDp: Float = 105f
     ): ImageHandleType {
         val safeScale = scaleFactor.coerceAtLeast(0.1f)
-        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
-        val dst = dstRect(x, y, width, height)
 
-        // 1. Action Card: Delete, Copy, optional 3rd action row
+        // 1. Upright Floating Action Card (tested in world coords so it never rotates)
         val rows = if (thirdAction != ImageHandleType.NONE) 3 else 2
-        val cardRect = actionMenuCardRect(dst, safeScale, rows, cardWidthDp)
+        val cardRect = uprightActionMenuCardRect(x, y, width, height, rotation, safeScale, rows, cardWidthDp)
         val pad = 6f / safeScale
         val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
-        if (paddedCard.contains(local.x, local.y)) {
+        if (paddedCard.contains(worldX, worldY)) {
             val rowH = cardRect.height() / rows
             return when {
-                local.y <= cardRect.top + rowH -> ImageHandleType.ACTION_DELETE
-                local.y <= cardRect.top + rowH * 2f || thirdAction == ImageHandleType.NONE -> ImageHandleType.ACTION_COPY
+                worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_DELETE
+                worldY <= cardRect.top + rowH * 2f || thirdAction == ImageHandleType.NONE -> ImageHandleType.ACTION_COPY
                 else -> thirdAction
             }
         }
+
+        val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
+        val dst = dstRect(x, y, width, height)
 
         // 2. Rotation Handle
         val rotCenter = rotationHandlePos(dst, safeScale)
@@ -978,15 +1001,8 @@ data class WhiteboardImage(
 
     fun getBounds(): RectF = getDstRect()
 
-    fun getActionMenuCardRect(scaleFactor: Float): RectF {
-        val dst = getDstRect()
-        val cardMargin = 12f / scaleFactor
-        val cardWidth = 105f / scaleFactor
-        val cardHeight = 76f / scaleFactor
-        val cardLeft = dst.right + cardMargin
-        val cardTop = dst.top
-        return RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardHeight)
-    }
+    fun getActionMenuCardRect(scaleFactor: Float): RectF =
+        BoxHandleGeometry.uprightActionMenuCardRect(x, y, width, height, rotation, scaleFactor, rowCount = 2)
 
     fun getDeleteRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
@@ -1004,52 +1020,18 @@ data class WhiteboardImage(
         return PointF(dst.centerX(), dst.top - stemLen)
     }
 
-    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType {
-        val local = unrotatePoint(worldX, worldY, x, y, -rotation)
-        val dst = getDstRect()
-
-        // 1. Action Card: Delete & Copy rows
-        val cardRect = getActionMenuCardRect(scaleFactor)
-        val pad = 6f / scaleFactor
-        val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
-        if (paddedCard.contains(local.x, local.y)) {
-            val midY = cardRect.top + cardRect.height() / 2f
-            return if (local.y <= midY) ImageHandleType.ACTION_DELETE else ImageHandleType.ACTION_COPY
-        }
-
-        // 2. Rotation Handle
-        val rotCenter = getRotationHandlePos(scaleFactor)
-        val rotHitRadius = max(24f / scaleFactor, 36f)
-        val dxRot = local.x - rotCenter.x
-        val dyRot = local.y - rotCenter.y
-        if (dxRot * dxRot + dyRot * dyRot <= rotHitRadius * rotHitRadius) {
-            return ImageHandleType.ROTATION
-        }
-
-        // 3. 8 Resize Handles
-        val handleHitRadius = max(20f / scaleFactor, 32f)
-        val handleRadiusSq = handleHitRadius * handleHitRadius
-
-        fun isNear(hx: Float, hy: Float): Boolean {
-            val dx = local.x - hx
-            val dy = local.y - hy
-            return (dx * dx + dy * dy) <= handleRadiusSq
-        }
-
-        // Corners first (higher precedence)
-        if (isNear(dst.left, dst.top)) return ImageHandleType.TOP_LEFT
-        if (isNear(dst.right, dst.top)) return ImageHandleType.TOP_RIGHT
-        if (isNear(dst.left, dst.bottom)) return ImageHandleType.BOTTOM_LEFT
-        if (isNear(dst.right, dst.bottom)) return ImageHandleType.BOTTOM_RIGHT
-
-        // Edge centers
-        if (isNear(dst.centerX(), dst.top)) return ImageHandleType.TOP_CENTER
-        if (isNear(dst.right, dst.centerY())) return ImageHandleType.RIGHT_CENTER
-        if (isNear(dst.centerX(), dst.bottom)) return ImageHandleType.BOTTOM_CENTER
-        if (isNear(dst.left, dst.centerY())) return ImageHandleType.LEFT_CENTER
-
-        return ImageHandleType.NONE
-    }
+    fun getHandleHit(worldX: Float, worldY: Float, scaleFactor: Float): ImageHandleType =
+        BoxHandleGeometry.getHandleHit(
+            worldX = worldX,
+            worldY = worldY,
+            x = x,
+            y = y,
+            width = width,
+            height = height,
+            rotation = rotation,
+            scaleFactor = scaleFactor,
+            thirdAction = ImageHandleType.NONE
+        )
 
     fun getResizeHandlePos(): PointF {
         return PointF(x + width / 2f, y + height / 2f)
@@ -1257,7 +1239,7 @@ data class WhiteboardText(
     fun getBounds(): RectF = getDstRect()
 
     fun getActionMenuCardRect(scaleFactor: Float): RectF =
-        BoxHandleGeometry.actionMenuCardRect(getDstRect(), scaleFactor, rowCount = 3)
+        BoxHandleGeometry.uprightActionMenuCardRect(x, y, width, height, rotation, scaleFactor, rowCount = 3)
 
     fun getDeleteRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
@@ -1394,9 +1376,8 @@ data class WhiteboardSelectionGroup(
     fun getBounds(): RectF = getDstRect()
 
     fun getActionMenuCardRect(scaleFactor: Float, showToTextAction: Boolean = false): RectF =
-        BoxHandleGeometry.actionMenuCardRect(
-            getDstRect(),
-            scaleFactor,
+        BoxHandleGeometry.uprightActionMenuCardRect(
+            x, y, width, height, rotation, scaleFactor,
             rowCount = if (showToTextAction) 3 else 2
         )
 

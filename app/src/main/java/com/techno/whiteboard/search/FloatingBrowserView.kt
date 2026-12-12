@@ -154,7 +154,7 @@ class FloatingBrowserView @JvmOverloads constructor(
 
         snipOverlay = findViewById(R.id.snipOverlay)
 
-        val prefs = context.getSharedPreferences("whiteboard_prefs", Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
         contentZoomPercent = prefs.getInt("floating_browser_default_scale", 67)
 
         setupWebView()
@@ -1098,10 +1098,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         }
 
         tvZoomLevel.setOnClickListener {
-            isUserManualZoom = false
-            val prefs = context.getSharedPreferences("whiteboard_prefs", Context.MODE_PRIVATE)
-            val defScale = prefs.getInt("floating_browser_default_scale", 67)
-            applyContentZoom(defScale, fromUser = false)
+            showCustomScaleDialog()
         }
 
         btnGo.setOnClickListener {
@@ -1203,11 +1200,57 @@ class FloatingBrowserView @JvmOverloads constructor(
         }
     }
 
+    private fun showCustomScaleDialog() {
+        val dialog = android.app.Dialog(context)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_number_input)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.setCanceledOnTouchOutside(true)
+
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvNumberDialogTitle)
+        val tvSubtitle = dialog.findViewById<TextView>(R.id.tvNumberDialogSubtitle)
+        val etInput = dialog.findViewById<EditText>(R.id.etNumberDialogInput)
+        val btnCancel = dialog.findViewById<TextView>(R.id.btnNumberDialogCancel)
+        val btnConfirm = dialog.findViewById<TextView>(R.id.btnNumberDialogConfirm)
+
+        tvTitle.text = "Browser Scale"
+        tvSubtitle.text = "Enter scale percentage (25% - 200%)"
+        etInput.hint = "25 - 200"
+        etInput.setText(contentZoomPercent.toString())
+        etInput.setSelection(etInput.text.length)
+        btnConfirm.text = "Apply"
+
+        fun submit() {
+            val parsed = com.techno.whiteboard.ui.UiScaleHelper.parseScalePercentageInput(
+                etInput.text.toString(), 25, 200
+            )
+            if (parsed != null) {
+                dialog.dismiss()
+                applyContentZoom(parsed, fromUser = true)
+            } else {
+                etInput.error = "25-200"
+            }
+        }
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener { submit() }
+        etInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                submit()
+                true
+            } else false
+        }
+
+        dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
+        etInput.requestFocus()
+    }
+
     private fun applyContentZoom(newZoom: Int, fromUser: Boolean = true) {
         if (fromUser) {
             isUserManualZoom = true
         }
-        contentZoomPercent = newZoom.coerceIn(40, 250)
+        contentZoomPercent = newZoom.coerceIn(25, 250)
         tvZoomLevel.text = "$contentZoomPercent%"
         webView.setInitialScale(contentZoomPercent)
         val scale = contentZoomPercent / 100.0
@@ -1244,7 +1287,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         TooltipHelper.setupTooltip(btnRefresh, "Refresh", "Reload the current webpage.")
         TooltipHelper.setupTooltip(btnZoomOut, "Zoom Out", "Decrease in-browser content size.")
         TooltipHelper.setupTooltip(btnZoomIn, "Zoom In", "Increase in-browser content size.")
-        TooltipHelper.setupTooltip(tvZoomLevel, "Reset Zoom", "Tap to reset browser content scale to 67%.")
+        TooltipHelper.setupTooltip(tvZoomLevel, "Custom Scale", "Tap to enter a custom browser content scale (25%–200%).")
         TooltipHelper.setupTooltip(btnBrowserIncognito, "Incognito Mode", "Toggle private browsing. When enabled, no history, cache, or cookies are stored.")
         TooltipHelper.setupTooltip(btnHeaderCapture, "Screenshot", "Auto-insert visible webpage directly onto whiteboard canvas.")
         TooltipHelper.setupTooltip(btnHeaderCrop, "Crop Image", "Drag a box over any chart, picture, or formula to auto-insert crop onto canvas.")

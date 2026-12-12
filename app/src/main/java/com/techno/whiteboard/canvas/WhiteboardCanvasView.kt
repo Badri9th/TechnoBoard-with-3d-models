@@ -15,6 +15,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
@@ -664,6 +666,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private var handwritingSessionGeneration: Long = 0L
     private val handwritingPauseRunnable = Runnable { onHandwritingPauseTriggered() }
 
+    // Click-and-hold (300ms) image/document selection so single taps/drags draw directly on documents
+    private var pendingImageSelectHold: WhiteboardImage? = null
+    private var pendingImageHoldPointerId: Int = -1
+    private var pendingImageHoldScreenX = 0f
+    private var pendingImageHoldScreenY = 0f
+    private val imageSelectHoldHandler = Handler(Looper.getMainLooper())
+    private val imageSelectHoldRunnable = Runnable { onImageSelectHoldTriggered() }
+
     // Action types for Undo/Redo
     sealed class CanvasAction {
         data class AddStroke(val stroke: DrawingStroke) : CanvasAction()
@@ -1306,17 +1316,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return
         }
 
-        // 2B. Did user tap inside an image? (searches from topmost down to bottom)
+        // 2B. Did user tap inside an image/document?
+        // If NOT already selected, require click-and-hold (300ms) to select so single tap/drag draws/annotates directly on top!
         val hitImg = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
-        if (hitImg != null) {
+        if (hitImg != null && selectedImage == hitImg) {
             selectedText?.isSelected = false
             selectedText = null
             textTouchMode = ImageTouchMode.NONE
-            if (selectedImage != hitImg) {
-                selectedImage?.isSelected = false
-                hitImg.isSelected = true
-                selectedImage = hitImg
-            }
             imageTouchMode = ImageTouchMode.DRAG_MOVE
             activeHandleType = ImageHandleType.NONE
             imageDragStartWorld = PointF(worldPt.x, worldPt.y)
@@ -1367,7 +1373,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             invalidate()
             return
         } else {
-            // Tapped on empty canvas -> deselect
+            // Tapped on empty canvas or unselected image with drawing tool -> deselect previous selection
             var deselected = false
             if (selectedImage != null) {
                 selectedImage?.isSelected = false
@@ -1384,6 +1390,11 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             if (deselected) {
                 activeHandleType = ImageHandleType.NONE
                 invalidate()
+            }
+            if (hitImg != null) {
+                armImageSelectHold(pointerId, hitImg, rawScreenX, rawScreenY)
+            } else {
+                cancelImageSelectHold()
             }
         }
 
@@ -1780,6 +1791,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         for (i in 0 until event.pointerCount) {
             val pId = event.getPointerId(i)
 
+            if (pId == pendingImageHoldPointerId && pendingImageSelectHold != null) {
+                val holdMoveTol = 14f * resources.displayMetrics.density
+                if (hypot(event.getX(i) - pendingImageHoldScreenX, event.getY(i) - pendingImageHoldScreenY) > holdMoveTol) {
+                    cancelImageSelectHold()
+                }
+            }
+
             // Dynamic palm detection during stroke motion
             if (isPalmToEraseEnabled && isPalmContact(event, i)) {
                 val stroke = activeStrokes.remove(pId)
@@ -1861,6 +1879,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     private fun handlePointerUp(pointerId: Int) {
         if (pointerId == holdPointerId) cancelHoldCheck()
+        if (pointerId == pendingImageHoldPointerId) cancelImageSelectHold()
         if (pointerId == snappedShapePointerId) snappedShapePointerId = -1
         finalizeStroke(pointerId)
         activePalmPointers.remove(pointerId)
@@ -1879,6 +1898,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     private fun handleAllPointersUp() {
         cancelHoldCheck()
+        cancelImageSelectHold()
         snappedShapePointerId = -1
         for (pId in activeStrokes.keys.toList()) {
             finalizeStroke(pId)
@@ -1959,6 +1979,54 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private fun cancelHoldCheck() {
         holdHandler.removeCallbacks(holdCheckRunnable)
         holdPointerId = -1
+    }
+
+    private fun armImageSelectHold(pointerId: Int, image: WhiteboardImage, screenX: Float, screenY: Float) {
+        imageSelectHoldHandler.removeCallbacks(imageSelectHoldRunnable)
+        pendingImageSelectHold = image
+        pendingImageHoldPointerId = pointerId
+        pendingImageHoldScreenX = screenX
+        pendingImageHoldScreenY = screenY
+        imageSelectHoldHandler.postDelayed(imageSelectHoldRunnable, 300L)
+    }
+
+    private fun cancelImageSelectHold() {
+        imageSelectHoldHandler.removeCallbacks(imageSelectHoldRunnable)
+        pendingImageSelectHold = null
+        pendingImageHoldPointerId = -1
+    }
+
+    private fun onImageSelectHoldTriggered() {
+        val img = pendingImageSelectHold ?: return
+        val pId = pendingImageHoldPointerId
+        if (!images.contains(img) || pId == -1) {
+            cancelImageSelectHold()
+            return
+        }
+        val worldPt = screenToWorld(pendingImageHoldScreenX, pendingImageHoldScreenY)
+        activeStrokes.remove(pId)
+        activeEraserPoints.remove(pId)
+        dragSessionRemovedStrokes.clear()
+        dragSessionAddedStrokes.clear()
+        cancelHoldCheck()
+        cancelImageSelectHold()
+
+        selectedText?.isSelected = false
+        selectedText = null
+        activeSelectionGroup = null
+        selectedImage?.isSelected = false
+        img.isSelected = true
+        selectedImage = img
+        imageTouchMode = ImageTouchMode.DRAG_MOVE
+        activeHandleType = ImageHandleType.NONE
+        imageDragStartWorld = PointF(worldPt.x, worldPt.y)
+        initialImagePos = PointF(img.x, img.y)
+        initialImageRot = img.rotation
+        initialImageW = img.width
+        initialImageH = img.height
+        initialImageCrop = RectF(img.srcCropRect)
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        invalidate()
     }
 
     private fun onStylusHoldTriggered() {
@@ -2648,11 +2716,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
                 // Draw Image Bitmap (respecting non-destructive crop rect)
                 canvas.drawBitmap(img.bitmap, img.getSrcPixelRect(), dstRect, imagePaint)
-
-                if (img.isSelected) {
-                    drawSelectionChrome(canvas, dstRect, img.getActionMenuCardRect(scaleFactor))
-                }
-
                 canvas.restore()
             }
 
@@ -2677,15 +2740,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     val lineEnd = layout.getLineEnd(lineIdx)
                     val lineBaseline = originY + layout.getLineBaseline(lineIdx)
                     canvas.drawText(txt.text, lineStart, lineEnd, originX, lineBaseline, textPaint)
-                }
-
-                if (txt.isSelected) {
-                    drawSelectionChrome(
-                        canvas = canvas,
-                        dstRect = dstRect,
-                        cardRect = txt.getActionMenuCardRect(scaleFactor),
-                        thirdActionLabel = "Edit"
-                    )
                 }
                 canvas.restore()
             }
@@ -2754,18 +2808,36 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             // Draw Active Laser Trail
             drawLaserTrail(canvas)
 
-            // Draw Active Selection Group (Lasso selection overlay)
+            // Draw Top-Layer Selection Borders, 8 Dots & Upright Action Cards (always on top & unrotated)
+            selectedImage?.let { img ->
+                if (img.isSelected) {
+                    canvas.save()
+                    if (img.rotation != 0f) canvas.rotate(img.rotation, img.x, img.y)
+                    drawSelectionBoxHandles(canvas, img.getDstRect())
+                    canvas.restore()
+                    drawActionMenuCard(canvas, img.getActionMenuCardRect(scaleFactor))
+                }
+            }
+            selectedText?.let { txt ->
+                if (txt.isSelected) {
+                    canvas.save()
+                    if (txt.rotation != 0f) canvas.rotate(txt.rotation, txt.x, txt.y)
+                    drawSelectionBoxHandles(canvas, txt.getDstRect())
+                    canvas.restore()
+                    drawActionMenuCard(canvas, txt.getActionMenuCardRect(scaleFactor), thirdActionLabel = "Edit")
+                }
+            }
             activeSelectionGroup?.let { group ->
                 canvas.save()
-                canvas.rotate(group.rotation, group.x, group.y)
+                if (group.rotation != 0f) canvas.rotate(group.rotation, group.x, group.y)
+                drawSelectionBoxHandles(canvas, group.getDstRect())
+                canvas.restore()
                 val showToText = isHandwritingToTextEnabled && group.strokes.any { it.toolType == ToolType.PEN && it.shapeType == ShapeType.NONE }
-                drawSelectionChrome(
+                drawActionMenuCard(
                     canvas = canvas,
-                    dstRect = group.getDstRect(),
                     cardRect = group.getActionMenuCardRect(scaleFactor, showToTextAction = showToText),
                     thirdActionLabel = if (showToText) "To Text" else null
                 )
-                canvas.restore()
             }
         }
 
@@ -2773,12 +2845,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         drawHandwritingPillOverlay(canvas)
     }
 
-    private fun drawSelectionChrome(
-        canvas: Canvas,
-        dstRect: RectF,
-        cardRect: RectF,
-        thirdActionLabel: String? = null
-    ) {
+    private fun drawSelectionBoxHandles(canvas: Canvas, dstRect: RectF) {
         // 1. Dashed Selection Border
         selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
         selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
@@ -2814,8 +2881,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             d.setTint(Color.parseColor("#818CF8"))
             d.draw(canvas)
         }
+    }
 
-        // 4. Floating Action Menu Card (2 or 3 rows)
+    private fun drawActionMenuCard(
+        canvas: Canvas,
+        cardRect: RectF,
+        thirdActionLabel: String? = null
+    ) {
+        // 4. Upright Floating Action Menu Card (2 or 3 rows)
         val rows = if (thirdActionLabel != null) 3 else 2
         val cardRadius = 12f / scaleFactor
         val shadowRect = RectF(cardRect.left, cardRect.top + 2f / scaleFactor, cardRect.right, cardRect.bottom + 3f / scaleFactor)
