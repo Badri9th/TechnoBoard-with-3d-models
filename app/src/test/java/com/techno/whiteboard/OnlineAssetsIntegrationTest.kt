@@ -194,7 +194,6 @@ class OnlineAssetsIntegrationTest {
         val picker = inflater.inflate(R.layout.popup_elements_picker, null, false)
         assertNotNull(picker.findViewById<View>(R.id.opt3DModels))
         assertNotNull(picker.findViewById<View>(R.id.optSvgIcons))
-        assertNotNull(picker.findViewById<View>(R.id.optIconsLibraries))
 
         val elementsDialog = inflater.inflate(R.layout.dialog_elements, null, false)
         assertNotNull(elementsDialog.findViewById<TextView>(R.id.btnOnlineExcalidrawPacks))

@@ -595,7 +595,12 @@ class OnlineAssetsSearchDialog(
                     holder.tvBadge.text = "Insert"
                     holder.tvBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E0F2FE"))
                     holder.tvBadge.setTextColor(Color.parseColor("#0369A1"))
-                    holder.ivThumb.setImageBitmap(el.previewBitmap)
+                    holder.ivThumb.clearColorFilter()
+                    val previewForLightCard = SvgRasterizer.adaptBitmapForCanvasBackground(
+                        el.previewBitmap,
+                        isDarkCanvas = false
+                    )
+                    holder.ivThumb.setImageBitmap(previewForLightCard)
                     holder.ivThumb.scaleType = ImageView.ScaleType.FIT_CENTER
                     holder.card.setOnClickListener {
                         val adapted = SvgRasterizer.adaptBitmapForCanvasBackground(el.previewBitmap, isDarkCanvasProvider())

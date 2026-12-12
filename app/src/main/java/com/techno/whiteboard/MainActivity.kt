@@ -4999,7 +4999,7 @@ class MainActivity : AppCompatActivity() {
     private fun showElementsOptionPicker() {
         val popupView = layoutInflater.inflate(R.layout.popup_elements_picker, null)
         val dm = resources.displayMetrics
-        val popupWidth = (290 * dm.density).toInt()
+        val popupWidth = (175 * dm.density).toInt()
         val popup = PopupWindow(
             popupView,
             popupWidth,
@@ -5017,11 +5017,6 @@ class MainActivity : AppCompatActivity() {
         popupView.findViewById<View>(R.id.optSvgIcons).setOnClickListener {
             popup.dismiss()
             openOnlineAssetsDialog(OnlineAssetMode.SVG_ICONS)
-        }
-
-        popupView.findViewById<View>(R.id.optIconsLibraries).setOnClickListener {
-            popup.dismiss()
-            openOnlineAssetsDialog(OnlineAssetMode.EXCALIDRAW_PACKS)
         }
 
         val location = IntArray(2)
