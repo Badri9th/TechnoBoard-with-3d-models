@@ -62,19 +62,26 @@ class SelectionAndBrowserScaleTest {
             assertEquals(aabb.top, cardRect.top, 0.5f)
             assertTrue(cardRect.height() > 0f && cardRect.width() > 0f)
 
-            val deleteHitX = cardRect.centerX()
-            val deleteHitY = cardRect.top + cardRect.height() * 0.25f
+            val hitX = cardRect.centerX()
+            val drawHitY = cardRect.top + cardRect.height() * 0.17f
             assertEquals(
-                "Delete button should hit at upright world coords for angle=$angle",
-                ImageHandleType.ACTION_DELETE,
-                img.getHandleHit(deleteHitX, deleteHitY, 1.0f)
+                "Draw button should hit at top row for angle=$angle",
+                ImageHandleType.ACTION_DRAW,
+                img.getHandleHit(hitX, drawHitY, 1.0f)
             )
 
-            val copyHitY = cardRect.top + cardRect.height() * 0.75f
+            val copyHitY = cardRect.top + cardRect.height() * 0.50f
             assertEquals(
-                "Copy button should hit at upright world coords for angle=$angle",
+                "Copy button should hit at middle row for angle=$angle",
                 ImageHandleType.ACTION_COPY,
-                img.getHandleHit(deleteHitX, copyHitY, 1.0f)
+                img.getHandleHit(hitX, copyHitY, 1.0f)
+            )
+
+            val deleteHitY = cardRect.top + cardRect.height() * 0.83f
+            assertEquals(
+                "Delete button should hit at bottom row for angle=$angle",
+                ImageHandleType.ACTION_DELETE,
+                img.getHandleHit(hitX, deleteHitY, 1.0f)
             )
         }
     }
@@ -194,5 +201,77 @@ class SelectionAndBrowserScaleTest {
         val container = com.techno.whiteboard.ui.SplitBoardContainer(themedContext())
         val colors = (0..3).map { container.getZoneAccentColor(it) }.toSet()
         assertEquals("Each of the 4 split zones must have a distinct outline color", 4, colors.size)
+    }
+
+    @Test
+    fun drawModeOnSelectedImageDrawsInsideImageAndExitsOnExitTap() {
+        val canvas = WhiteboardCanvasView(themedContext())
+        canvas.layout(0, 0, 1400, 900)
+        canvas.toolState.toolType = ToolType.PEN
+
+        // Default recognition settings must be disabled
+        assertEquals(false, canvas.isShapeRecognitionEnabled)
+        assertEquals(false, canvas.isHandwritingToTextEnabled)
+
+        val bmp = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        val img = WhiteboardImage(bitmap = bmp, x = 300f, y = 300f, width = 200f, height = 200f)
+        canvas.images.add(img)
+
+        // Hold to select image
+        val t0 = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, 300f, 300f, 0)
+        canvas.dispatchTouchEvent(down)
+        ShadowLooper.idleMainLooper(350, TimeUnit.MILLISECONDS)
+        val up = MotionEvent.obtain(t0, t0 + 350, MotionEvent.ACTION_UP, 300f, 300f, 0)
+        canvas.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+        assertEquals(img, getSelectedImage(canvas))
+
+        // Tap "Draw" row on action card
+        val drawRow = img.getDrawRowRect(1.0f)
+        val t1 = SystemClock.uptimeMillis() + 50
+        val drawDown = MotionEvent.obtain(t1, t1, MotionEvent.ACTION_DOWN, drawRow.centerX(), drawRow.centerY(), 0)
+        val drawUp = MotionEvent.obtain(t1, t1 + 20, MotionEvent.ACTION_UP, drawRow.centerX(), drawRow.centerY(), 0)
+        canvas.dispatchTouchEvent(drawDown)
+        canvas.dispatchTouchEvent(drawUp)
+        drawDown.recycle()
+        drawUp.recycle()
+        assertEquals(img, canvas.getDrawingTargetImage())
+
+        // Draw inside image: should create stroke without moving image
+        val initX = img.x
+        val t2 = SystemClock.uptimeMillis() + 100
+        val penDown = MotionEvent.obtain(t2, t2, MotionEvent.ACTION_DOWN, 260f, 260f, 0)
+        val penMove = MotionEvent.obtain(t2, t2 + 20, MotionEvent.ACTION_MOVE, 340f, 340f, 0)
+        val penUp = MotionEvent.obtain(t2, t2 + 40, MotionEvent.ACTION_UP, 340f, 340f, 0)
+        canvas.dispatchTouchEvent(penDown)
+        canvas.dispatchTouchEvent(penMove)
+        canvas.dispatchTouchEvent(penUp)
+        penDown.recycle()
+        penMove.recycle()
+        penUp.recycle()
+        assertEquals(initX, img.x, 0.1f)
+        assertEquals(1, canvas.strokes.size)
+
+        // Tap "Exit" (same top slot) to leave Draw mode
+        val t3 = SystemClock.uptimeMillis() + 160
+        val exitDown = MotionEvent.obtain(t3, t3, MotionEvent.ACTION_DOWN, drawRow.centerX(), drawRow.centerY(), 0)
+        val exitUp = MotionEvent.obtain(t3, t3 + 20, MotionEvent.ACTION_UP, drawRow.centerX(), drawRow.centerY(), 0)
+        canvas.dispatchTouchEvent(exitDown)
+        canvas.dispatchTouchEvent(exitUp)
+        exitDown.recycle()
+        exitUp.recycle()
+        assertNull(canvas.getDrawingTargetImage())
+    }
+
+    @Test
+    fun shapePackManagerInstallsAndValidatesBundle() {
+        val ctx = themedContext()
+        assertEquals(false, com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
+        val sampleJson = """{"pack_id":"v1","version":1,"shapes":[{"id":"CIRCLE"},{"id":"TRIANGLE"}]}"""
+        assertTrue(com.techno.whiteboard.shapes.ShapePackManager.markPackInstalledFromJson(ctx, sampleJson))
+        assertTrue(com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
+        assertEquals(2, com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(ctx))
     }
 }

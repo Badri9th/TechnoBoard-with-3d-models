@@ -375,8 +375,23 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     var isTwoFingerTapUndoEnabled: Boolean = true
     var isThreeFingerGesturesEnabled: Boolean = true
     var isSmoothInkEnabled: Boolean = true
-    var isShapeRecognitionEnabled: Boolean = true
-    var isHandwritingToTextEnabled: Boolean = true
+    var isShapeRecognitionEnabled: Boolean = false
+    var isHandwritingToTextEnabled: Boolean = false
+    private var drawingTargetImage: WhiteboardImage? = null
+
+    fun getDrawingTargetImage(): WhiteboardImage? = drawingTargetImage
+
+    private fun clampWorldPointToImage(img: WhiteboardImage, pt: PointF): PointF {
+        val local = WhiteboardImage.unrotatePoint(pt.x, pt.y, img.x, img.y, -img.rotation)
+        val dst = img.getDstRect()
+        val clampedX = local.x.coerceIn(dst.left, dst.right)
+        val clampedY = local.y.coerceIn(dst.top, dst.bottom)
+        return if (img.rotation != 0f) {
+            WhiteboardImage.unrotatePoint(clampedX, clampedY, img.x, img.y, img.rotation)
+        } else {
+            PointF(clampedX, clampedY)
+        }
+    }
     var isAutoConvertTextEnabled: Boolean = false
 
     // Stylus Draw & Hold (~0.4s) state for Circle-to-Select and Shape Recognition
@@ -1222,8 +1237,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val handle = selectedImage!!.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
             if (handle != ImageHandleType.NONE) {
                 when (handle) {
+                    ImageHandleType.ACTION_DRAW -> {
+                        val img = selectedImage!!
+                        drawingTargetImage = if (drawingTargetImage == img) null else img
+                        imageTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
                     ImageHandleType.ACTION_DELETE -> {
                         val img = selectedImage!!
+                        drawingTargetImage = null
                         images.remove(img)
                         undoStack.add(CanvasAction.RemoveImage(img))
                         redoStack.clear()
@@ -1235,6 +1259,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     }
                     ImageHandleType.ACTION_COPY -> {
                         val img = selectedImage!!
+                        drawingTargetImage = null
                         val copyOffset = 30f / scaleFactor
                         val copy = img.deepCopy().apply {
                             x = img.x + copyOffset
@@ -1281,7 +1306,15 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // 2. Did user tap inside a text or image item? (Skip selection grab when explicitly drawing a Shape/Connector)
+        // If in Draw-on-Image mode, only allow bottom toolbar tools inside drawingTargetImage
+        val activeDrawImg = drawingTargetImage
+        if (activeDrawImg != null) {
+            if (!activeDrawImg.contains(worldPt.x, worldPt.y)) {
+                return
+            }
+            // Fall through directly to active tool below (do not drag/move image)
+        } else {
+            // 2. Did user tap inside a text or image item? (Skip selection grab when explicitly drawing a Shape/Connector)
         val allowObjectSelect = effectiveTool != ToolType.SHAPE
         val hitText = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) texts.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitText != null) {
@@ -1313,7 +1346,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         // 2B. Did user tap inside an image/document?
         // If NOT already selected, require click-and-hold (300ms) to select so single tap/drag draws/annotates directly on top!
         val hitImg = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
-        if (hitImg != null && selectedImage == hitImg) {
+        if (activeDrawImg == null && hitImg != null && selectedImage == hitImg) {
             selectImageAndBringToFront(hitImg)
             textTouchMode = ImageTouchMode.NONE
             imageTouchMode = ImageTouchMode.DRAG_MOVE
@@ -1341,7 +1374,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             invalidate()
             return
         }
-        if (selectedImage != null && selectedImage!!.contains(worldPt.x, worldPt.y)) {
+        if (activeDrawImg == null && selectedImage != null && selectedImage!!.contains(worldPt.x, worldPt.y)) {
             imageTouchMode = ImageTouchMode.DRAG_MOVE
             activeHandleType = ImageHandleType.NONE
             imageDragStartWorld = PointF(worldPt.x, worldPt.y)
@@ -1389,6 +1422,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             } else {
                 cancelImageSelectHold()
             }
+        }
         }
 
         when (effectiveTool) {
@@ -1814,7 +1848,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
             if (stroke != null) {
                 val minPointSpacing = if (isSmoothInkEnabled) (2.5f / scaleFactor) else 0f
-                fun appendStrokePoint(pt: PointF) {
+                fun appendStrokePoint(rawPt: PointF) {
+                    val pt = drawingTargetImage?.let { clampWorldPointToImage(it, rawPt) } ?: rawPt
                     if (stroke.toolType == ToolType.SHAPE) {
                         if (pId == snappedShapePointerId) {
                             if (stroke.shapeType == ShapeType.LINE || stroke.shapeType == ShapeType.ARROW) {
@@ -2670,6 +2705,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     }
 
     private fun selectImageAndBringToFront(img: WhiteboardImage?) {
+        if (drawingTargetImage != img) {
+            drawingTargetImage = null
+        }
         selectedText?.isSelected = false
         selectedText = null
         activeSelectionGroup = null
@@ -2857,7 +2895,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     if (img.rotation != 0f) canvas.rotate(img.rotation, img.x, img.y)
                     drawSelectionBoxHandles(canvas, img.getDstRect())
                     canvas.restore()
-                    drawActionMenuCard(canvas, img.getActionMenuCardRect(scaleFactor))
+                    drawActionMenuCard(
+                        canvas = canvas,
+                        cardRect = img.getActionMenuCardRect(scaleFactor),
+                        isDrawImageCard = true,
+                        isInDrawMode = (drawingTargetImage == img)
+                    )
                 }
             }
             selectedText?.let { txt ->
@@ -2928,10 +2971,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private fun drawActionMenuCard(
         canvas: Canvas,
         cardRect: RectF,
-        thirdActionLabel: String? = null
+        thirdActionLabel: String? = null,
+        isDrawImageCard: Boolean = false,
+        isInDrawMode: Boolean = false
     ) {
         // 4. Upright Floating Action Menu Card (2 or 3 rows)
-        val rows = if (thirdActionLabel != null) 3 else 2
+        val rows = if (isDrawImageCard || thirdActionLabel != null) 3 else 2
         val cardRadius = 12f / scaleFactor
         val shadowRect = RectF(cardRect.left, cardRect.top + 2f / scaleFactor, cardRect.right, cardRect.bottom + 3f / scaleFactor)
         canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
@@ -2949,6 +2994,46 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val iconRadius = 8f / scaleFactor
         val iconCenterX = cardRect.left + 18f / scaleFactor
         val textStartX = cardRect.left + 34f / scaleFactor
+
+        if (isDrawImageCard) {
+            // Row 1: Draw (or X Exit when in draw mode)
+            val row1CenterY = cardRect.top + rowH * 0.5f
+            if (isInDrawMode) {
+                actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
+                actionCardDeleteTextPaint.textAlign = Paint.Align.CENTER
+                canvas.drawText("✕", iconCenterX, row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+                actionCardDeleteTextPaint.textAlign = Paint.Align.LEFT
+                canvas.drawText("Exit", textStartX, row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+            } else {
+                actionCardAccentTextPaint.textSize = 12f / scaleFactor
+                actionCardAccentTextPaint.textAlign = Paint.Align.CENTER
+                canvas.drawText("✎", iconCenterX, row1CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+                actionCardAccentTextPaint.textAlign = Paint.Align.LEFT
+                actionCardAccentTextPaint.textSize = 12.5f / scaleFactor
+                canvas.drawText("Draw", textStartX, row1CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+            }
+
+            // Row 2: Copy
+            val row2CenterY = cardRect.top + rowH * 1.5f
+            duplicateIconDrawable?.let { d ->
+                d.setBounds((iconCenterX - iconRadius).toInt(), (row2CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row2CenterY + iconRadius).toInt())
+                d.setTint(Color.parseColor("#475569"))
+                d.draw(canvas)
+            }
+            actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
+            canvas.drawText("Copy", textStartX, row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f, actionCardCopyTextPaint)
+
+            // Row 3: Delete
+            val row3CenterY = cardRect.top + rowH * 2.5f
+            deleteIconDrawable?.let { d ->
+                d.setBounds((iconCenterX - iconRadius).toInt(), (row3CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row3CenterY + iconRadius).toInt())
+                d.setTint(Color.parseColor("#EF4444"))
+                d.draw(canvas)
+            }
+            actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
+            canvas.drawText("Delete", textStartX, row3CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+            return
+        }
 
         // Row 1: Delete
         val row1CenterY = cardRect.top + rowH * 0.5f

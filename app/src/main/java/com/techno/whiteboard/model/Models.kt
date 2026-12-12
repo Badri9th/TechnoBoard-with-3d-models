@@ -752,6 +752,7 @@ enum class ImageHandleType {
     ROTATION,
     ACTION_DELETE,
     ACTION_COPY,
+    ACTION_DRAW,
     ACTION_EDIT,
     ACTION_TO_TEXT;
 
@@ -819,21 +820,30 @@ internal object BoxHandleGeometry {
         rotation: Float,
         scaleFactor: Float,
         thirdAction: ImageHandleType = ImageHandleType.NONE,
-        cardWidthDp: Float = 105f
+        cardWidthDp: Float = 105f,
+        isDrawCopyDeleteOrder: Boolean = false
     ): ImageHandleType {
         val safeScale = scaleFactor.coerceAtLeast(0.1f)
 
         // 1. Upright Floating Action Card (tested in world coords so it never rotates)
-        val rows = if (thirdAction != ImageHandleType.NONE) 3 else 2
+        val rows = if (isDrawCopyDeleteOrder || thirdAction != ImageHandleType.NONE) 3 else 2
         val cardRect = uprightActionMenuCardRect(x, y, width, height, rotation, safeScale, rows, cardWidthDp)
         val pad = 6f / safeScale
         val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
         if (paddedCard.contains(worldX, worldY)) {
             val rowH = cardRect.height() / rows
-            return when {
-                worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_DELETE
-                worldY <= cardRect.top + rowH * 2f || thirdAction == ImageHandleType.NONE -> ImageHandleType.ACTION_COPY
-                else -> thirdAction
+            return if (isDrawCopyDeleteOrder) {
+                when {
+                    worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_DRAW
+                    worldY <= cardRect.top + rowH * 2f -> ImageHandleType.ACTION_COPY
+                    else -> ImageHandleType.ACTION_DELETE
+                }
+            } else {
+                when {
+                    worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_DELETE
+                    worldY <= cardRect.top + rowH * 2f || thirdAction == ImageHandleType.NONE -> ImageHandleType.ACTION_COPY
+                    else -> thirdAction
+                }
             }
         }
 
@@ -1002,16 +1012,22 @@ data class WhiteboardImage(
     fun getBounds(): RectF = getDstRect()
 
     fun getActionMenuCardRect(scaleFactor: Float): RectF =
-        BoxHandleGeometry.uprightActionMenuCardRect(x, y, width, height, rotation, scaleFactor, rowCount = 2)
+        BoxHandleGeometry.uprightActionMenuCardRect(x, y, width, height, rotation, scaleFactor, rowCount = 3)
 
-    fun getDeleteRowRect(scaleFactor: Float): RectF {
+    fun getDrawRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top, card.right, card.top + card.height() / 2f)
+        return RectF(card.left, card.top, card.right, card.top + card.height() / 3f)
     }
 
     fun getCopyRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top + card.height() / 2f, card.right, card.bottom)
+        val rowH = card.height() / 3f
+        return RectF(card.left, card.top + rowH, card.right, card.top + rowH * 2f)
+    }
+
+    fun getDeleteRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        return RectF(card.left, card.top + card.height() * 2f / 3f, card.right, card.bottom)
     }
 
     fun getRotationHandlePos(scaleFactor: Float): PointF {
@@ -1030,7 +1046,8 @@ data class WhiteboardImage(
             height = height,
             rotation = rotation,
             scaleFactor = scaleFactor,
-            thirdAction = ImageHandleType.NONE
+            thirdAction = ImageHandleType.NONE,
+            isDrawCopyDeleteOrder = true
         )
 
     fun getResizeHandlePos(): PointF {

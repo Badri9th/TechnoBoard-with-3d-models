@@ -405,13 +405,13 @@ class MainActivity : AppCompatActivity() {
         splitBoardContainer.setDualTipStylusEnabled(dualTipEnabled)
         val palmToEraseEnabled = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
         splitBoardContainer.setPalmToEraseEnabled(palmToEraseEnabled)
-        val handwritingEnabled = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
+        val handwritingEnabled = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, false)
         splitBoardContainer.setStylusAndRecognitionSettings(
             circleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true),
             scribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true),
             twoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true),
             smoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true),
-            shapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true),
+            shapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, false),
             handwritingToText = handwritingEnabled,
             autoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false),
             threeFingerGestures = prefs.getBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, true)
@@ -2038,8 +2038,8 @@ class MainActivity : AppCompatActivity() {
         var curTwoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true)
         var curThreeFingerGestures = prefs.getBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, true)
         var curSmoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true)
-        var curShapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, true)
-        var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, true)
+        var curShapeRecognition = prefs.getBoolean(KEY_RECOG_SHAPE_SNAP, false)
+        var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, false)
         var curAutoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
         var curAutoCheckUpdates = prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)
         var curToolbarSide = topToolbarSide
@@ -2816,7 +2816,26 @@ class MainActivity : AppCompatActivity() {
         swTwoFingerUndo?.setOnCheckedChangeListener { _, isChecked -> curTwoFingerUndo = isChecked }
         swThreeFingerGestures?.setOnCheckedChangeListener { _, isChecked -> curThreeFingerGestures = isChecked }
         swSmoothInk?.setOnCheckedChangeListener { _, isChecked -> curSmoothInk = isChecked }
-        swShapeRecognition?.setOnCheckedChangeListener { _, isChecked -> curShapeRecognition = isChecked }
+        swShapeRecognition?.setOnCheckedChangeListener { _, isChecked ->
+            if (!isChecked) {
+                curShapeRecognition = false
+                return@setOnCheckedChangeListener
+            }
+            if (com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(this)) {
+                curShapeRecognition = true
+            } else {
+                showShapePackDownloadDialog(
+                    onSuccess = {
+                        curShapeRecognition = true
+                        swShapeRecognition.isChecked = true
+                    },
+                    onCancelOrFail = {
+                        curShapeRecognition = false
+                        swShapeRecognition.isChecked = false
+                    }
+                )
+            }
+        }
         swHandwritingToText?.setOnCheckedChangeListener { _, isChecked ->
             curHandwritingToText = isChecked
             updateAutoConvertRowState()
@@ -2983,8 +3002,8 @@ class MainActivity : AppCompatActivity() {
             curTwoFingerUndo = true
             curThreeFingerGestures = true
             curSmoothInk = true
-            curShapeRecognition = true
-            curHandwritingToText = true
+            curShapeRecognition = false
+            curHandwritingToText = false
             curAutoConvertText = false
             curAutoCheckUpdates = true
             curBrowserScale = 67
@@ -5034,6 +5053,121 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
         }
+    }
+
+    private fun showShapePackDownloadDialog(
+        onSuccess: () -> Unit,
+        onCancelOrFail: () -> Unit
+    ) {
+        val dm = resources.displayMetrics
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.setCancelable(false)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = (16 * dm.density).toInt()
+            setPadding(p, p, p, p)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0F172A"))
+                cornerRadius = 14f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+        }
+
+        val title = TextView(this).apply {
+            text = "Shape Recognition Pack"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
+        val subtitle = TextView(this).apply {
+            text = "Download the 15+ shape auto-recognition & correction bundle to enable Shape Snap."
+            textSize = 12f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, (6 * dm.density).toInt(), 0, (12 * dm.density).toInt())
+        }
+        val progressBar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#38BDF8"))
+        }
+        val statusText = TextView(this).apply {
+            textSize = 11f
+            setTextColor(Color.parseColor("#38BDF8"))
+            visibility = View.GONE
+            setPadding(0, (4 * dm.density).toInt(), 0, (10 * dm.density).toInt())
+        }
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, (6 * dm.density).toInt(), 0, 0)
+        }
+        val btnCancel = TextView(this).apply {
+            text = "Cancel"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding((12 * dm.density).toInt(), (8 * dm.density).toInt(), (12 * dm.density).toInt(), (8 * dm.density).toInt())
+            setOnClickListener {
+                dialog.dismiss()
+                onCancelOrFail()
+            }
+        }
+        val btnDownload = TextView(this).apply {
+            text = "Download Pack"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding((14 * dm.density).toInt(), (8 * dm.density).toInt(), (14 * dm.density).toInt(), (8 * dm.density).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0284C7"))
+                cornerRadius = 8f * dm.density
+            }
+        }
+
+        btnDownload.setOnClickListener {
+            btnDownload.isEnabled = false
+            btnDownload.alpha = 0.5f
+            btnCancel.visibility = View.GONE
+            progressBar.visibility = View.VISIBLE
+            statusText.visibility = View.VISIBLE
+            statusText.text = "Downloading shape bundle..."
+
+            lifecycleScope.launch {
+                val result = com.techno.whiteboard.shapes.ShapePackManager.downloadPack(this@MainActivity) { pct ->
+                    progressBar.progress = pct
+                    statusText.text = "Downloading... $pct%"
+                }
+                if (result.isSuccess) {
+                    dialog.dismiss()
+                    onSuccess()
+                } else {
+                    statusText.setTextColor(Color.parseColor("#EF4444"))
+                    statusText.text = "Download failed: ${result.exceptionOrNull()?.message ?: "Check internet"}"
+                    btnCancel.visibility = View.VISIBLE
+                    btnCancel.text = "Close"
+                    btnDownload.isEnabled = true
+                    btnDownload.alpha = 1f
+                    btnDownload.text = "Retry"
+                }
+            }
+        }
+
+        btnRow.addView(btnCancel)
+        btnRow.addView(btnDownload)
+        card.addView(title)
+        card.addView(subtitle)
+        card.addView(progressBar)
+        card.addView(statusText)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout((290 * dm.density).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
+        dialog.show()
     }
 
     override fun onDestroy() {

@@ -1,0 +1,23 @@
+{
+  "pack_id": "technoboard-shape-pack-v1",
+  "version": 1,
+  "name": "TechnoBoard Smart Shape Recognition Bundle",
+  "description": "Auto-recognition and geometric correction templates for 15+ whiteboard shapes.",
+  "shapes": [
+    { "id": "LINE", "label": "Straight Line", "min_points": 2, "closed": false, "auto_snap": true },
+    { "id": "DASHED_LINE", "label": "Dashed Line", "min_points": 2, "closed": false, "auto_snap": true },
+    { "id": "ARROW", "label": "Arrow", "min_points": 3, "closed": false, "auto_snap": true },
+    { "id": "DOUBLE_ARROW", "label": "Double Arrow", "min_points": 4, "closed": false, "auto_snap": true },
+    { "id": "CURVED_ARROW", "label": "Curved Arrow", "min_points": 5, "closed": false, "auto_snap": true },
+    { "id": "CIRCLE", "label": "Circle", "min_points": 8, "closed": true, "auto_snap": true },
+    { "id": "OVAL", "label": "Oval / Ellipse", "min_points": 8, "closed": true, "auto_snap": true },
+    { "id": "TRIANGLE", "label": "Triangle", "min_points": 4, "closed": true, "auto_snap": true },
+    { "id": "RIGHT_TRIANGLE", "label": "Right Triangle", "min_points": 4, "closed": true, "auto_snap": true },
+    { "id": "SQUARE", "label": "Square", "min_points": 5, "closed": true, "auto_snap": true },
+    { "id": "RECTANGLE", "label": "Rectangle", "min_points": 5, "closed": true, "auto_snap": true },
+    { "id": "DIAMOND", "label": "Diamond / Rhombus", "min_points": 5, "closed": true, "auto_snap": true },
+    { "id": "PENTAGON", "label": "Pentagon", "min_points": 6, "closed": true, "auto_snap": true },
+    { "id": "HEXAGON", "label": "Hexagon", "min_points": 7, "closed": true, "auto_snap": true },
+    { "id": "STAR", "label": "Star", "min_points": 10, "closed": true, "auto_snap": true }
+  ]
+}
