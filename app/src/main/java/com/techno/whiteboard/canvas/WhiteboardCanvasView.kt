@@ -522,10 +522,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return toolState.toolType
         }
 
-        // Only apply dual-tip pen/highlighter switching when in drawing mode (PEN or HIGHLIGHTER).
-        // If user explicitly chose ERASER, SHAPE, PAN_ZOOM, or LASSO_SELECT, respect that tool.
-        val isDrawingMode = (toolState.toolType == ToolType.PEN || toolState.toolType == ToolType.HIGHLIGHTER)
-        if (!isDrawingMode) {
+        // Only apply dual-tip pen/highlighter switching when user is in PEN mode.
+        // If user explicitly chose HIGHLIGHTER, ERASER, SHAPE, PAN_ZOOM, or LASSO_SELECT, honor that tool directly.
+        if (toolState.toolType != ToolType.PEN) {
             return toolState.toolType
         }
 
@@ -3729,6 +3728,24 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 bounds.union(r)
             }
         }
+        for (txt in texts) {
+            val r = txt.getDstRect()
+            if (!hasContent) {
+                bounds.set(r)
+                hasContent = true
+            } else {
+                bounds.union(r)
+            }
+        }
+        pdfBitmap?.let { bmp ->
+            val r = RectF(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
+            if (!hasContent) {
+                bounds.set(r)
+                hasContent = true
+            } else {
+                bounds.union(r)
+            }
+        }
         if (hasContent && width > 0 && height > 0 && bounds.width() > 0 && bounds.height() > 0) {
             val padding = 60f
             val scaleX = (width - padding * 2) / bounds.width()
@@ -3743,6 +3760,47 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         } else {
             resetView()
         }
+    }
+
+    /**
+     * Fits the currently loaded [pdfBitmap] cleanly inside the visible viewport,
+     * leaving safe margins for top PDF bar, side toolbar, and bottom toolbars.
+     */
+    fun fitPdfToScreen(
+        topInsetPx: Float = 72f * resources.displayMetrics.density,
+        bottomInsetPx: Float = 78f * resources.displayMetrics.density,
+        sideInsetPx: Float = 60f * resources.displayMetrics.density
+    ) {
+        val bmp = pdfBitmap ?: return
+        if (width <= 0 || height <= 0 || bmp.width <= 0 || bmp.height <= 0) {
+            post {
+                if (pdfBitmap === bmp && width > 0 && height > 0) {
+                    fitPdfToScreen(topInsetPx, bottomInsetPx, sideInsetPx)
+                }
+            }
+            return
+        }
+        val availW = (width - sideInsetPx * 2f).coerceAtLeast(100f)
+        val availH = (height - topInsetPx - bottomInsetPx).coerceAtLeast(100f)
+        val targetScale = minOf(availW / bmp.width.toFloat(), availH / bmp.height.toFloat()).coerceIn(0.15f, 3.0f)
+        scaleFactor = targetScale
+        transX = (width - bmp.width * targetScale) / 2f
+        transY = topInsetPx + (availH - bmp.height * targetScale) / 2f
+        updateMatrix()
+        invalidate()
+        onZoomChangeListener?.invoke(scaleFactor)
+    }
+
+    fun replaceAllStrokesForPageSwitch(newStrokes: List<DrawingStroke>): List<DrawingStroke> {
+        val previous = strokes.map { it.deepCopy() }
+        strokes.clear()
+        strokes.addAll(newStrokes.map { it.deepCopy() })
+        activeStrokes.clear()
+        undoStack.clear()
+        redoStack.clear()
+        clearPendingHandwriting()
+        invalidate()
+        return previous
     }
 
     fun exportToBitmap(): Bitmap {

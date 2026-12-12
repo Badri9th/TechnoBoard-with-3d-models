@@ -28,7 +28,13 @@ object UiScaleHelper {
         if (widthPx <= 0 || heightPx <= 0 || density <= 0f) return 1.0f
         val widthDp = widthPx / density
         val heightDp = heightPx / density
+        val shortEdgeDp = min(widthDp, heightDp)
         val rawScale = min(widthDp / BASELINE_WIDTH_DP, heightDp / BASELINE_HEIGHT_DP)
+        // Only scale UP > 1.0f on genuine tablet / smartboard displays (short edge >= 540dp);
+        // keep phones (even with low override DPI like 249dpi) at 1.0f unless ultra-narrow.
+        if (shortEdgeDp < 540f) {
+            return rawScale.coerceIn(MIN_UI_SCALE, 1.0f)
+        }
         return rawScale.coerceIn(MIN_UI_SCALE, MAX_UI_SCALE)
     }
 

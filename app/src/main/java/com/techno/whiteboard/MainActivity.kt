@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
     private var ivSplashLogo: ImageView? = null
 
     // Top Toolbars
-    private lateinit var llGlobalToolbar: LinearLayout
+    private lateinit var llGlobalToolbar: com.techno.whiteboard.ui.DraggableEdgeToolbarLayout
     private lateinit var ivGlobalToolbarDragHandle: ImageView
     private lateinit var ivGlobalToolbarDragHandleBottom: ImageView
     private lateinit var llSplitTopToolbar: LinearLayout
@@ -148,9 +148,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvPdfPageIndicator: TextView
     private lateinit var btnPdfPrev: Button
     private lateinit var btnPdfNext: Button
+    private lateinit var btnPdfLayoutToggle: TextView
     private lateinit var btnPdfClose: ImageButton
 
     private lateinit var pdfHelper: PdfAnnotationHelper
+    private var pdfRenderJob: kotlinx.coroutines.Job? = null
+    private val pdfPageAnnotations = mutableMapOf<Int, List<com.techno.whiteboard.model.DrawingStroke>>()
+    private var lastDisplayedPdfPageIndex: Int = -1
+    private var didAutoSwitchPdfDarkInk: Boolean = false
 
     // Active floating browser instances
     private val activeBrowsers = mutableListOf<FloatingBrowserView>()
@@ -428,11 +433,10 @@ class MainActivity : AppCompatActivity() {
             com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
         }
 
+        toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
         topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
         topToolbarVerticalAlign = prefs.getString(KEY_TOP_TOOLBAR_VALIGN, "top") ?: "top"
         updateTopToolbarPosition(topToolbarSide, topToolbarVerticalAlign, animate = false)
-
-        toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
         applyToolbarScale(toolbarScale)
 
         timerScale = prefs.getFloat(KEY_TIMER_SCALE, 1.0f)
@@ -573,18 +577,24 @@ class MainActivity : AppCompatActivity() {
             llUnifiedBottomToolbar.scaleY = effectiveScale
         }
 
-        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        val zoomScale = computeZoomUiScale()
         llBottomRightZoomControls.post {
             llBottomRightZoomControls.pivotX = llBottomRightZoomControls.width.toFloat()
             llBottomRightZoomControls.pivotY = llBottomRightZoomControls.height.toFloat()
-            llBottomRightZoomControls.scaleX = responsiveScale
-            llBottomRightZoomControls.scaleY = responsiveScale
+            llBottomRightZoomControls.scaleX = zoomScale
+            llBottomRightZoomControls.scaleY = zoomScale
         }
         llZoomUnhideOption.post {
             llZoomUnhideOption.pivotX = llZoomUnhideOption.width.toFloat()
             llZoomUnhideOption.pivotY = llZoomUnhideOption.height.toFloat()
-            llZoomUnhideOption.scaleX = responsiveScale
-            llZoomUnhideOption.scaleY = responsiveScale
+            llZoomUnhideOption.scaleX = zoomScale
+            llZoomUnhideOption.scaleY = zoomScale
+        }
+        llPdfControls.post {
+            llPdfControls.pivotX = llPdfControls.width / 2f
+            llPdfControls.pivotY = 0f
+            llPdfControls.scaleX = effectiveScale
+            llPdfControls.scaleY = effectiveScale
         }
 
         splitBoardContainer.setToolbarsScale(effectiveScale)
@@ -605,64 +615,23 @@ class MainActivity : AppCompatActivity() {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
+    private fun computeZoomUiScale(): Float {
+        return com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+    }
+
     private fun setupToolbarDrag() {
-        var startRawX = 0f
-        var startRawY = 0f
-        var initialViewX = 0f
-        var initialViewY = 0f
-        var isDragging = false
-        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
-
-        val dragListener = View.OnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startRawX = event.rawX
-                    startRawY = event.rawY
-                    initialViewX = llGlobalToolbar.x
-                    initialViewY = llGlobalToolbar.y
-                    isDragging = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - startRawX
-                    val dy = event.rawY - startRawY
-                    if (!isDragging && kotlin.math.hypot(dx, dy) > touchSlop) {
-                        isDragging = true
-                        llGlobalToolbar.parent?.requestDisallowInterceptTouchEvent(true)
-                    }
-                    if (isDragging) {
-                        val screenWidth = resources.displayMetrics.widthPixels
-                        val screenHeight = resources.displayMetrics.heightPixels
-                        val maxMarginX = (screenWidth - llGlobalToolbar.width).toFloat()
-                        val maxMarginY = (screenHeight - llGlobalToolbar.height).toFloat()
-
-                        llGlobalToolbar.x = (initialViewX + dx).coerceIn(0f, maxMarginX)
-                        llGlobalToolbar.y = (initialViewY + dy).coerceIn(0f, maxMarginY)
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isDragging) {
-                        val screenWidth = resources.displayMetrics.widthPixels
-                        val screenHeight = resources.displayMetrics.heightPixels
-                        val centerX = llGlobalToolbar.x + llGlobalToolbar.pivotX +
-                            (llGlobalToolbar.width / 2f - llGlobalToolbar.pivotX) * llGlobalToolbar.scaleX
-                        val centerY = llGlobalToolbar.y + llGlobalToolbar.pivotY +
-                            (llGlobalToolbar.height / 2f - llGlobalToolbar.pivotY) * llGlobalToolbar.scaleY
-                        val (targetSide, targetValign) = com.techno.whiteboard.ui.UiScaleHelper.resolveToolbarDock(
-                            centerX, centerY, screenWidth, screenHeight
-                        )
-                        updateTopToolbarPosition(targetSide, targetValign, animate = true)
-                    }
-                    isDragging = false
-                    true
-                }
-                else -> false
-            }
+        llGlobalToolbar.onDragEndListener = {
+            val screenWidth = resources.displayMetrics.widthPixels
+            val screenHeight = resources.displayMetrics.heightPixels
+            val centerX = llGlobalToolbar.x + llGlobalToolbar.pivotX +
+                (llGlobalToolbar.width / 2f - llGlobalToolbar.pivotX) * llGlobalToolbar.scaleX
+            val centerY = llGlobalToolbar.y + llGlobalToolbar.pivotY +
+                (llGlobalToolbar.height / 2f - llGlobalToolbar.pivotY) * llGlobalToolbar.scaleY
+            val (targetSide, targetValign) = com.techno.whiteboard.ui.UiScaleHelper.resolveToolbarDock(
+                centerX, centerY, screenWidth, screenHeight
+            )
+            updateTopToolbarPosition(targetSide, targetValign, animate = true)
         }
-
-        ivGlobalToolbarDragHandle.setOnTouchListener(dragListener)
-        ivGlobalToolbarDragHandleBottom.setOnTouchListener(dragListener)
     }
 
     private fun initViews() {
@@ -714,6 +683,7 @@ class MainActivity : AppCompatActivity() {
         tvPdfPageIndicator = findViewById(R.id.tvPdfPageIndicator)
         btnPdfPrev = findViewById(R.id.btnPdfPrev)
         btnPdfNext = findViewById(R.id.btnPdfNext)
+        btnPdfLayoutToggle = findViewById(R.id.btnPdfLayoutToggle)
         btnPdfClose = findViewById(R.id.btnPdfClose)
 
         // Bottom Right Zoom Controls
@@ -1059,18 +1029,48 @@ class MainActivity : AppCompatActivity() {
 
         // --- PDF Controls ---
         btnPdfPrev.setOnClickListener {
-            if (pdfHelper.previousPage()) updatePdfDisplay()
+            if (pdfHelper.previousPage()) updatePdfDisplay(fitToScreen = true)
         }
 
         btnPdfNext.setOnClickListener {
-            if (pdfHelper.nextPage()) updatePdfDisplay()
+            if (pdfHelper.nextPage()) updatePdfDisplay(fitToScreen = true)
+        }
+
+        tvPdfPageIndicator.setOnClickListener {
+            if (pdfHelper.pageCount > 0) {
+                showPdfGoToPageDialog()
+            }
+        }
+
+        btnPdfLayoutToggle.setOnClickListener {
+            if (pdfHelper.pageCount > 0) {
+                val twoPage = pdfHelper.toggleTwoPageMode()
+                btnPdfLayoutToggle.text = if (twoPage) "2P" else "1P"
+                btnPdfLayoutToggle.setTextColor(
+                    Color.parseColor(if (twoPage) "#38BDF8" else "#E2E8F0")
+                )
+                updatePdfDisplay(fitToScreen = true)
+            }
         }
 
         btnPdfClose.setOnClickListener {
+            pdfRenderJob?.cancel()
             pdfHelper.close()
+            pdfPageAnnotations.clear()
+            lastDisplayedPdfPageIndex = -1
             llPdfControls.visibility = View.GONE
-            splitBoardContainer.getActiveCanvas().pdfBitmap = null
-            splitBoardContainer.getActiveCanvas().invalidate()
+            val canvas = splitBoardContainer.getActiveCanvas()
+            canvas.pdfBitmap = null
+            canvas.replaceAllStrokesForPageSwitch(emptyList())
+            if (didAutoSwitchPdfDarkInk &&
+                canvas.toolState.color == Color.parseColor("#0F172A") &&
+                SvgRasterizer.isColorDark(canvas.canvasBackgroundColor)
+            ) {
+                canvas.toolState.color = Color.WHITE
+                syncUnifiedToolbarState(canvas)
+            }
+            didAutoSwitchPdfDarkInk = false
+            canvas.resetView()
         }
 
         setupTooltips()
@@ -1281,25 +1281,26 @@ class MainActivity : AppCompatActivity() {
             llZoomUnhideOption.y = dockY
         }
 
+        val zoomScale = computeZoomUiScale()
         llBottomRightZoomControls.animate()
             .alpha(0f)
-            .scaleX(0.7f)
-            .scaleY(0.7f)
+            .scaleX(zoomScale * 0.7f)
+            .scaleY(zoomScale * 0.7f)
             .setDuration(180)
             .withEndAction {
                 llBottomRightZoomControls.visibility = View.GONE
                 llBottomRightZoomControls.alpha = 1f
-                llBottomRightZoomControls.scaleX = 1f
-                llBottomRightZoomControls.scaleY = 1f
+                llBottomRightZoomControls.scaleX = zoomScale
+                llBottomRightZoomControls.scaleY = zoomScale
 
                 llZoomUnhideOption.alpha = 0f
-                llZoomUnhideOption.scaleX = 0.7f
-                llZoomUnhideOption.scaleY = 0.7f
+                llZoomUnhideOption.scaleX = zoomScale * 0.7f
+                llZoomUnhideOption.scaleY = zoomScale * 0.7f
                 llZoomUnhideOption.visibility = View.VISIBLE
                 llZoomUnhideOption.animate()
                     .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
+                    .scaleX(zoomScale)
+                    .scaleY(zoomScale)
                     .setDuration(150)
                     .start()
             }
@@ -1312,6 +1313,7 @@ class MainActivity : AppCompatActivity() {
         val parentView = llBottomRightZoomControls.parent as? View
         val unhideX = llZoomUnhideOption.x
         val unhideY = llZoomUnhideOption.y
+        val zoomScale = computeZoomUiScale()
 
         if (parentView != null && parentView.width > 0 && parentView.height > 0) {
             val dm = resources.displayMetrics
@@ -1321,12 +1323,12 @@ class MainActivity : AppCompatActivity() {
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
                 )
             }
-            val effW = if (llBottomRightZoomControls.width > 0) llBottomRightZoomControls.width.toFloat()
-                       else (llBottomRightZoomControls.measuredWidth.toFloat().takeIf { it > 0 } ?: (180f * dm.density))
-            val effH = if (llBottomRightZoomControls.height > 0) llBottomRightZoomControls.height.toFloat()
-                       else (llBottomRightZoomControls.measuredHeight.toFloat().takeIf { it > 0 } ?: (40f * dm.density))
-            val pillW = if (llZoomUnhideOption.width > 0) llZoomUnhideOption.width.toFloat() else (68f * dm.density)
-            val pillH = if (llZoomUnhideOption.height > 0) llZoomUnhideOption.height.toFloat() else (36f * dm.density)
+            val effW = (if (llBottomRightZoomControls.width > 0) llBottomRightZoomControls.width.toFloat()
+                       else (llBottomRightZoomControls.measuredWidth.toFloat().takeIf { it > 0 } ?: (180f * dm.density))) * zoomScale
+            val effH = (if (llBottomRightZoomControls.height > 0) llBottomRightZoomControls.height.toFloat()
+                       else (llBottomRightZoomControls.measuredHeight.toFloat().takeIf { it > 0 } ?: (40f * dm.density))) * zoomScale
+            val pillW = (if (llZoomUnhideOption.width > 0) llZoomUnhideOption.width.toFloat() else (38f * dm.density)) * zoomScale
+            val pillH = (if (llZoomUnhideOption.height > 0) llZoomUnhideOption.height.toFloat() else (38f * dm.density)) * zoomScale
 
             val targetX = if (unhideX > parentView.width / 2) {
                 (unhideX + pillW - effW).coerceIn(0f, (parentView.width - effW).coerceAtLeast(0f))
@@ -1340,23 +1342,23 @@ class MainActivity : AppCompatActivity() {
 
         llZoomUnhideOption.animate()
             .alpha(0f)
-            .scaleX(0.7f)
-            .scaleY(0.7f)
+            .scaleX(zoomScale * 0.7f)
+            .scaleY(zoomScale * 0.7f)
             .setDuration(150)
             .withEndAction {
                 llZoomUnhideOption.visibility = View.GONE
                 llZoomUnhideOption.alpha = 1f
-                llZoomUnhideOption.scaleX = 1f
-                llZoomUnhideOption.scaleY = 1f
+                llZoomUnhideOption.scaleX = zoomScale
+                llZoomUnhideOption.scaleY = zoomScale
 
                 llBottomRightZoomControls.alpha = 0f
-                llBottomRightZoomControls.scaleX = 0.7f
-                llBottomRightZoomControls.scaleY = 0.7f
+                llBottomRightZoomControls.scaleX = zoomScale * 0.7f
+                llBottomRightZoomControls.scaleY = zoomScale * 0.7f
                 llBottomRightZoomControls.visibility = View.VISIBLE
                 llBottomRightZoomControls.animate()
                     .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
+                    .scaleX(zoomScale)
+                    .scaleY(zoomScale)
                     .setDuration(180)
                     .start()
             }
@@ -4866,27 +4868,97 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun loadPdfDocument(uri: Uri) {
+        pdfRenderJob?.cancel()
         lifecycleScope.launch {
             val success = pdfHelper.openPdf(uri)
             if (success) {
+                pdfPageAnnotations.clear()
+                lastDisplayedPdfPageIndex = -1
+                btnPdfLayoutToggle.text = "1P"
+                btnPdfLayoutToggle.setTextColor(Color.parseColor("#E2E8F0"))
+
+                val canvas = splitBoardContainer.getActiveCanvas()
+                if (canvas.toolState.color == Color.WHITE) {
+                    canvas.toolState.color = Color.parseColor("#0F172A")
+                    didAutoSwitchPdfDarkInk = true
+                    syncUnifiedToolbarState(canvas)
+                    Toast.makeText(this@MainActivity, "Pen ink switched to black for PDF visibility", Toast.LENGTH_SHORT).show()
+                } else {
+                    didAutoSwitchPdfDarkInk = false
+                }
+
                 llPdfControls.visibility = View.VISIBLE
-                updatePdfDisplay()
+                applyToolbarScale(toolbarScale)
+                updatePdfDisplay(fitToScreen = true)
             } else {
                 Toast.makeText(this@MainActivity, "Could not open PDF", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    private fun updatePdfDisplay() {
-        lifecycleScope.launch {
-            val bmp = pdfHelper.renderCurrentPage(1920)
-            if (bmp != null) {
-                val canvas = splitBoardContainer.getActiveCanvas()
+    private fun updatePdfDisplay(fitToScreen: Boolean = true) {
+        val targetPage = pdfHelper.currentPageIndex
+        val canvas = splitBoardContainer.getActiveCanvas()
+
+        // Preserve ink annotations per PDF page before switching
+        if (lastDisplayedPdfPageIndex >= 0 && lastDisplayedPdfPageIndex != targetPage) {
+            val savedForOld = canvas.replaceAllStrokesForPageSwitch(pdfPageAnnotations[targetPage].orEmpty())
+            pdfPageAnnotations[lastDisplayedPdfPageIndex] = savedForOld
+        }
+        lastDisplayedPdfPageIndex = targetPage
+
+        tvPdfPageIndicator.text = "${pdfHelper.getPageIndicatorText()} ▾"
+        val hasPrev = pdfHelper.hasPreviousPage()
+        val hasNext = pdfHelper.hasNextPage()
+        btnPdfPrev.isEnabled = hasPrev
+        btnPdfPrev.alpha = if (hasPrev) 1.0f else 0.35f
+        btnPdfNext.isEnabled = hasNext
+        btnPdfNext.alpha = if (hasNext) 1.0f else 0.35f
+
+        pdfRenderJob?.cancel()
+        pdfRenderJob = lifecycleScope.launch {
+            val targetWidth = if (pdfHelper.isTwoPageMode) 2200 else 1600
+            val bmp = pdfHelper.renderCurrentPage(targetWidth)
+            if (bmp != null && pdfHelper.currentPageIndex == targetPage) {
                 canvas.pdfBitmap = bmp
-                canvas.invalidate()
-                tvPdfPageIndicator.text = "Page ${pdfHelper.currentPageIndex + 1} / ${pdfHelper.pageCount}"
+                if (fitToScreen) {
+                    canvas.fitPdfToScreen()
+                } else {
+                    canvas.invalidate()
+                }
             }
         }
+    }
+
+    private fun showPdfGoToPageDialog() {
+        val total = pdfHelper.pageCount
+        if (total <= 0) return
+        val dm = resources.displayMetrics
+        val pad = (16 * dm.density).toInt()
+        val input = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText((pdfHelper.currentPageIndex + 1).toString())
+            setSelection(text.length)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            hint = "1 - $total"
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Go to PDF Page (1 – $total)")
+            .setView(input)
+            .setPositiveButton("Go") { _, _ ->
+                val num = input.text.toString().trim().toIntOrNull()
+                if (num != null && num in 1..total) {
+                    if (pdfHelper.jumpToPage(num)) {
+                        updatePdfDisplay(fitToScreen = true)
+                    }
+                } else {
+                    Toast.makeText(this, "Enter a page between 1 and $total", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun saveWhiteboardImage() {
