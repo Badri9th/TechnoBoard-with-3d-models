@@ -266,17 +266,28 @@
     <LinearLayout
         android:id="@+id/llSplitTopToolbar"
         android:layout_width="wrap_content"
-        android:layout_height="36dp"
+        android:layout_height="38dp"
         android:layout_gravity="top|start"
         android:layout_marginStart="12dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="20dp"
         android:background="@drawable/bg_toolbar"
         android:elevation="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="6dp"
-        android:paddingEnd="6dp"
+        android:paddingEnd="8dp"
         android:visibility="gone">
+
+        <!-- Drag Grip for moving Split Top Toolbar Left / Center / Right -->
+        <ImageView
+            android:id="@+id/ivSplitTopDragGrip"
+            android:layout_width="16dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="Drag Top Toolbar"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_drag_dots"
+            app:tint="#64748B" />
 
         <!-- Split Mode Selector -->
         <LinearLayout

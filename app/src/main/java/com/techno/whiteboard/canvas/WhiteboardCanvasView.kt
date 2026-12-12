@@ -2801,6 +2801,11 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 }
             }
 
+            // If in Draw-on-Image mode, draw the target image before strokes so live & finished strokes render on top of it
+            if (drawingTargetImage != null && selImg != null && selImg == drawingTargetImage) {
+                drawSingleImage(canvas, selImg)
+            }
+
             // Draw Unselected Finished Strokes
             for (stroke in strokes) {
                 if (stroke !in groupStrokes) {
@@ -2815,19 +2820,21 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 }
             }
 
-            // Draw Active Strokes (being drawn right now)
-            for (active in activeStrokes.values) {
-                renderStroke(canvas, active)
-            }
-
             // Draw Selected Object(s) on top of all other canvas objects
             activeSelectionGroup?.let { grp ->
                 for (img in grp.images) drawSingleImage(canvas, img)
                 for (st in grp.strokes) renderStroke(canvas, st)
                 for (txt in grp.texts) drawSingleText(canvas, txt)
             }
-            selImg?.let { drawSingleImage(canvas, it) }
+            if (drawingTargetImage == null || selImg != drawingTargetImage) {
+                selImg?.let { drawSingleImage(canvas, it) }
+            }
             selTxt?.let { drawSingleText(canvas, it) }
+
+            // Draw Active Strokes (being drawn right now) on top so live preview is always visible
+            for (active in activeStrokes.values) {
+                renderStroke(canvas, active)
+            }
 
             // Draw Active Eraser Rings or Selection Lasso
             if (isSelectingLasso && selectionLassoPoints.size >= 2) {

@@ -1886,6 +1886,118 @@
                                 android:textColor="#E2E8F0"
                                 android:textSize="9sp" />
                         </RadioGroup>
+
+                        <!-- 3. Split Top Toolbar Scale -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="TOP TOOLBAR SCALE (SPLIT)"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="28dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Top Bar Size"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+
+                            <ImageButton
+                                android:id="@+id/btnSplitTopScaleDown"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="Top Toolbar Scale Down"
+                                android:padding="4dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_minus"
+                                app:tint="#94A3B8" />
+
+                            <TextView
+                                android:id="@+id/tvSplitTopScaleValue"
+                                android:layout_width="38dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:text="100%"
+                                android:textColor="#38BDF8"
+                                android:textSize="9sp"
+                                android:textStyle="bold" />
+
+                            <ImageButton
+                                android:id="@+id/btnSplitTopScaleUp"
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="Top Toolbar Scale Up"
+                                android:padding="4dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_plus"
+                                app:tint="#94A3B8" />
+                        </LinearLayout>
+
+                        <!-- 4. Split Top Toolbar Position -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="TOP TOOLBAR POSITION (SPLIT)"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <RadioGroup
+                            android:id="@+id/rgSplitTopPosition"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:orientation="horizontal"
+                            android:padding="3dp">
+
+                            <RadioButton
+                                android:id="@+id/rbSplitTopLeft"
+                                android:layout_width="0dp"
+                                android:layout_height="24dp"
+                                android:layout_weight="1"
+                                android:buttonTint="#38BDF8"
+                                android:text="Left"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+
+                            <RadioButton
+                                android:id="@+id/rbSplitTopCenter"
+                                android:layout_width="0dp"
+                                android:layout_height="24dp"
+                                android:layout_weight="1"
+                                android:buttonTint="#38BDF8"
+                                android:checked="true"
+                                android:text="Center"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+
+                            <RadioButton
+                                android:id="@+id/rbSplitTopRight"
+                                android:layout_width="0dp"
+                                android:layout_height="24dp"
+                                android:layout_weight="1"
+                                android:buttonTint="#38BDF8"
+                                android:text="Right"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+                        </RadioGroup>
                     </LinearLayout>
 
                     <!-- ========================================== -->

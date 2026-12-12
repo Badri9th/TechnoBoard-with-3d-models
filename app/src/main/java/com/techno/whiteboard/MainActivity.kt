@@ -176,6 +176,8 @@ class MainActivity : AppCompatActivity() {
     )
     private var unifiedColorIndex = 0
     private var toolbarScale = 1.0f
+    private var splitTopToolbarScale = 1.0f
+    private var splitTopToolbarAlign = "center"
     private var topToolbarSide = "left"
     private var topToolbarVerticalAlign = "top"
     val currentToolbarSide: String get() = topToolbarSide
@@ -424,9 +426,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
+        splitTopToolbarScale = prefs.getFloat(KEY_SPLIT_TOP_TOOLBAR_SCALE, 1.0f)
+        splitTopToolbarAlign = prefs.getString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, "center") ?: "center"
         topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
         topToolbarVerticalAlign = prefs.getString(KEY_TOP_TOOLBAR_VALIGN, "top") ?: "top"
         updateTopToolbarPosition(topToolbarSide, topToolbarVerticalAlign, animate = false)
+        updateSplitTopToolbarPosition(splitTopToolbarAlign, animate = false)
         applyToolbarScale(toolbarScale)
 
         timerScale = prefs.getFloat(KEY_TIMER_SCALE, 1.0f)
@@ -553,11 +558,13 @@ class MainActivity : AppCompatActivity() {
             llGlobalToolbar.scaleY = effectiveScale
         }
 
+        val splitTopEffectiveScale = (com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this) * splitTopToolbarScale).coerceIn(0.45f, 3.0f)
         llSplitTopToolbar.post {
             llSplitTopToolbar.pivotX = llSplitTopToolbar.width / 2f
             llSplitTopToolbar.pivotY = 0f
-            llSplitTopToolbar.scaleX = effectiveScale
-            llSplitTopToolbar.scaleY = effectiveScale
+            llSplitTopToolbar.scaleX = splitTopEffectiveScale
+            llSplitTopToolbar.scaleY = splitTopEffectiveScale
+            updateSplitTopToolbarPosition(splitTopToolbarAlign, animate = false)
         }
 
         llUnifiedBottomToolbar.post {
@@ -795,24 +802,54 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnSplitClearAll.setOnClickListener { v ->
-            val popup = PopupMenu(this, v)
             val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
-            popup.menu.add(0, 1, 0, "Clear Active Zone ($activeZoneNum)")
-            popup.menu.add(0, 2, 1, "Clear All Split Zones")
-            popup.setOnMenuItemClickListener { item ->
-                when (item.itemId) {
-                    1 -> {
+            showDarkDropdownMenu(
+                anchor = v,
+                items = listOf(
+                    "Clear Active Zone ($activeZoneNum)" to {
                         splitBoardContainer.getActiveCanvas().clearCanvas()
-                    }
-                    2 -> {
+                    },
+                    "Clear All Split Zones" to {
                         for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
                             splitBoardContainer.getCanvasForZone(i).clearCanvas()
                         }
                     }
+                )
+            )
+        }
+
+        // Allow dragging Split Top Toolbar horizontally to Left / Center / Right
+        val ivSplitTopDragGrip = findViewById<View>(R.id.ivSplitTopDragGrip)
+        var splitTopDragStartRawX = 0f
+        var splitTopInitX = 0f
+        ivSplitTopDragGrip?.setOnTouchListener { _, event ->
+            val parentW = (llSplitTopToolbar.parent as? View)?.width?.toFloat()
+                ?: resources.displayMetrics.widthPixels.toFloat()
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    splitTopDragStartRawX = event.rawX
+                    splitTopInitX = llSplitTopToolbar.x
+                    true
                 }
-                true
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - splitTopDragStartRawX
+                    val marginPx = 12f * resources.displayMetrics.density
+                    val maxX = (parentW - llSplitTopToolbar.width - marginPx).coerceAtLeast(marginPx)
+                    llSplitTopToolbar.x = (splitTopInitX + dx).coerceIn(marginPx, maxX)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val centerFrac = (llSplitTopToolbar.x + llSplitTopToolbar.width / 2f) / parentW.coerceAtLeast(1f)
+                    val targetAlign = when {
+                        centerFrac < 0.36f -> "left"
+                        centerFrac > 0.64f -> "right"
+                        else -> "center"
+                    }
+                    updateSplitTopToolbarPosition(targetAlign, animate = true)
+                    true
+                }
+                else -> false
             }
-            popup.show()
         }
 
         btnSplitExitToFull.setOnClickListener {
@@ -1441,11 +1478,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSplitBrowserMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
         val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
         val visibleZones = splitBoardContainer.getVisibleZoneCount()
-
-        popup.menu.add(0, 100, 0, "🌐 Browser for Active Zone ($activeZoneNum)")
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        items.add("Browser for Active Zone ($activeZoneNum)" to { openFloatingBrowser(splitBoardContainer.activeZoneIndex) })
         for (i in 0 until visibleZones) {
             val label = when (visibleZones) {
                 2 -> if (i == 0) "Zone 1 (Left)" else "Zone 2 (Right)"
@@ -1462,24 +1498,82 @@ class MainActivity : AppCompatActivity() {
                 }
                 else -> "Zone ${i + 1}"
             }
-            popup.menu.add(0, i + 1, i + 1, "🌐 Open Browser for $label")
+            items.add("Open Browser for $label" to { openFloatingBrowser(i) })
         }
-        popup.menu.add(0, 999, visibleZones + 2, "➕ Open Another Floating Browser")
+        items.add("+ Open Another Floating Browser" to { openFloatingBrowser(splitBoardContainer.activeZoneIndex) })
+        showDarkDropdownMenu(anchor, items)
+    }
 
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                100 -> openFloatingBrowser(splitBoardContainer.activeZoneIndex)
-                999 -> openFloatingBrowser(splitBoardContainer.activeZoneIndex)
-                else -> {
-                    val zoneIdx = item.itemId - 1
-                    if (zoneIdx in 0 until visibleZones) {
-                        openFloatingBrowser(zoneIdx)
-                    }
+    private fun showDarkDropdownMenu(anchor: View, items: List<Pair<String, () -> Unit>>) {
+        val dm = resources.displayMetrics
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (6 * dm.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#0F172A"))
+                cornerRadius = 12f * dm.density
+                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
+            }
+        }
+        val popupWindow = android.widget.PopupWindow(
+            container,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            elevation = 16f * dm.density
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+        }
+        items.forEachIndexed { index, (label, action) ->
+            val row = TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#E2E8F0"))
+                setPadding((14 * dm.density).toInt(), (9 * dm.density).toInt(), (16 * dm.density).toInt(), (9 * dm.density).toInt())
+                setOnClickListener {
+                    popupWindow.dismiss()
+                    action()
                 }
             }
-            true
+            container.addView(row)
+            if (index < items.lastIndex) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (1 * dm.density).toInt().coerceAtLeast(1)
+                    )
+                    setBackgroundColor(Color.parseColor("#1E293B"))
+                }
+                container.addView(divider)
+            }
         }
-        popup.show()
+        popupWindow.showAsDropDown(anchor, 0, (6 * dm.density).toInt())
+    }
+
+    private fun updateSplitTopToolbarPosition(align: String, animate: Boolean = true) {
+        splitTopToolbarAlign = align
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, align)
+            .apply()
+        llSplitTopToolbar.post {
+            val parentW = (llSplitTopToolbar.parent as? View)?.width?.toFloat()
+                ?: resources.displayMetrics.widthPixels.toFloat()
+            val w = llSplitTopToolbar.width.toFloat().takeIf { it > 0f }
+                ?: llSplitTopToolbar.measuredWidth.toFloat()
+            val marginPx = 14f * resources.displayMetrics.density
+            val targetX = when (align) {
+                "left" -> marginPx
+                "right" -> (parentW - w - marginPx).coerceAtLeast(marginPx)
+                else -> ((parentW - w) / 2f).coerceAtLeast(marginPx)
+            }
+            if (animate) {
+                llSplitTopToolbar.animate().x(targetX).setDuration(200).start()
+            } else {
+                llSplitTopToolbar.x = targetX
+            }
+        }
     }
 
     /**
@@ -2044,6 +2138,8 @@ class MainActivity : AppCompatActivity() {
         var curAutoCheckUpdates = prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)
         var curToolbarSide = topToolbarSide
         var curToolbarScale = toolbarScale
+        var curSplitTopScale = splitTopToolbarScale
+        var curSplitTopAlign = splitTopToolbarAlign
 
         var curBrowserScale = prefs.getInt(KEY_BROWSER_DEFAULT_SCALE, 67)
         var curBrowserDoubleTap = prefs.getBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, false)
@@ -2588,6 +2684,46 @@ class MainActivity : AppCompatActivity() {
         val rbToolbarLeft = dialog.findViewById<RadioButton>(R.id.rbToolbarLeft)
         val rbToolbarRight = dialog.findViewById<RadioButton>(R.id.rbToolbarRight)
 
+        val btnSplitTopScaleDown = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleDown)
+        val tvSplitTopScaleValue = dialog.findViewById<TextView>(R.id.tvSplitTopScaleValue)
+        val btnSplitTopScaleUp = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleUp)
+        val rgSplitTopPosition = dialog.findViewById<RadioGroup>(R.id.rgSplitTopPosition)
+        val rbSplitTopLeft = dialog.findViewById<RadioButton>(R.id.rbSplitTopLeft)
+        val rbSplitTopCenter = dialog.findViewById<RadioButton>(R.id.rbSplitTopCenter)
+        val rbSplitTopRight = dialog.findViewById<RadioButton>(R.id.rbSplitTopRight)
+
+        fun updateSplitTopScaleText() {
+            tvSplitTopScaleValue?.text = "${(curSplitTopScale * 100).toInt()}%"
+        }
+        btnSplitTopScaleDown?.setOnClickListener {
+            val curPct = (curSplitTopScale * 100).toInt()
+            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
+            if (idx > 0) {
+                curSplitTopScale = toolbarScales[idx - 1] / 100f
+                splitTopToolbarScale = curSplitTopScale
+                updateSplitTopScaleText()
+                applyToolbarScale(toolbarScale)
+            }
+        }
+        btnSplitTopScaleUp?.setOnClickListener {
+            val curPct = (curSplitTopScale * 100).toInt()
+            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
+            if (idx < toolbarScales.size - 1) {
+                curSplitTopScale = toolbarScales[idx + 1] / 100f
+                splitTopToolbarScale = curSplitTopScale
+                updateSplitTopScaleText()
+                applyToolbarScale(toolbarScale)
+            }
+        }
+        rgSplitTopPosition?.setOnCheckedChangeListener { _, checkedId ->
+            curSplitTopAlign = when (checkedId) {
+                R.id.rbSplitTopLeft -> "left"
+                R.id.rbSplitTopRight -> "right"
+                else -> "center"
+            }
+            updateSplitTopToolbarPosition(curSplitTopAlign, animate = true)
+        }
+
         // 9 & 10. Stylus Gestures & Smart Recognition Controls
         val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
         val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
@@ -2713,6 +2849,12 @@ class MainActivity : AppCompatActivity() {
             // Toolbar
             updateToolbarScaleText()
             if (curToolbarSide == "right") rbToolbarRight.isChecked = true else rbToolbarLeft.isChecked = true
+            updateSplitTopScaleText()
+            when (curSplitTopAlign) {
+                "left" -> rbSplitTopLeft?.isChecked = true
+                "right" -> rbSplitTopRight?.isChecked = true
+                else -> rbSplitTopCenter?.isChecked = true
+            }
 
             // Stylus Gestures & Smart Recognition
             swCircleToSelect?.isChecked = curCircleToSelect
@@ -3015,6 +3157,10 @@ class MainActivity : AppCompatActivity() {
             curClockScale = 1.0f
             curToolbarSide = "left"
             curToolbarScale = 1.0f
+            curSplitTopScale = 1.0f
+            curSplitTopAlign = "center"
+            splitTopToolbarScale = 1.0f
+            updateSplitTopToolbarPosition("center", animate = true)
             curSplashEnabled = true
             curSplashDuration = 1500L
             swAndySplashEnabled?.isChecked = true
@@ -3031,6 +3177,8 @@ class MainActivity : AppCompatActivity() {
         btnSave.setOnClickListener {
             updateTopToolbarPosition(curToolbarSide, animate = false)
             toolbarScale = curToolbarScale
+            splitTopToolbarScale = curSplitTopScale
+            splitTopToolbarAlign = curSplitTopAlign
             applyToolbarScale(curToolbarScale)
 
             timerScale = curClockScale
@@ -3072,6 +3220,8 @@ class MainActivity : AppCompatActivity() {
                 .putString(KEY_TIMER_DEFAULT_MODE, curClockMode)
                 .putFloat(KEY_TIMER_SCALE, timerScale)
                 .putFloat(KEY_TOOLBAR_SCALE, toolbarScale)
+                .putFloat(KEY_SPLIT_TOP_TOOLBAR_SCALE, splitTopToolbarScale)
+                .putString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, splitTopToolbarAlign)
                 .putString(KEY_TOP_TOOLBAR_SIDE, curToolbarSide)
                 .putBoolean(KEY_SPLASH_ENABLED, curSplashEnabled)
                 .putLong(KEY_SPLASH_DURATION, curSplashDuration)
@@ -5223,6 +5373,8 @@ class MainActivity : AppCompatActivity() {
         const val KEY_RECOG_HANDWRITING_TO_TEXT = "recog_handwriting_to_text_enabled"
         const val KEY_RECOG_AUTO_CONVERT_TEXT = "recog_auto_convert_text_enabled"
         const val KEY_TOOLBAR_SCALE = "toolbar_scale_factor"
+        const val KEY_SPLIT_TOP_TOOLBAR_SCALE = "split_top_toolbar_scale"
+        const val KEY_SPLIT_TOP_TOOLBAR_ALIGN = "split_top_toolbar_align"
         const val KEY_TOP_TOOLBAR_SIDE = "top_toolbar_side"
         const val KEY_TOP_TOOLBAR_VALIGN = "top_toolbar_valign"
         const val KEY_TIMER_SCALE = "floating_timer_scale"

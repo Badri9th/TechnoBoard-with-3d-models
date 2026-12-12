@@ -2,22 +2,808 @@
   "pack_id": "technoboard-shape-pack-v1",
   "version": 1,
   "name": "TechnoBoard Smart Shape Recognition Bundle",
-  "description": "Auto-recognition and geometric correction templates for 15+ whiteboard shapes.",
+  "description": "Auto-recognition and geometric correction templates for 100 whiteboard shapes.",
+  "total_shapes": 100,
   "shapes": [
-    { "id": "LINE", "label": "Straight Line", "min_points": 2, "closed": false, "auto_snap": true },
-    { "id": "DASHED_LINE", "label": "Dashed Line", "min_points": 2, "closed": false, "auto_snap": true },
-    { "id": "ARROW", "label": "Arrow", "min_points": 3, "closed": false, "auto_snap": true },
-    { "id": "DOUBLE_ARROW", "label": "Double Arrow", "min_points": 4, "closed": false, "auto_snap": true },
-    { "id": "CURVED_ARROW", "label": "Curved Arrow", "min_points": 5, "closed": false, "auto_snap": true },
-    { "id": "CIRCLE", "label": "Circle", "min_points": 8, "closed": true, "auto_snap": true },
-    { "id": "OVAL", "label": "Oval / Ellipse", "min_points": 8, "closed": true, "auto_snap": true },
-    { "id": "TRIANGLE", "label": "Triangle", "min_points": 4, "closed": true, "auto_snap": true },
-    { "id": "RIGHT_TRIANGLE", "label": "Right Triangle", "min_points": 4, "closed": true, "auto_snap": true },
-    { "id": "SQUARE", "label": "Square", "min_points": 5, "closed": true, "auto_snap": true },
-    { "id": "RECTANGLE", "label": "Rectangle", "min_points": 5, "closed": true, "auto_snap": true },
-    { "id": "DIAMOND", "label": "Diamond / Rhombus", "min_points": 5, "closed": true, "auto_snap": true },
-    { "id": "PENTAGON", "label": "Pentagon", "min_points": 6, "closed": true, "auto_snap": true },
-    { "id": "HEXAGON", "label": "Hexagon", "min_points": 7, "closed": true, "auto_snap": true },
-    { "id": "STAR", "label": "Star", "min_points": 10, "closed": true, "auto_snap": true }
+    {
+      "id": "LINE",
+      "label": "Straight Line",
+      "category": "Basic Lines & Arrows",
+      "min_points": 2,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "DASHED_LINE",
+      "label": "Dashed Line",
+      "category": "Basic Lines & Arrows",
+      "min_points": 2,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "DOTTED_LINE",
+      "label": "Dotted Line",
+      "category": "Basic Lines & Arrows",
+      "min_points": 2,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "RAY",
+      "label": "Ray (One-End Arrow)",
+      "category": "Basic Lines & Arrows",
+      "min_points": 2,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "ARROW",
+      "label": "Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 3,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "DOUBLE_ARROW",
+      "label": "Double Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CURVED_ARROW",
+      "label": "Curved Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 5,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CURVED_DOUBLE_ARROW",
+      "label": "Curved Double Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 6,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "RETURN_ARROW",
+      "label": "Return / U-Turn Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 5,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "ZIGZAG_LINE",
+      "label": "Zigzag Line",
+      "category": "Basic Lines & Arrows",
+      "min_points": 5,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "WAVE_LINE",
+      "label": "Sine Wave Line",
+      "category": "Basic Lines & Arrows",
+      "min_points": 6,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "ELBOW_CONNECTOR",
+      "label": "Elbow Connector",
+      "category": "Basic Lines & Arrows",
+      "min_points": 3,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "STEP_ARROW",
+      "label": "Step Arrow",
+      "category": "Basic Lines & Arrows",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CIRCLE",
+      "label": "Circle",
+      "category": "Polygons & Curves",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "OVAL",
+      "label": "Oval / Ellipse",
+      "category": "Polygons & Curves",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SEMICIRCLE",
+      "label": "Semicircle",
+      "category": "Polygons & Curves",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "QUARTER_CIRCLE",
+      "label": "Quarter Circle",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CRESCENT",
+      "label": "Crescent Moon",
+      "category": "Polygons & Curves",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "TRIANGLE",
+      "label": "Equilateral Triangle",
+      "category": "Polygons & Curves",
+      "min_points": 4,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "RIGHT_TRIANGLE",
+      "label": "Right Triangle",
+      "category": "Polygons & Curves",
+      "min_points": 4,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "ISOSCELES_TRIANGLE",
+      "label": "Isosceles Triangle",
+      "category": "Polygons & Curves",
+      "min_points": 4,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "OBTUSE_TRIANGLE",
+      "label": "Obtuse Triangle",
+      "category": "Polygons & Curves",
+      "min_points": 4,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SQUARE",
+      "label": "Square",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "ROUNDED_SQUARE",
+      "label": "Rounded Square",
+      "category": "Polygons & Curves",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "RECTANGLE",
+      "label": "Rectangle",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "ROUNDED_RECTANGLE",
+      "label": "Rounded Rectangle",
+      "category": "Polygons & Curves",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "DIAMOND",
+      "label": "Diamond / Rhombus",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "PARALLELOGRAM",
+      "label": "Parallelogram",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "TRAPEZOID",
+      "label": "Trapezoid",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "KITE",
+      "label": "Kite",
+      "category": "Polygons & Curves",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "PENTAGON",
+      "label": "Pentagon",
+      "category": "Polygons & Curves",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "HEXAGON",
+      "label": "Hexagon",
+      "category": "Polygons & Curves",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "HEPTAGON",
+      "label": "Heptagon",
+      "category": "Polygons & Curves",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "OCTAGON",
+      "label": "Octagon",
+      "category": "Polygons & Curves",
+      "min_points": 9,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "NONAGON",
+      "label": "Nonagon",
+      "category": "Polygons & Curves",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "DECAGON",
+      "label": "Decagon",
+      "category": "Polygons & Curves",
+      "min_points": 11,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CAPSULE",
+      "label": "Pill / Capsule",
+      "category": "Polygons & Curves",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "STAR_4",
+      "label": "4-Point Star",
+      "category": "Stars & Badges",
+      "min_points": 9,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "STAR",
+      "label": "5-Point Star",
+      "category": "Stars & Badges",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "STAR_6",
+      "label": "6-Point Star",
+      "category": "Stars & Badges",
+      "min_points": 12,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "STAR_8",
+      "label": "8-Point Star",
+      "category": "Stars & Badges",
+      "min_points": 16,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "STARBURST",
+      "label": "Starburst Badge",
+      "category": "Stars & Badges",
+      "min_points": 16,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "HEART",
+      "label": "Heart",
+      "category": "Stars & Badges",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SHIELD",
+      "label": "Shield",
+      "category": "Stars & Badges",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "RIBBON",
+      "label": "Ribbon Banner",
+      "category": "Stars & Badges",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CROWN",
+      "label": "Crown",
+      "category": "Stars & Badges",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "DROPLET",
+      "label": "Water Droplet",
+      "category": "Stars & Badges",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "LEAF",
+      "label": "Leaf",
+      "category": "Stars & Badges",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CLOUD",
+      "label": "Cloud",
+      "category": "Stars & Badges",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_PROCESS",
+      "label": "Process Box",
+      "category": "Flowchart & Diagram",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DECISION",
+      "label": "Decision Diamond",
+      "category": "Flowchart & Diagram",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_TERMINATOR",
+      "label": "Start / End Terminator",
+      "category": "Flowchart & Diagram",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DATA",
+      "label": "Input / Output Parallelogram",
+      "category": "Flowchart & Diagram",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DOCUMENT",
+      "label": "Document Wave Box",
+      "category": "Flowchart & Diagram",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DATABASE",
+      "label": "Database Cylinder",
+      "category": "Flowchart & Diagram",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_MANUAL_INPUT",
+      "label": "Manual Input",
+      "category": "Flowchart & Diagram",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_PREPARATION",
+      "label": "Preparation Hexagon",
+      "category": "Flowchart & Diagram",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_SUBROUTINE",
+      "label": "Subroutine / Predefined Process",
+      "category": "Flowchart & Diagram",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DELAY",
+      "label": "Delay (D-Shape)",
+      "category": "Flowchart & Diagram",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_DISPLAY",
+      "label": "Display",
+      "category": "Flowchart & Diagram",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "FLOW_OFF_PAGE",
+      "label": "Off-Page Connector",
+      "category": "Flowchart & Diagram",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "AXES_2D",
+      "label": "2D Coordinate Axes",
+      "category": "Math & Geometry",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "NUMBER_LINE",
+      "label": "Number Line",
+      "category": "Math & Geometry",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "ANGLE_ARC",
+      "label": "Angle with Arc",
+      "category": "Math & Geometry",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "RIGHT_ANGLE_MARK",
+      "label": "Right Angle Symbol",
+      "category": "Math & Geometry",
+      "min_points": 3,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "PARALLEL_LINES",
+      "label": "Parallel Lines",
+      "category": "Math & Geometry",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "PERPENDICULAR_LINES",
+      "label": "Perpendicular Lines",
+      "category": "Math & Geometry",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "VENN_2",
+      "label": "2-Circle Venn Diagram",
+      "category": "Math & Geometry",
+      "min_points": 12,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "VENN_3",
+      "label": "3-Circle Venn Diagram",
+      "category": "Math & Geometry",
+      "min_points": 16,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "INTEGRAL_SIGN",
+      "label": "Integral Symbol",
+      "category": "Math & Geometry",
+      "min_points": 6,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "SIGMA_SUM",
+      "label": "Summation (Sigma)",
+      "category": "Math & Geometry",
+      "min_points": 5,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "INFINITY_LOOP",
+      "label": "Infinity Loop",
+      "category": "Math & Geometry",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SPIRAL",
+      "label": "Archimedean Spiral",
+      "category": "Math & Geometry",
+      "min_points": 12,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CURLY_BRACE_LEFT",
+      "label": "Left Curly Brace {",
+      "category": "Connectors & Brackets",
+      "min_points": 6,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CURLY_BRACE_RIGHT",
+      "label": "Right Curly Brace }",
+      "category": "Connectors & Brackets",
+      "min_points": 6,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "SQUARE_BRACKET_LEFT",
+      "label": "Left Square Bracket [",
+      "category": "Connectors & Brackets",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "SQUARE_BRACKET_RIGHT",
+      "label": "Right Square Bracket ]",
+      "category": "Connectors & Brackets",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "PAREN_LEFT",
+      "label": "Left Parenthesis (",
+      "category": "Connectors & Brackets",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "PAREN_RIGHT",
+      "label": "Right Parenthesis )",
+      "category": "Connectors & Brackets",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "BLOCK_ARROW_RIGHT",
+      "label": "Block Arrow Right",
+      "category": "Connectors & Brackets",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "BLOCK_ARROW_LEFT",
+      "label": "Block Arrow Left",
+      "category": "Connectors & Brackets",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "BLOCK_ARROW_UP",
+      "label": "Block Arrow Up",
+      "category": "Connectors & Brackets",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "BLOCK_ARROW_DOWN",
+      "label": "Block Arrow Down",
+      "category": "Connectors & Brackets",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CHEVRON_RIGHT",
+      "label": "Chevron Right",
+      "category": "Connectors & Brackets",
+      "min_points": 4,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SPEECH_BUBBLE_RECT",
+      "label": "Rectangular Speech Bubble",
+      "category": "Callouts & Symbols",
+      "min_points": 7,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SPEECH_BUBBLE_ROUND",
+      "label": "Rounded Speech Bubble",
+      "category": "Callouts & Symbols",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "THOUGHT_BUBBLE",
+      "label": "Thought Bubble",
+      "category": "Callouts & Symbols",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CHECKMARK",
+      "label": "Checkmark",
+      "category": "Callouts & Symbols",
+      "min_points": 3,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "CROSS_MARK",
+      "label": "Cross / X Mark",
+      "category": "Callouts & Symbols",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "PLUS_SIGN",
+      "label": "Plus Sign",
+      "category": "Callouts & Symbols",
+      "min_points": 4,
+      "closed": false,
+      "auto_snap": true
+    },
+    {
+      "id": "LIGHTNING_BOLT",
+      "label": "Lightning Bolt",
+      "category": "Callouts & Symbols",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "WARNING_TRIANGLE",
+      "label": "Warning Triangle",
+      "category": "Callouts & Symbols",
+      "min_points": 5,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "INFO_CIRCLE",
+      "label": "Info Circle",
+      "category": "Callouts & Symbols",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "LOCK_ICON",
+      "label": "Padlock Outline",
+      "category": "Callouts & Symbols",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CUBE_3D",
+      "label": "3D Cube Wireframe",
+      "category": "3D Wireframes & UI",
+      "min_points": 9,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CUBOID_3D",
+      "label": "3D Rectangular Prism",
+      "category": "3D Wireframes & UI",
+      "min_points": 9,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CYLINDER_3D",
+      "label": "3D Cylinder",
+      "category": "3D Wireframes & UI",
+      "min_points": 8,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "CONE_3D",
+      "label": "3D Cone",
+      "category": "3D Wireframes & UI",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "SPHERE_3D",
+      "label": "3D Sphere Grid",
+      "category": "3D Wireframes & UI",
+      "min_points": 10,
+      "closed": true,
+      "auto_snap": true
+    },
+    {
+      "id": "PYRAMID_3D",
+      "label": "3D Pyramid",
+      "category": "3D Wireframes & UI",
+      "min_points": 6,
+      "closed": true,
+      "auto_snap": true
+    }
   ]
 }
