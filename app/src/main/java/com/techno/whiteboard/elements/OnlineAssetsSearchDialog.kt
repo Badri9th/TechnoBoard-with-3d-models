@@ -89,6 +89,7 @@ class OnlineAssetsSearchDialog(
 
     private val displayRows = mutableListOf<DrawerRow>()
     private lateinit var adapter: DrawerAdapter
+    private var activeExcalidrawChip: String = "Recent"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -249,12 +250,11 @@ class OnlineAssetsSearchDialog(
                 renderSvgRows()
             }
         } else {
+            activeExcalidrawChip = "Recent"
             if (fullCatalog.isEmpty()) {
                 loadExcalidrawCatalog()
             } else {
-                filteredPacks.clear()
-                filteredPacks.addAll(fullCatalog)
-                renderPackRows()
+                applyExcalidrawFilterForChip("Recent")
             }
         }
     }
@@ -267,7 +267,7 @@ class OnlineAssetsSearchDialog(
         tvDrawerTitle.text = when {
             inPackView -> openedPackName ?: "Pack"
             currentMode == OnlineAssetMode.SVG_ICONS -> "SVG Icons"
-            else -> "Excalidraw Packs"
+            else -> "Excallicon"
         }
         etAssetSearch.hint = when {
             inPackView -> "Filter items in pack..."
@@ -293,7 +293,7 @@ class OnlineAssetsSearchDialog(
         val topics = if (currentMode == OnlineAssetMode.SVG_ICONS) {
             listOf("Education", "Science", "Arrows", "Math", "Business", "Chemistry", "Clock")
         } else {
-            listOf("All", "Architecture", "Diagrams", "Icons", "Science", "UI", "Charts", "Arrows")
+            listOf("Recent", "All", "Architecture", "Diagrams", "Icons", "Science", "UI", "Charts", "Arrows")
         }
         val density = context.resources.displayMetrics.density
         val padH = (12 * density).toInt()
@@ -301,14 +301,17 @@ class OnlineAssetsSearchDialog(
         val marginEnd = (6 * density).toInt()
 
         for (topic in topics) {
+            val isSelectedChip = currentMode == OnlineAssetMode.EXCALIDRAW_PACKS && topic == activeExcalidrawChip
             val chip = TextView(context).apply {
                 text = topic
                 textSize = 11.5f
-                setTextColor(Color.parseColor("#334155"))
+                setTextColor(if (isSelectedChip) Color.WHITE else Color.parseColor("#334155"))
                 gravity = Gravity.CENTER
                 setPadding(padH, 0, padH, 0)
                 setBackgroundResource(R.drawable.bg_pill_button)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F1F5F9"))
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    Color.parseColor(if (isSelectedChip) "#0284C7" else "#F1F5F9")
+                )
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     heightPx
@@ -316,11 +319,10 @@ class OnlineAssetsSearchDialog(
                     this.marginEnd = marginEnd
                 }
                 setOnClickListener {
-                    if (currentMode == OnlineAssetMode.EXCALIDRAW_PACKS && topic == "All") {
-                        etAssetSearch.setText("")
-                        filteredPacks.clear()
-                        filteredPacks.addAll(fullCatalog)
-                        renderPackRows()
+                    if (currentMode == OnlineAssetMode.EXCALIDRAW_PACKS) {
+                        activeExcalidrawChip = topic
+                        buildQuickChips(inPackView = false)
+                        applyExcalidrawFilterForChip(topic)
                     } else {
                         etAssetSearch.setText(topic)
                         performSearch(topic)
@@ -369,13 +371,60 @@ class OnlineAssetsSearchDialog(
             pbAssetLoading.visibility = View.GONE
             fullCatalog.clear()
             fullCatalog.addAll(catalog)
-            filteredPacks.clear()
-            filteredPacks.addAll(
-                if (initialQuery.isBlank()) catalog
-                else ExcalidrawRegistryService.filterCatalog(catalog, initialQuery)
-            )
-            renderPackRows()
+            if (initialQuery.isBlank() && activeExcalidrawChip == "Recent") {
+                applyExcalidrawFilterForChip("Recent")
+            } else {
+                filteredPacks.clear()
+                filteredPacks.addAll(
+                    if (initialQuery.isBlank()) catalog
+                    else ExcalidrawRegistryService.filterCatalog(catalog, initialQuery)
+                )
+                renderPackRows()
+            }
         }
+    }
+
+    private fun applyExcalidrawFilterForChip(topic: String) {
+        when (topic) {
+            "Recent" -> {
+                etAssetSearch.setText("")
+                val recentIds = getRecentPackIds()
+                filteredPacks.clear()
+                if (recentIds.isNotEmpty()) {
+                    val byId = fullCatalog.associateBy { it.id }
+                    recentIds.mapNotNullTo(filteredPacks) { byId[it] }
+                }
+                showRows(
+                    filteredPacks.map { DrawerRow.ExcalidrawPack(it) },
+                    "No recent packs yet",
+                    "Tap 'All' or search above to download an Excalidraw pack"
+                )
+            }
+            "All" -> {
+                etAssetSearch.setText("")
+                filteredPacks.clear()
+                filteredPacks.addAll(fullCatalog)
+                renderPackRows()
+            }
+            else -> {
+                etAssetSearch.setText(topic)
+                performSearch(topic)
+            }
+        }
+    }
+
+    private fun getRecentPackIds(): List<String> {
+        val raw = context.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
+            .getString("recent_excalidraw_packs", "") ?: ""
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private fun recordRecentPack(packId: String) {
+        val updated = (listOf(packId) + getRecentPackIds().filter { it != packId }).take(20)
+        context.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putString("recent_excalidraw_packs", updated.joinToString(","))
+            .apply()
     }
 
     private fun renderSvgRows() {
@@ -436,6 +485,7 @@ class OnlineAssetsSearchDialog(
                 adapter.notifyDataSetChanged()
                 return@launch
             }
+            recordRecentPack(pack.id)
             val (categoryName, items) = result
             onPackImported?.invoke(categoryName)
             openedPackName = categoryName

@@ -342,6 +342,12 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         val active = splitBoardContainer.getActiveCanvas()
         saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+        com.techno.whiteboard.canvas.CanvasAutoSaveManager.save(this, splitBoardContainer)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        com.techno.whiteboard.canvas.CanvasAutoSaveManager.save(this, splitBoardContainer)
     }
 
     private fun loadSavedTheme() {
@@ -432,6 +438,9 @@ class MainActivity : AppCompatActivity() {
         topToolbarVerticalAlign = prefs.getString(KEY_TOP_TOOLBAR_VALIGN, "top") ?: "top"
         updateTopToolbarPosition(topToolbarSide, topToolbarVerticalAlign, animate = false)
         updateSplitTopToolbarPosition(splitTopToolbarAlign, animate = false)
+        if (com.techno.whiteboard.canvas.CanvasAutoSaveManager.restore(this, splitBoardContainer)) {
+            updateLayoutForSplitMode(splitBoardContainer.splitMode)
+        }
         applyToolbarScale(toolbarScale)
 
         timerScale = prefs.getFloat(KEY_TIMER_SCALE, 1.0f)
@@ -5012,7 +5021,7 @@ class MainActivity : AppCompatActivity() {
 
         popupView.findViewById<View>(R.id.optIconsLibraries).setOnClickListener {
             popup.dismiss()
-            openElementsDialog(splitBoardContainer.getActiveCanvas(), startWithIcons = true)
+            openOnlineAssetsDialog(OnlineAssetMode.EXCALIDRAW_PACKS)
         }
 
         val location = IntArray(2)

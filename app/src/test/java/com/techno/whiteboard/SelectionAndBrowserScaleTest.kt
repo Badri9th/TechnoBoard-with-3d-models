@@ -281,4 +281,31 @@ class SelectionAndBrowserScaleTest {
             assertEquals(100, com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(ctx))
         }
     }
+
+    @Test
+    fun canvasAutoSaveManagerPersistsAndRestoresStrokesTextsAndImages() {
+        val ctx = themedContext()
+        val sourceBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        val c0 = sourceBoard.getCanvasForZone(0)
+        val stroke = com.techno.whiteboard.model.DrawingStroke(color = android.graphics.Color.CYAN, strokeWidth = 6f).apply {
+            points.add(com.techno.whiteboard.model.DrawingPoint(10f, 20f))
+            points.add(com.techno.whiteboard.model.DrawingPoint(80f, 90f))
+        }
+        c0.strokes.add(stroke)
+        c0.texts.add(com.techno.whiteboard.model.WhiteboardText(text = "Saved Note", x = 120f, y = 140f, width = 200f, height = 60f))
+        val bmp = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        c0.images.add(WhiteboardImage(bitmap = bmp, x = 220f, y = 240f, width = 100f, height = 100f))
+
+        com.techno.whiteboard.canvas.CanvasAutoSaveManager.save(ctx, sourceBoard)
+
+        val restoredBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        assertTrue(com.techno.whiteboard.canvas.CanvasAutoSaveManager.restore(ctx, restoredBoard))
+        val rc0 = restoredBoard.getCanvasForZone(0)
+        assertEquals(1, rc0.strokes.size)
+        assertEquals(2, rc0.strokes[0].points.size)
+        assertEquals(1, rc0.texts.size)
+        assertEquals("Saved Note", rc0.texts[0].text)
+        assertEquals(1, rc0.images.size)
+        assertEquals(220f, rc0.images[0].x, 0.1f)
+    }
 }
