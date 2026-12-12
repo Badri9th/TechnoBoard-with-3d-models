@@ -40,6 +40,7 @@ class ElementsDialog(
     private val onRequestImportLibrary: () -> Unit,
     private val onRequestImport3D: () -> Unit,
     private val onRequestSketchfab: (() -> Unit)? = null,
+    private val onRequestOnlineExcalidraw: (() -> Unit)? = null,
     private val onInteractive3DSelected: ((String) -> Unit)? = null,
     private val initialTabIsIcons: Boolean = false
 ) : Dialog(context) {
@@ -61,6 +62,7 @@ class ElementsDialog(
 
     // Icons Tab Views (Excallicon)
     private lateinit var rvIconsGrid: RecyclerView
+    private lateinit var btnOnlineExcalidrawPacks: TextView
     private lateinit var btnImportLibrary: TextView
     private lateinit var btnDeleteLibrary: ImageButton
     private lateinit var tvIconsCount: TextView
@@ -140,6 +142,7 @@ class ElementsDialog(
         }
 
         rvIconsGrid = findViewById(R.id.rvIconsGrid)
+        btnOnlineExcalidrawPacks = findViewById(R.id.btnOnlineExcalidrawPacks)
         btnImportLibrary = findViewById(R.id.btnImportLibrary)
         btnDeleteLibrary = findViewById(R.id.btnDeleteLibrary)
         tvIconsCount = findViewById(R.id.tvIconsCount)
@@ -239,6 +242,11 @@ class ElementsDialog(
             dismiss()
         }
         rvIconsGrid.adapter = iconsAdapter
+
+        btnOnlineExcalidrawPacks.setOnClickListener {
+            dismiss()
+            onRequestOnlineExcalidraw?.invoke()
+        }
 
         btnImportLibrary.setOnClickListener {
             onRequestImportLibrary()

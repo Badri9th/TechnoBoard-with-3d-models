@@ -159,6 +159,25 @@
                         android:visibility="gone"
                         app:tint="#EF4444" />
 
+                    <!-- Online Excalidraw Packages Browser Button -->
+                    <TextView
+                        android:id="@+id/btnOnlineExcalidrawPacks"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/bg_timer_size_badge"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:text="🌐 Online"
+                        android:textColor="#38BDF8"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
                     <!-- Import Excalidraw Library Button -->
                     <TextView
                         android:id="@+id/btnImportLibrary"
@@ -171,7 +190,7 @@
                         android:gravity="center"
                         android:paddingStart="8dp"
                         android:paddingEnd="8dp"
-                        android:text="+ Import"
+                        android:text="+ File"
                         android:textColor="#A7F3D0"
                         android:textSize="10sp"
                         android:textStyle="bold" />

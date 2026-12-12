@@ -67,8 +67,11 @@ import com.techno.whiteboard.model.SplitMode
 import com.techno.whiteboard.elements.ElementsDialog
 import com.techno.whiteboard.elements.ElementsManager
 import com.techno.whiteboard.elements.Floating3DModelView
+import com.techno.whiteboard.elements.OnlineAssetMode
+import com.techno.whiteboard.elements.OnlineAssetsSearchDialog
 import com.techno.whiteboard.elements.Sketchfab3DDialog
 import com.techno.whiteboard.elements.SketchfabModelItem
+import com.techno.whiteboard.elements.SvgRasterizer
 import com.techno.whiteboard.model.TemplateType
 import com.techno.whiteboard.model.ToolType
 import com.techno.whiteboard.pdf.PdfAnnotationHelper
@@ -87,6 +90,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var flFloating3DContainer: FrameLayout
     private val active3DModels = mutableListOf<Floating3DModelView>()
     private var activeSketchfabDialog: Sketchfab3DDialog? = null
+    private var activeOnlineAssetsDialog: OnlineAssetsSearchDialog? = null
     private lateinit var flFloatingBrowserContainer: FrameLayout
     private lateinit var flFloatingTimerContainer: FrameLayout
     private var activeTimerView: FloatingTimerView? = null
@@ -4666,7 +4670,11 @@ class MainActivity : AppCompatActivity() {
         activeElementsDialog = ElementsDialog(
             context = this,
             onElementSelected = { bmp ->
-                targetCanvas.addImageAtCenter(bmp)
+                val adapted = SvgRasterizer.adaptBitmapForCanvasBackground(
+                    bmp,
+                    SvgRasterizer.isColorDark(targetCanvas.canvasBackgroundColor)
+                )
+                targetCanvas.addImageAtCenter(adapted)
                 Toast.makeText(this, "Element added to canvas!", Toast.LENGTH_SHORT).show()
             },
             onRequestImportLibrary = {
@@ -4677,6 +4685,9 @@ class MainActivity : AppCompatActivity() {
             },
             onRequestSketchfab = {
                 openSketchfab3DDialog()
+            },
+            onRequestOnlineExcalidraw = {
+                openOnlineAssetsDialog(OnlineAssetMode.EXCALIDRAW_PACKS)
             },
             onInteractive3DSelected = { modelId ->
                 val item = SketchfabModelItem(
@@ -4738,6 +4749,28 @@ class MainActivity : AppCompatActivity() {
         activeSketchfabDialog?.show()
     }
 
+    private fun openOnlineAssetsDialog(mode: OnlineAssetMode) {
+        if (activeOnlineAssetsDialog?.isShowing == true) {
+            activeOnlineAssetsDialog?.dismiss()
+        }
+        activeOnlineAssetsDialog = OnlineAssetsSearchDialog(
+            context = this,
+            initialMode = mode,
+            isDarkCanvasProvider = {
+                val canvas = splitBoardContainer.getActiveCanvas()
+                SvgRasterizer.isColorDark(canvas.canvasBackgroundColor)
+            },
+            onInsertBitmap = { bmp, title ->
+                splitBoardContainer.getActiveCanvas().addImageAtCenter(bmp)
+                Toast.makeText(this, "Inserted: $title", Toast.LENGTH_SHORT).show()
+            },
+            onPackImported = { _ ->
+                activeElementsDialog?.refreshIconsData()
+            }
+        )
+        activeOnlineAssetsDialog?.show()
+    }
+
     private fun showElementsOptionPicker() {
         val popupView = layoutInflater.inflate(R.layout.popup_elements_picker, null)
         val dm = resources.displayMetrics
@@ -4754,6 +4787,11 @@ class MainActivity : AppCompatActivity() {
         popupView.findViewById<View>(R.id.opt3DModels).setOnClickListener {
             popup.dismiss()
             openSketchfab3DDialog()
+        }
+
+        popupView.findViewById<View>(R.id.optSvgIcons).setOnClickListener {
+            popup.dismiss()
+            openOnlineAssetsDialog(OnlineAssetMode.SVG_ICONS)
         }
 
         popupView.findViewById<View>(R.id.optIconsLibraries).setOnClickListener {
@@ -4886,6 +4924,10 @@ class MainActivity : AppCompatActivity() {
         if (activeSketchfabDialog?.isShowing == true) {
             activeSketchfabDialog?.dismiss()
             activeSketchfabDialog = null
+        }
+        if (activeOnlineAssetsDialog?.isShowing == true) {
+            activeOnlineAssetsDialog?.dismiss()
+            activeOnlineAssetsDialog = null
         }
         for (b in activeBrowsers) {
             flFloatingBrowserContainer.removeView(b)

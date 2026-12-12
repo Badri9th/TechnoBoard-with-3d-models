@@ -201,33 +201,67 @@ object ElementsManager {
                 }
             }
 
-            val json = targetFile.readText()
-            val parsed = ExcalidrawLibraryParser.parseLibrary(context, json, targetFile.nameWithoutExtension)
-            if (parsed.isEmpty()) {
-                targetFile.delete()
-                return null
-            }
-
-            val formattedLibName = formatLibraryName(targetFile.nameWithoutExtension)
-            // Unmark from deleted if previously deleted
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val deletedSet = prefs.getStringSet(KEY_DELETED_LIBS, emptySet())?.toMutableSet() ?: mutableSetOf()
-            if (deletedSet.isNotEmpty()) {
-                val toRemove = deletedSet.filter {
-                    it == formattedLibName.lowercase() ||
-                    it == targetFile.nameWithoutExtension.lowercase() ||
-                    it == targetFile.name.lowercase()
-                }
-                if (toRemove.isNotEmpty()) {
-                    deletedSet.removeAll(toRemove.toSet())
-                    prefs.edit().putStringSet(KEY_DELETED_LIBS, deletedSet).apply()
-                }
-            }
-            formattedLibName
+            finalizeImportedLibraryFile(context, targetFile)?.first
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    /**
+     * Saves a downloaded Excalidraw JSON/excalidrawlib payload locally, parses its elements,
+     * clears any prior delete mark, and returns (categoryName, parsedItems) or null if invalid.
+     */
+    fun importLibraryFromJson(
+        context: Context,
+        rawFileNameBase: String,
+        jsonStr: String
+    ): Pair<String, List<ElementItem>>? {
+        return try {
+            val safeBase = rawFileNameBase
+                .lowercase()
+                .replace(Regex("""[^a-z0-9_-]"""), "_")
+                .trim('_')
+                .ifEmpty { "excalidraw_pack_${System.currentTimeMillis()}" }
+            val dir = File(context.filesDir, "elements_libraries")
+            if (!dir.exists()) dir.mkdirs()
+
+            val targetFile = File(dir, "$safeBase.excalidrawlib")
+            targetFile.writeText(jsonStr)
+            finalizeImportedLibraryFile(context, targetFile)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun finalizeImportedLibraryFile(
+        context: Context,
+        targetFile: File
+    ): Pair<String, List<ElementItem>>? {
+        val json = targetFile.readText()
+        val formattedLibName = formatLibraryName(targetFile.nameWithoutExtension)
+        val parsed = ExcalidrawLibraryParser.parseLibrary(context, json, formattedLibName)
+        if (parsed.isEmpty()) {
+            targetFile.delete()
+            return null
+        }
+
+        // Unmark from deleted if previously deleted
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val deletedSet = prefs.getStringSet(KEY_DELETED_LIBS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (deletedSet.isNotEmpty()) {
+            val toRemove = deletedSet.filter {
+                it == formattedLibName.lowercase() ||
+                    it == targetFile.nameWithoutExtension.lowercase() ||
+                    it == targetFile.name.lowercase()
+            }
+            if (toRemove.isNotEmpty()) {
+                deletedSet.removeAll(toRemove.toSet())
+                prefs.edit().putStringSet(KEY_DELETED_LIBS, deletedSet).apply()
+            }
+        }
+        return Pair(formattedLibName, parsed)
     }
 
     // --- Helper Thumbnail Generators ---
