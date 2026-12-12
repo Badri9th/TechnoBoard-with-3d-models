@@ -17,6 +17,7 @@ object ShapePackManager {
     const val PREFS_NAME = "techno_whiteboard_prefs"
     const val KEY_SHAPE_PACK_DOWNLOADED = "shape_recognition_pack_downloaded"
     const val KEY_SHAPE_PACK_VERSION = "shape_recognition_pack_version"
+    const val CURRENT_PACK_VERSION = 2
     const val PACK_URL =
         "https://raw.githubusercontent.com/badrinath8/TechnoBoard-with-3d-models/main/shape_recognition_pack.json"
 
@@ -74,8 +75,9 @@ object ShapePackManager {
     fun isPackDownloaded(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val flagged = prefs.getBoolean(KEY_SHAPE_PACK_DOWNLOADED, false)
+        val version = prefs.getInt(KEY_SHAPE_PACK_VERSION, 1)
         val file = getPackFile(context)
-        return flagged && file.exists() && file.length() > 32L
+        return flagged && version >= CURRENT_PACK_VERSION && file.exists() && getDownloadedShapeCount(context) >= 100
     }
 
     fun getDownloadedShapeCount(context: Context): Int {

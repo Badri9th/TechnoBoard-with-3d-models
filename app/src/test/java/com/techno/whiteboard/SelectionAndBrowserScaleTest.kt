@@ -271,13 +271,15 @@ class SelectionAndBrowserScaleTest {
         assertEquals(false, com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
         val sampleJson = """{"pack_id":"v1","version":1,"shapes":[{"id":"CIRCLE"},{"id":"TRIANGLE"}]}"""
         assertTrue(com.techno.whiteboard.shapes.ShapePackManager.markPackInstalledFromJson(ctx, sampleJson))
-        assertTrue(com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
         assertEquals(2, com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(ctx))
+        // Old v1 (2 shapes) must NOT count as up-to-date v2 100-shape pack
+        assertEquals(false, com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
 
         val repoPack = java.io.File("../shape_recognition_pack.json").takeIf { it.exists() }
             ?: java.io.File("shape_recognition_pack.json")
         if (repoPack.exists()) {
             assertTrue(com.techno.whiteboard.shapes.ShapePackManager.markPackInstalledFromJson(ctx, repoPack.readText()))
+            assertTrue(com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(ctx))
             assertEquals(100, com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(ctx))
             val loaded = com.techno.whiteboard.shapes.ShapePackManager.getLoadedShapes(ctx)
             assertEquals(100, loaded.size)

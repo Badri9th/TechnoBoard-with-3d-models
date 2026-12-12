@@ -1,6 +1,6 @@
 {
-  "pack_id": "technoboard-shape-pack-v1",
-  "version": 1,
+  "pack_id": "technoboard-shape-pack-v2",
+  "version": 2,
   "name": "TechnoBoard Smart Shape Recognition Bundle",
   "description": "Auto-recognition and geometric correction templates for 100 whiteboard shapes.",
   "total_shapes": 100,

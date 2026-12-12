@@ -2878,10 +2878,10 @@ class MainActivity : AppCompatActivity() {
             updateAutoConvertRowState()
             val tvRecogStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
             val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
-            tvRecogStatus?.text = if (packCount > 0) {
-                "$packCount shapes ready • Tap to view all"
-            } else {
-                "Not downloaded • Tap to preview & download"
+            tvRecogStatus?.text = when {
+                packCount >= 100 -> "$packCount shapes ready • Tap to view all"
+                packCount > 0 -> "$packCount/100 shapes • Tap to update to 100"
+                else -> "Not downloaded • Tap to preview & download"
             }
         }
 
@@ -2889,10 +2889,10 @@ class MainActivity : AppCompatActivity() {
         val tvRecognizedShapesStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
         fun refreshRecognizedShapesStatus() {
             val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
-            tvRecognizedShapesStatus?.text = if (packCount > 0) {
-                "$packCount shapes ready • Tap to view all"
-            } else {
-                "Not downloaded • Tap to preview & download"
+            tvRecognizedShapesStatus?.text = when {
+                packCount >= 100 -> "$packCount shapes ready • Tap to view all"
+                packCount > 0 -> "$packCount/100 shapes • Tap to update to 100"
+                else -> "Not downloaded • Tap to preview & download"
             }
         }
         rowRecognizedShapes?.setOnClickListener {
@@ -5502,12 +5502,26 @@ class MainActivity : AppCompatActivity() {
                     setPadding(0, (8 * dm.density).toInt(), 0, (3 * dm.density).toInt())
                 })
                 items.forEach { entry ->
-                    listContainer.addView(TextView(this).apply {
-                        text = "• ${entry.label}"
+                    val itemRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding((6 * dm.density).toInt(), (3 * dm.density).toInt(), (6 * dm.density).toInt(), (3 * dm.density).toInt())
+                    }
+                    val labelView = TextView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        text = entry.label
                         textSize = 11.5f
                         setTextColor(Color.parseColor("#E2E8F0"))
-                        setPadding((6 * dm.density).toInt(), (2 * dm.density).toInt(), 0, (2 * dm.density).toInt())
-                    })
+                    }
+                    val thumbView = com.techno.whiteboard.shapes.ShapeThumbnailView(this, entry.id).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            (28 * dm.density).toInt(),
+                            (22 * dm.density).toInt()
+                        )
+                    }
+                    itemRow.addView(labelView)
+                    itemRow.addView(thumbView)
+                    listContainer.addView(itemRow)
                 }
             }
         }
@@ -5523,9 +5537,9 @@ class MainActivity : AppCompatActivity() {
 
         card.addView(scrollView)
 
-        if (shapes.isEmpty()) {
+        if (shapes.size < 100) {
             val btnDownloadNow = TextView(this).apply {
-                text = "Download Shape Pack (100 Shapes)"
+                text = if (shapes.isEmpty()) "Download Shape Pack (100 Shapes)" else "Update Pack to 100 Shapes"
                 textSize = 12.5f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
