@@ -713,53 +713,32 @@
 
     </com.techno.whiteboard.ui.DraggableZoomLayout>
 
-    <!-- Small Unhide Zoom Option (Only Logo + Expand Button, No Number) -->
+    <!-- Small Unhide Zoom Option (Single Magnifying Glass Icon; draggable anywhere) -->
     <LinearLayout
         android:id="@+id/llZoomUnhideOption"
         android:layout_width="wrap_content"
-        android:layout_height="36dp"
+        android:layout_height="38dp"
         android:layout_gravity="top|start"
         android:background="@drawable/bg_toolbar"
         android:clickable="true"
         android:elevation="50dp"
         android:focusable="true"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
+        android:padding="2dp"
         android:visibility="visible">
 
-        <!-- Logo / Minimize Option Button (Opens / Toggles Zoom Pan Tool) -->
-        <ImageButton
-            android:id="@+id/btnZoomLogo"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Pan &amp; Zoom Tool"
-            android:padding="5dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_pan_zoom"
-            app:tint="#38BDF8" />
-
-        <!-- Vertical Divider -->
-        <View
-            android:layout_width="1dp"
-            android:layout_height="16dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:background="#334155" />
-
-        <!-- Expand Button (&lt;): Opens Zoom Options Bar -->
+        <!-- Single Magnifying Glass Button: Opens Zoom Options Bar (or drag to reposition) -->
         <ImageButton
             android:id="@+id/btnZoomExpand"
-            android:layout_width="24dp"
-            android:layout_height="28dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Expand Zoom Options"
-            android:padding="5dp"
+            android:contentDescription="Zoom Controls"
+            android:padding="6dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_chevron_left"
-            app:tint="#94A3B8" />
+            android:src="@drawable/ic_search"
+            app:tint="#38BDF8" />
     </LinearLayout>
 
     <!-- Container for Interactive 3D Models on Canvas -->

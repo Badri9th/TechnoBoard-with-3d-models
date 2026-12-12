@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.techno.whiteboard.R
+import com.techno.whiteboard.ui.UiScaleHelper
 
 class ElementsDialog(
     context: Context,
@@ -103,14 +104,13 @@ class ElementsDialog(
         setContentView(R.layout.dialog_elements)
 
         window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        val dm = context.resources.displayMetrics
-        val density = dm.density
-        // Scaled-down, very compact floating dialog footprint
-        val targetWidthPx = (440 * density).toInt()
-        val targetHeightPx = (275 * density).toInt()
-        val w = minOf((dm.widthPixels * 0.58f).toInt(), targetWidthPx).coerceAtLeast((320 * density).toInt())
-        val h = minOf((dm.heightPixels * 0.60f).toInt(), targetHeightPx).coerceAtLeast((220 * density).toInt())
-        window?.setLayout(w, h)
+        UiScaleHelper.applyDialogRootZoom(
+            this,
+            baseWidthDp = 440,
+            baseHeightDp = 275,
+            maxWidthFraction = 0.88f,
+            maxHeightFraction = 0.85f
+        )
 
         initViews()
         setupTabs()

@@ -1422,10 +1422,13 @@
                                 <TextView
                                     android:id="@+id/tvBrowserScaleValue"
                                     android:layout_width="40dp"
-                                    android:layout_height="wrap_content"
+                                    android:layout_height="match_parent"
+                                    android:background="?attr/selectableItemBackground"
+                                    android:clickable="true"
+                                    android:focusable="true"
                                     android:gravity="center"
                                     android:text="67%"
-                                    android:textColor="#FFFFFF"
+                                    android:textColor="#38BDF8"
                                     android:textSize="9.5sp"
                                     android:textStyle="bold" />
 

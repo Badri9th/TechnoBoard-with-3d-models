@@ -4,11 +4,11 @@
   <p><strong>Android Smartboard Whiteboard Application with 3D Models, Floating Web Browser, Smart Stylus Gestures &amp; Offline Handwriting Recognition</strong></p>
 
   <p>
-    <a href="https://github.com/badrinath8/Whiteboard-with-3d-models/actions/workflows/ci.yml">
-      <img src="https://github.com/badrinath8/Whiteboard-with-3d-models/actions/workflows/ci.yml/badge.svg" alt="Android CI" />
+    <a href="https://github.com/badrinath8/TechnoBoard-with-3d-models/actions/workflows/ci.yml">
+      <img src="https://github.com/badrinath8/TechnoBoard-with-3d-models/actions/workflows/ci.yml/badge.svg" alt="Android CI" />
     </a>
-    <a href="https://github.com/badrinath8/Whiteboard-with-3d-models/releases/latest">
-      <img src="https://img.shields.io/github/v/release/badrinath8/Whiteboard-with-3d-models?label=latest%20release" alt="Latest Release" />
+    <a href="https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest">
+      <img src="https://img.shields.io/github/v/release/badrinath8/TechnoBoard-with-3d-models?label=latest%20release" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--34)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-1.9%20%7C%20JVM%2017-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />

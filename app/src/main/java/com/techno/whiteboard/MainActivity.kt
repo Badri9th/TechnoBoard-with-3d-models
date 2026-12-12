@@ -137,7 +137,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnZoomIn: ImageButton
     private lateinit var btnZoomReset: ImageButton
     private lateinit var llZoomUnhideOption: LinearLayout
-    private lateinit var btnZoomLogo: ImageButton
     private lateinit var btnZoomExpand: ImageButton
 
     // Top PDF Navigation Bar
@@ -169,6 +168,7 @@ class MainActivity : AppCompatActivity() {
     private var unifiedColorIndex = 0
     private var toolbarScale = 1.0f
     private var topToolbarSide = "left"
+    private var topToolbarVerticalAlign = "top"
     val currentToolbarSide: String get() = topToolbarSide
     private var timerScale = 1.0f
 
@@ -425,48 +425,71 @@ class MainActivity : AppCompatActivity() {
         }
 
         topToolbarSide = prefs.getString(KEY_TOP_TOOLBAR_SIDE, "left") ?: "left"
-        updateTopToolbarPosition(topToolbarSide, animate = false)
+        topToolbarVerticalAlign = prefs.getString(KEY_TOP_TOOLBAR_VALIGN, "top") ?: "top"
+        updateTopToolbarPosition(topToolbarSide, topToolbarVerticalAlign, animate = false)
 
         toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
         applyToolbarScale(toolbarScale)
 
         timerScale = prefs.getFloat(KEY_TIMER_SCALE, 1.0f)
-        activeTimerView?.applyScale(timerScale)
+        activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
 
         applyToCanvas(splitBoardContainer.getActiveCanvas())
         syncUnifiedToolbarState(splitBoardContainer.getActiveCanvas())
     }
 
-    private fun updateTopToolbarPosition(side: String, animate: Boolean = false) {
+    private fun computeEffectiveToolbarScale(): Float {
+        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        return (toolbarScale * responsiveScale).coerceIn(0.40f, 3.0f)
+    }
+
+    private fun updateTopToolbarPosition(
+        side: String,
+        verticalAlign: String = topToolbarVerticalAlign,
+        animate: Boolean = false
+    ) {
         topToolbarSide = if (side == "right") "right" else "left"
+        topToolbarVerticalAlign = when (verticalAlign) {
+            "middle", "bottom" -> verticalAlign
+            else -> "top"
+        }
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_TOP_TOOLBAR_SIDE, topToolbarSide).apply()
+        prefs.edit()
+            .putString(KEY_TOP_TOOLBAR_SIDE, topToolbarSide)
+            .putString(KEY_TOP_TOOLBAR_VALIGN, topToolbarVerticalAlign)
+            .apply()
 
         val dm = resources.displayMetrics
+        val effectiveScale = computeEffectiveToolbarScale()
         val margin = (12 * dm.density).toInt()
-        val topMargin = (8 * dm.density).toInt()
+        val edgeVerticalMargin = (8 * dm.density).toInt()
 
         fun applyGravityDirectly() {
             val params = llGlobalToolbar.layoutParams as FrameLayout.LayoutParams
-            if (topToolbarSide == "left") {
-                params.gravity = Gravity.TOP or Gravity.START
-                params.marginStart = margin
-                params.marginEnd = 0
-            } else {
-                params.gravity = Gravity.TOP or Gravity.END
-                params.marginStart = 0
-                params.marginEnd = margin
+            val hGrav = if (topToolbarSide == "left") Gravity.START else Gravity.END
+            val vGrav = when (topToolbarVerticalAlign) {
+                "middle" -> Gravity.CENTER_VERTICAL
+                "bottom" -> Gravity.BOTTOM
+                else -> Gravity.TOP
             }
-            params.topMargin = topMargin
+            params.gravity = hGrav or vGrav
+            params.marginStart = if (topToolbarSide == "left") margin else 0
+            params.marginEnd = if (topToolbarSide == "right") margin else 0
+            params.topMargin = if (topToolbarVerticalAlign == "top") edgeVerticalMargin else 0
+            params.bottomMargin = if (topToolbarVerticalAlign == "bottom") edgeVerticalMargin else 0
             llGlobalToolbar.layoutParams = params
             llGlobalToolbar.translationX = 0f
             llGlobalToolbar.translationY = 0f
 
             llGlobalToolbar.post {
                 llGlobalToolbar.pivotX = if (topToolbarSide == "right") llGlobalToolbar.width.toFloat() else 0f
-                llGlobalToolbar.pivotY = 0f
-                llGlobalToolbar.scaleX = toolbarScale
-                llGlobalToolbar.scaleY = toolbarScale
+                llGlobalToolbar.pivotY = when (topToolbarVerticalAlign) {
+                    "middle" -> llGlobalToolbar.height / 2f
+                    "bottom" -> llGlobalToolbar.height.toFloat()
+                    else -> 0f
+                }
+                llGlobalToolbar.scaleX = effectiveScale
+                llGlobalToolbar.scaleY = effectiveScale
 
                 // Re-clamp active floating windows so docked toolbar never overlaps them
                 activeTimerView?.let { timer ->
@@ -489,12 +512,17 @@ class MainActivity : AppCompatActivity() {
 
         if (animate && llGlobalToolbar.isAttachedToWindow && llGlobalToolbar.width > 0) {
             val screenWidth = dm.widthPixels
+            val screenHeight = dm.heightPixels
             val targetX = if (topToolbarSide == "left") {
                 margin.toFloat()
             } else {
                 (screenWidth - llGlobalToolbar.width - margin).toFloat()
             }
-            val targetY = topMargin.toFloat()
+            val targetY = when (topToolbarVerticalAlign) {
+                "middle" -> (screenHeight - llGlobalToolbar.height) / 2f
+                "bottom" -> (screenHeight - llGlobalToolbar.height - edgeVerticalMargin).toFloat()
+                else -> edgeVerticalMargin.toFloat()
+            }
 
             llGlobalToolbar.animate()
                 .x(targetX)
@@ -512,31 +540,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyToolbarScale(scale: Float) {
         toolbarScale = scale.coerceIn(0.40f, 1.45f)
+        val effectiveScale = computeEffectiveToolbarScale()
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putFloat(KEY_TOOLBAR_SCALE, toolbarScale).apply()
 
         llGlobalToolbar.post {
             llGlobalToolbar.pivotX = if (topToolbarSide == "right") llGlobalToolbar.width.toFloat() else 0f
-            llGlobalToolbar.pivotY = 0f
-            llGlobalToolbar.scaleX = toolbarScale
-            llGlobalToolbar.scaleY = toolbarScale
+            llGlobalToolbar.pivotY = when (topToolbarVerticalAlign) {
+                "middle" -> llGlobalToolbar.height / 2f
+                "bottom" -> llGlobalToolbar.height.toFloat()
+                else -> 0f
+            }
+            llGlobalToolbar.scaleX = effectiveScale
+            llGlobalToolbar.scaleY = effectiveScale
         }
 
         llSplitTopToolbar.post {
             llSplitTopToolbar.pivotX = llSplitTopToolbar.width / 2f
             llSplitTopToolbar.pivotY = 0f
-            llSplitTopToolbar.scaleX = toolbarScale
-            llSplitTopToolbar.scaleY = toolbarScale
+            llSplitTopToolbar.scaleX = effectiveScale
+            llSplitTopToolbar.scaleY = effectiveScale
         }
 
         llUnifiedBottomToolbar.post {
             llUnifiedBottomToolbar.pivotX = llUnifiedBottomToolbar.width / 2f
             llUnifiedBottomToolbar.pivotY = llUnifiedBottomToolbar.height.toFloat()
-            llUnifiedBottomToolbar.scaleX = toolbarScale
-            llUnifiedBottomToolbar.scaleY = toolbarScale
+            llUnifiedBottomToolbar.scaleX = effectiveScale
+            llUnifiedBottomToolbar.scaleY = effectiveScale
         }
 
-        splitBoardContainer.setToolbarsScale(toolbarScale)
+        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        llBottomRightZoomControls.post {
+            llBottomRightZoomControls.pivotX = llBottomRightZoomControls.width.toFloat()
+            llBottomRightZoomControls.pivotY = llBottomRightZoomControls.height.toFloat()
+            llBottomRightZoomControls.scaleX = responsiveScale
+            llBottomRightZoomControls.scaleY = responsiveScale
+        }
+        llZoomUnhideOption.post {
+            llZoomUnhideOption.pivotX = llZoomUnhideOption.width.toFloat()
+            llZoomUnhideOption.pivotY = llZoomUnhideOption.height.toFloat()
+            llZoomUnhideOption.scaleX = responsiveScale
+            llZoomUnhideOption.scaleY = responsiveScale
+        }
+
+        splitBoardContainer.setToolbarsScale(effectiveScale)
     }
 
     private fun saveThemePreferences(color: Int, pattern: PatternType) {
@@ -593,9 +640,15 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (isDragging) {
                         val screenWidth = resources.displayMetrics.widthPixels
-                        val centerX = llGlobalToolbar.x + (llGlobalToolbar.width / 2f)
-                        val targetSide = if (centerX < screenWidth / 2f) "left" else "right"
-                        updateTopToolbarPosition(targetSide, animate = true)
+                        val screenHeight = resources.displayMetrics.heightPixels
+                        val centerX = llGlobalToolbar.x + llGlobalToolbar.pivotX +
+                            (llGlobalToolbar.width / 2f - llGlobalToolbar.pivotX) * llGlobalToolbar.scaleX
+                        val centerY = llGlobalToolbar.y + llGlobalToolbar.pivotY +
+                            (llGlobalToolbar.height / 2f - llGlobalToolbar.pivotY) * llGlobalToolbar.scaleY
+                        val (targetSide, targetValign) = com.techno.whiteboard.ui.UiScaleHelper.resolveToolbarDock(
+                            centerX, centerY, screenWidth, screenHeight
+                        )
+                        updateTopToolbarPosition(targetSide, targetValign, animate = true)
                     }
                     isDragging = false
                     true
@@ -667,7 +720,6 @@ class MainActivity : AppCompatActivity() {
         btnZoomIn = findViewById(R.id.btnZoomIn)
         btnZoomReset = findViewById(R.id.btnZoomReset)
         llZoomUnhideOption = findViewById(R.id.llZoomUnhideOption)
-        btnZoomLogo = findViewById(R.id.btnZoomLogo)
         btnZoomExpand = findViewById(R.id.btnZoomExpand)
     }
 
@@ -1118,67 +1170,65 @@ class MainActivity : AppCompatActivity() {
             hideZoomControls()
         }
 
-        // Expand button (<): expands full zoom options bar
-        btnZoomExpand.setOnClickListener {
-            unhideZoomControls()
-        }
-
-        // Logo button (Pan & Zoom tool): activates zoom / pan mode on canvas
-        btnZoomLogo.setOnClickListener {
-            togglePanZoom(splitBoardContainer.getActiveCanvas())
-        }
-
-        // Make the minimized zoom pill draggable
+        // Magnifying glass zoom pill: tap to expand zoom controls, or drag anywhere
         var unhideDownX = 0f
         var unhideDownY = 0f
         var unhideInitX = 0f
         var unhideInitY = 0f
         var isUnhideDragging = false
+        val zoomTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
 
-        llZoomUnhideOption.setOnTouchListener { v, event ->
+        val zoomPillTouchListener = View.OnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     unhideDownX = event.rawX
                     unhideDownY = event.rawY
-                    unhideInitX = v.x
-                    unhideInitY = v.y
+                    unhideInitX = llZoomUnhideOption.x
+                    unhideInitY = llZoomUnhideOption.y
                     isUnhideDragging = false
-                    false
+                    true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - unhideDownX
                     val dy = event.rawY - unhideDownY
-                    if (!isUnhideDragging && (abs(dx) > 10 || abs(dy) > 10)) {
+                    if (!isUnhideDragging && (abs(dx) > zoomTouchSlop || abs(dy) > zoomTouchSlop)) {
                         isUnhideDragging = true
                     }
                     if (isUnhideDragging) {
-                        val parentView = v.parent as? View
+                        val parentView = llZoomUnhideOption.parent as? View
                         if (parentView != null && parentView.width > 0 && parentView.height > 0) {
-                            val maxX = (parentView.width - v.width).toFloat().coerceAtLeast(0f)
-                            val maxY = (parentView.height - v.height).toFloat().coerceAtLeast(0f)
-                            v.x = (unhideInitX + dx).coerceIn(0f, maxX)
-                            v.y = (unhideInitY + dy).coerceIn(0f, maxY)
+                            val maxX = (parentView.width - llZoomUnhideOption.width).toFloat().coerceAtLeast(0f)
+                            val maxY = (parentView.height - llZoomUnhideOption.height).toFloat().coerceAtLeast(0f)
+                            llZoomUnhideOption.x = (unhideInitX + dx).coerceIn(0f, maxX)
+                            llZoomUnhideOption.y = (unhideInitY + dy).coerceIn(0f, maxY)
                         }
-                        true
-                    } else false
+                    }
+                    true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (isUnhideDragging) {
-                        isUnhideDragging = false
-                        true
-                    } else false
+                MotionEvent.ACTION_UP -> {
+                    if (!isUnhideDragging) {
+                        unhideZoomControls()
+                    }
+                    isUnhideDragging = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    isUnhideDragging = false
+                    true
                 }
                 else -> false
             }
         }
+        llZoomUnhideOption.setOnTouchListener(zoomPillTouchListener)
+        btnZoomExpand.setOnTouchListener(zoomPillTouchListener)
 
         // By default zoom option stays in minimized form docked at bottom-right
         llBottomRightZoomControls.visibility = View.GONE
         llZoomUnhideOption.visibility = View.VISIBLE
 
         val dm = resources.displayMetrics
-        val initPillW = 68f * dm.density
-        val initPillH = 36f * dm.density
+        val initPillW = 38f * dm.density
+        val initPillH = 38f * dm.density
         llZoomUnhideOption.x = (dm.widthPixels - initPillW - 24f * dm.density).coerceAtLeast(0f)
         llZoomUnhideOption.y = (dm.heightPixels - initPillH - 14f * dm.density).coerceAtLeast(0f)
 
@@ -1193,9 +1243,9 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             val pillW = if (llZoomUnhideOption.width > 0) llZoomUnhideOption.width.toFloat()
-                        else (llZoomUnhideOption.measuredWidth.toFloat().takeIf { it > 0 } ?: (68f * dm.density))
+                        else (llZoomUnhideOption.measuredWidth.toFloat().takeIf { it > 0 } ?: (38f * dm.density))
             val pillH = if (llZoomUnhideOption.height > 0) llZoomUnhideOption.height.toFloat()
-                        else (llZoomUnhideOption.measuredHeight.toFloat().takeIf { it > 0 } ?: (36f * dm.density))
+                        else (llZoomUnhideOption.measuredHeight.toFloat().takeIf { it > 0 } ?: (38f * dm.density))
             val marginEnd = 24f * dm.density
             val marginBottom = 14f * dm.density
             llZoomUnhideOption.x = (parentW - pillW - marginEnd).coerceAtLeast(0f)
@@ -1212,8 +1262,8 @@ class MainActivity : AppCompatActivity() {
 
         if (parentView != null && parentView.width > 0 && parentView.height > 0) {
             val dm = resources.displayMetrics
-            val pillW = 68f * dm.density
-            val pillH = 36f * dm.density
+            val pillW = 38f * dm.density
+            val pillH = 38f * dm.density
             val dockX = if (currentX < parentView.width / 2) {
                 16f * dm.density
             } else {
@@ -1609,13 +1659,14 @@ class MainActivity : AppCompatActivity() {
         )
         flFloatingTimerContainer.addView(timer, lp)
 
-        // Apply saved scale
-        timer.applyScale(timerScale)
+        // Apply saved scale multiplied by responsive screen scale
+        val effectiveTimerScale = timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        timer.applyScale(effectiveTimerScale)
 
         val dm = resources.displayMetrics
         val baseSizePx = 142 * dm.density
-        val effectiveW = baseSizePx * timerScale
-        val effectiveH = baseSizePx * timerScale
+        val effectiveW = baseSizePx * effectiveTimerScale
+        val effectiveH = baseSizePx * effectiveTimerScale
         val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(timer, effectiveW, effectiveH)
 
         timer.x = bounds.maxX
@@ -1922,19 +1973,20 @@ class MainActivity : AppCompatActivity() {
         dialog.setCanceledOnTouchOutside(true)
 
         val dm = resources.displayMetrics
-        // Compact 50% scale-down width (~260dp) to eliminate empty void space on right side
-        val dialogW = (260 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
-        val dialogH = (312 * dm.density).toInt().coerceAtMost((dm.heightPixels * 0.94f).toInt())
+        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        val (dialogW, dialogH) = com.techno.whiteboard.ui.UiScaleHelper.computeScaledDialogSizePx(
+            this, 260, 312, maxWidthFraction = 0.90f, maxHeightFraction = 0.94f
+        )
         dialog.window?.setLayout(dialogW, dialogH)
         val wlp = dialog.window?.attributes
         if (topToolbarSide == "left") {
             wlp?.gravity = Gravity.TOP or Gravity.START
-            wlp?.x = (50 * dm.density).toInt()
+            wlp?.x = (50 * dm.density * computeEffectiveToolbarScale()).toInt()
         } else {
             wlp?.gravity = Gravity.TOP or Gravity.END
-            wlp?.x = (50 * dm.density).toInt()
+            wlp?.x = (50 * dm.density * computeEffectiveToolbarScale()).toInt()
         }
-        wlp?.y = (16 * dm.density).toInt()
+        wlp?.y = (16 * dm.density * responsiveScale).toInt()
         wlp?.dimAmount = 0.20f
         dialog.window?.attributes = wlp
 
@@ -2377,7 +2429,7 @@ class MainActivity : AppCompatActivity() {
         val rbEraserArea = dialog.findViewById<RadioButton>(R.id.rbEraserArea)
         val swPalmToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swPalmToErase)
 
-        // 6. Browser Stepper & Toggle
+        // 6. Browser Stepper, Direct Number Entry & Toggle
         val browserScales = listOf(50, 67, 75, 100, 125, 150)
         val tvBrowserScaleValue = dialog.findViewById<TextView>(R.id.tvBrowserScaleValue)
         val btnBrowserScaleDown = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleDown)
@@ -2388,16 +2440,18 @@ class MainActivity : AppCompatActivity() {
             tvBrowserScaleValue?.text = "$curBrowserScale%"
         }
         btnBrowserScaleDown?.setOnClickListener {
-            val idx = browserScales.indexOf(curBrowserScale).let { if (it >= 0) it else 1 }
-            if (idx > 0) {
-                curBrowserScale = browserScales[idx - 1]
-                updateBrowserScaleText()
-            }
+            curBrowserScale = browserScales.lastOrNull { it < curBrowserScale }
+                ?: (curBrowserScale - 5).coerceAtLeast(25)
+            updateBrowserScaleText()
         }
         btnBrowserScaleUp?.setOnClickListener {
-            val idx = browserScales.indexOf(curBrowserScale).let { if (it >= 0) it else 1 }
-            if (idx < browserScales.size - 1) {
-                curBrowserScale = browserScales[idx + 1]
+            curBrowserScale = browserScales.firstOrNull { it > curBrowserScale }
+                ?: (curBrowserScale + 5).coerceAtMost(200)
+            updateBrowserScaleText()
+        }
+        tvBrowserScaleValue?.setOnClickListener {
+            showBrowserScaleInputDialog(curBrowserScale) { enteredScale ->
+                curBrowserScale = enteredScale
                 updateBrowserScaleText()
             }
         }
@@ -2926,9 +2980,9 @@ class MainActivity : AppCompatActivity() {
             llAndySplashDuration?.visibility = View.VISIBLE
             tvSplashDurationValue?.text = "1.5s"
 
-            updateTopToolbarPosition("left", animate = true)
+            updateTopToolbarPosition("left", "top", animate = true)
             applyToolbarScale(1.0f)
-            activeTimerView?.applyScale(1.0f)
+            activeTimerView?.applyScale(1.0f * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
 
             updateAllControlsFromState()
             Toast.makeText(this, "Reset to factory defaults", Toast.LENGTH_SHORT).show()
@@ -2940,7 +2994,7 @@ class MainActivity : AppCompatActivity() {
             applyToolbarScale(curToolbarScale)
 
             timerScale = curClockScale
-            activeTimerView?.applyScale(timerScale)
+            activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
 
             if (curTheme == "light" && curPenColor == Color.WHITE) {
                 curPenColor = Color.BLACK
@@ -3043,11 +3097,42 @@ class MainActivity : AppCompatActivity() {
         btnClose.setOnClickListener { dialog.dismiss() }
         dialog.setOnDismissListener {
             com.techno.whiteboard.canvas.HandwritingRecognitionManager.removeStatusListener(inkStatusListener)
-            activeTimerView?.applyScale(timerScale)
+            activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
         }
 
         dialog.show()
-        dialog.window?.setLayout(dialogW, dialogH)
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(
+            dialog, 260, 312, maxWidthFraction = 0.90f, maxHeightFraction = 0.94f
+        )
+    }
+
+    private fun showBrowserScaleInputDialog(currentPercent: Int, onApplied: (Int) -> Unit) {
+        val dm = resources.displayMetrics
+        val pad = (16 * dm.density).toInt()
+        val input = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(currentPercent.toString())
+            setSelection(text.length)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#94A3B8"))
+            hint = "25 - 200"
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Browser Scale (25% – 200%)")
+            .setView(input)
+            .setPositiveButton("Apply") { _, _ ->
+                val parsed = com.techno.whiteboard.ui.UiScaleHelper.parseScalePercentageInput(
+                    input.text.toString(), 25, 200
+                )
+                if (parsed != null) {
+                    onApplied(parsed)
+                } else {
+                    Toast.makeText(this, "Enter a valid scale percentage (25–200)", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showEditTextDialog(
@@ -3405,7 +3490,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val wlp = dialog.window?.attributes
         wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        wlp?.y = (78 * dm.density).toInt()
+        wlp?.y = (78 * dm.density * computeEffectiveToolbarScale()).toInt()
         wlp?.dimAmount = 0.15f
         dialog.window?.attributes = wlp
 
@@ -3579,6 +3664,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
     }
 
 
@@ -3599,7 +3685,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val wlp = dialog.window?.attributes
         wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        wlp?.y = (78 * dm.density).toInt()
+        wlp?.y = (78 * dm.density * computeEffectiveToolbarScale()).toInt()
         wlp?.dimAmount = 0.15f
         dialog.window?.attributes = wlp
 
@@ -3733,6 +3819,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
     }
 
 
@@ -3889,7 +3976,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val wlp = dialog.window?.attributes
         wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        wlp?.y = (78 * dm.density).toInt()
+        wlp?.y = (78 * dm.density * computeEffectiveToolbarScale()).toInt()
         wlp?.dimAmount = 0.15f
         dialog.window?.attributes = wlp
 
@@ -4097,6 +4184,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
     }
 
 
@@ -4115,7 +4203,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val wlp = dialog.window?.attributes
         wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        wlp?.y = (78 * dm.density).toInt()
+        wlp?.y = (78 * dm.density * computeEffectiveToolbarScale()).toInt()
         wlp?.dimAmount = 0.15f
         dialog.window?.attributes = wlp
 
@@ -4262,6 +4350,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
     }
 
     private var shapeCustomizerDialog: android.app.Dialog? = null
@@ -4279,7 +4368,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         val wlp = dialog.window?.attributes
         wlp?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        wlp?.y = (78 * dm.density).toInt()
+        wlp?.y = (78 * dm.density * computeEffectiveToolbarScale()).toInt()
         wlp?.dimAmount = 0.15f
         dialog.window?.attributes = wlp
 
@@ -4514,6 +4603,7 @@ class MainActivity : AppCompatActivity() {
         updateDotUI(closestIdx)
 
         dialog.show()
+        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(dialog)
     }
 
 
@@ -4569,8 +4659,7 @@ class MainActivity : AppCompatActivity() {
         TooltipHelper.setupTooltip(tvZoomPercent, "Zoom Presets", "Current zoom level. Tap to select presets or fit content.")
         TooltipHelper.setupTooltip(btnZoomIn, "Zoom In", "Zoom in whiteboard canvas (+20%).")
         TooltipHelper.setupTooltip(btnZoomReset, "Reset View", "Reset zoom back to 100% and center canvas.")
-        TooltipHelper.setupTooltip(btnZoomLogo, "Pan & Zoom Tool", "Toggle free pan & zoom mode on the whiteboard canvas.")
-        TooltipHelper.setupTooltip(btnZoomExpand, "Expand Zoom Controls", "Show full zoom bar with -, +, presets, and reset.")
+        TooltipHelper.setupTooltip(btnZoomExpand, "Zoom Controls", "Tap to open full zoom controls, or drag anywhere.")
     }
 
     private fun openElementsDialog(targetCanvas: WhiteboardCanvasView, startWithIcons: Boolean = false) {
@@ -4836,6 +4925,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_RECOG_AUTO_CONVERT_TEXT = "recog_auto_convert_text_enabled"
         const val KEY_TOOLBAR_SCALE = "toolbar_scale_factor"
         const val KEY_TOP_TOOLBAR_SIDE = "top_toolbar_side"
+        const val KEY_TOP_TOOLBAR_VALIGN = "top_toolbar_valign"
         const val KEY_TIMER_SCALE = "floating_timer_scale"
         const val KEY_BROWSER_DEFAULT_SCALE = "floating_browser_default_scale"
         const val KEY_BROWSER_DOUBLE_TAP_ZOOM = "floating_browser_double_tap_zoom"

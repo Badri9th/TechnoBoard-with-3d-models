@@ -35,7 +35,7 @@ class AppUpdateManagerTest {
             {
               "versionCode": 2,
               "versionName": "1.0.1",
-              "apkUrl": "https://github.com/badrinath8/Whiteboard-with-3d-models/releases/download/v1.0.1/TechnoBoard-v1.0.1-release.apk",
+              "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/download/v1.0.1/TechnoBoard-v1.0.1-release.apk",
               "releaseNotes": "OTA update & bug fixes"
             }
         """.trimIndent()

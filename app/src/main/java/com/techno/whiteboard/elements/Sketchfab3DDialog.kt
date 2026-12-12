@@ -71,7 +71,9 @@ class Sketchfab3DDialog(
         window.setFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
 
         val dm = context.resources.displayMetrics
-        val width = (dm.widthPixels * 0.38f).toInt().coerceIn((360 * dm.density).toInt(), (460 * dm.density).toInt())
+        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(context)
+        val width = (400 * dm.density * responsiveScale).toInt()
+            .coerceIn((340 * dm.density).toInt(), (dm.widthPixels * 0.48f).toInt())
         val height = (dm.heightPixels * 0.86f).toInt()
         window.setLayout(width, height)
     }

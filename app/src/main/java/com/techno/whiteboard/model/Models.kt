@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -654,7 +655,10 @@ data class DrawingStroke(
                 endPoint!!.timestamp
             )
         }
-        strokeWidth = (strokeWidth * ((scaleX + scaleY) / 2f)).coerceIn(1f, 100f)
+        // Only scale stroke width on proportional dual-axis zoom; preserve crisp thickness on single-axis edge resize
+        if (abs(scaleX - 1f) > 0.001f && abs(scaleY - 1f) > 0.001f) {
+            strokeWidth = (strokeWidth * ((scaleX + scaleY) / 2f)).coerceIn(1f, 100f)
+        }
         invalidateCache()
     }
 
@@ -749,7 +753,10 @@ enum class ImageHandleType {
     ACTION_DELETE,
     ACTION_COPY,
     ACTION_EDIT,
-    ACTION_TO_TEXT
+    ACTION_TO_TEXT;
+
+    fun isMiddleEdge(): Boolean =
+        this == TOP_CENTER || this == RIGHT_CENTER || this == BOTTOM_CENTER || this == LEFT_CENTER
 }
 
 internal object BoxHandleGeometry {
@@ -842,6 +849,14 @@ internal object BoxHandleGeometry {
     }
 }
 
+data class CroppedBoxResult(
+    val centerX: Float,
+    val centerY: Float,
+    val width: Float,
+    val height: Float,
+    val cropRect: RectF
+)
+
 data class WhiteboardImage(
     val id: String = UUID.randomUUID().toString(),
     var bitmap: Bitmap,
@@ -850,7 +865,8 @@ data class WhiteboardImage(
     var width: Float,
     var height: Float,
     var rotation: Float = 0f,
-    var isSelected: Boolean = false
+    var isSelected: Boolean = false,
+    var srcCropRect: RectF = RectF(0f, 0f, 1f, 1f)
 ) {
     companion object {
         fun unrotatePoint(px: Float, py: Float, cx: Float, cy: Float, angleDeg: Float): PointF {
@@ -865,6 +881,86 @@ data class WhiteboardImage(
                 cy + dx * sinA + dy * cosA
             )
         }
+
+        /**
+         * Computes updated world bounds and normalized [0..1] source crop rect when dragging
+         * a middle edge handle on an image, anchoring the opposite edge without stretching.
+         */
+        fun computeMiddleEdgeCrop(
+            handle: ImageHandleType,
+            currentWorldX: Float,
+            currentWorldY: Float,
+            initCenterX: Float,
+            initCenterY: Float,
+            initW: Float,
+            initH: Float,
+            initRot: Float,
+            initCrop: RectF,
+            anchorX: Float,
+            anchorY: Float
+        ): CroppedBoxResult {
+            val localCur = unrotatePoint(currentWorldX, currentWorldY, initCenterX, initCenterY, -initRot)
+            val safeW = initW.coerceAtLeast(1f)
+            val safeH = initH.coerceAtLeast(1f)
+            val cropW = initCrop.width().coerceAtLeast(0.01f)
+            val cropH = initCrop.height().coerceAtLeast(0.01f)
+            val cropPerWorldX = cropW / safeW
+            val cropPerWorldY = cropH / safeH
+            val minNormW = min(max(0.04f, 40f * cropPerWorldX), cropW * 0.9f)
+            val minNormH = min(max(0.04f, 40f * cropPerWorldY), cropH * 0.9f)
+
+            var newW = initW
+            var newH = initH
+            var newLocalCenterX = initCenterX
+            var newLocalCenterY = initCenterY
+            val newCrop = RectF(initCrop)
+
+            when (handle) {
+                ImageHandleType.RIGHT_CENTER -> {
+                    val deltaCrop = (localCur.x - (initCenterX + initW / 2f)) * cropPerWorldX
+                    newCrop.right = (initCrop.right + deltaCrop).coerceIn(initCrop.left + minNormW, 1f)
+                    newW = (newCrop.right - initCrop.left) / cropPerWorldX
+                    newLocalCenterX = anchorX + newW / 2f
+                    newLocalCenterY = anchorY
+                }
+                ImageHandleType.LEFT_CENTER -> {
+                    val deltaCrop = (localCur.x - (initCenterX - initW / 2f)) * cropPerWorldX
+                    newCrop.left = (initCrop.left + deltaCrop).coerceIn(0f, initCrop.right - minNormW)
+                    newW = (initCrop.right - newCrop.left) / cropPerWorldX
+                    newLocalCenterX = anchorX - newW / 2f
+                    newLocalCenterY = anchorY
+                }
+                ImageHandleType.BOTTOM_CENTER -> {
+                    val deltaCrop = (localCur.y - (initCenterY + initH / 2f)) * cropPerWorldY
+                    newCrop.bottom = (initCrop.bottom + deltaCrop).coerceIn(initCrop.top + minNormH, 1f)
+                    newH = (newCrop.bottom - initCrop.top) / cropPerWorldY
+                    newLocalCenterX = anchorX
+                    newLocalCenterY = anchorY + newH / 2f
+                }
+                ImageHandleType.TOP_CENTER -> {
+                    val deltaCrop = (localCur.y - (initCenterY - initH / 2f)) * cropPerWorldY
+                    newCrop.top = (initCrop.top + deltaCrop).coerceIn(0f, initCrop.bottom - minNormH)
+                    newH = (initCrop.bottom - newCrop.top) / cropPerWorldY
+                    newLocalCenterX = anchorX
+                    newLocalCenterY = anchorY - newH / 2f
+                }
+                else -> {}
+            }
+
+            val worldCenter = unrotatePoint(newLocalCenterX, newLocalCenterY, initCenterX, initCenterY, initRot)
+            return CroppedBoxResult(worldCenter.x, worldCenter.y, newW, newH, newCrop)
+        }
+    }
+
+    /** Pixel source rect derived from normalized [srcCropRect] for drawBitmap(). */
+    fun getSrcPixelRect(): Rect {
+        val bw = bitmap.width.coerceAtLeast(1)
+        val bh = bitmap.height.coerceAtLeast(1)
+        val l = (srcCropRect.left.coerceIn(0f, 0.99f) * bw).toInt().coerceIn(0, bw - 1)
+        val t = (srcCropRect.top.coerceIn(0f, 0.99f) * bh).toInt().coerceIn(0, bh - 1)
+        val r = (srcCropRect.right.coerceIn(srcCropRect.left + 0.01f, 1f) * bw).toInt().coerceIn(l + 1, bw)
+        val b = (srcCropRect.bottom.coerceIn(srcCropRect.top + 0.01f, 1f) * bh).toInt().coerceIn(t + 1, bh)
+        return Rect(l, t, r, b)
     }
 
     fun contains(worldX: Float, worldY: Float): Boolean {
@@ -1033,7 +1129,8 @@ data class WhiteboardImage(
             width = width,
             height = height,
             rotation = rotation,
-            isSelected = false
+            isSelected = false,
+            srcCropRect = RectF(srcCropRect)
         )
     }
 }
@@ -1044,7 +1141,8 @@ data class ImageTransformState(
     val y: Float,
     val width: Float,
     val height: Float,
-    val rotation: Float
+    val rotation: Float,
+    val srcCropRect: RectF = RectF(0f, 0f, 1f, 1f)
 )
 
 data class WhiteboardText(

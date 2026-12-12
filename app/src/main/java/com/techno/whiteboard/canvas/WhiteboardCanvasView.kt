@@ -625,6 +625,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     private var initialImageRot = 0f
     private var initialImageW = 1f
     private var initialImageH = 1f
+    private var initialImageCrop = RectF(0f, 0f, 1f, 1f)
     private var resizeInitialW = 1f
     private var resizeInitialH = 1f
     private var resizeAspectRatio = 1f
@@ -682,7 +683,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val newY: Float,
             val newW: Float,
             val newH: Float,
-            val newRot: Float
+            val newRot: Float,
+            val oldCropRect: RectF = RectF(0f, 0f, 1f, 1f),
+            val newCropRect: RectF = RectF(0f, 0f, 1f, 1f)
         ) : CanvasAction()
         data class AddText(val textItem: WhiteboardText) : CanvasAction()
         data class RemoveText(val textItem: WhiteboardText) : CanvasAction()
@@ -1148,19 +1151,6 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             }
         }
 
-        // If Lasso Select tool is active and no group interaction consumed touch, start drawing lasso
-        if (effectiveTool == ToolType.LASSO_SELECT) {
-            selectedImage?.isSelected = false
-            selectedImage = null
-            selectedText?.isSelected = false
-            selectedText = null
-            selectionLassoPoints.clear()
-            selectionLassoPoints.add(worldPt)
-            isSelectingLasso = true
-            invalidate()
-            return
-        }
-
         // 1A. Check handles on currently SELECTED TEXT
         if (selectedText != null) {
             val txt = selectedText!!
@@ -1242,15 +1232,11 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     ImageHandleType.ACTION_COPY -> {
                         val img = selectedImage!!
                         val copyOffset = 30f / scaleFactor
-                        val copy = WhiteboardImage(
-                            bitmap = img.bitmap,
-                            x = img.x + copyOffset,
-                            y = img.y + copyOffset,
-                            width = img.width,
-                            height = img.height,
-                            rotation = img.rotation,
+                        val copy = img.deepCopy().apply {
+                            x = img.x + copyOffset
+                            y = img.y + copyOffset
                             isSelected = true
-                        )
+                        }
                         img.isSelected = false
                         images.add(copy)
                         selectedImage = copy
@@ -1268,18 +1254,20 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                         initialImageRot = selectedImage!!.rotation
                         initialImageW = selectedImage!!.width
                         initialImageH = selectedImage!!.height
+                        initialImageCrop = RectF(selectedImage!!.srcCropRect)
                         imageDragStartWorld = PointF(worldPt.x, worldPt.y)
                         invalidate()
                         return
                     }
                     else -> {
-                        // One of the 8 resize handles
+                        // One of the 8 resize handles (4 corners = scale, 4 middle dots = crop)
                         imageTouchMode = ImageTouchMode.DRAG_RESIZE
                         activeHandleType = handle
                         initialImagePos = PointF(selectedImage!!.x, selectedImage!!.y)
                         initialImageRot = selectedImage!!.rotation
                         initialImageW = selectedImage!!.width
                         initialImageH = selectedImage!!.height
+                        initialImageCrop = RectF(selectedImage!!.srcCropRect)
                         resizeAspectRatio = initialImageW / max(1f, initialImageH)
                         computeResizeAnchor(handle, initialImagePos.x, initialImagePos.y, initialImageW, initialImageH)
                         invalidate()
@@ -1291,7 +1279,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
         // 2. Did user tap inside a text or image item? (Skip selection grab when explicitly drawing a Shape/Connector)
         val allowObjectSelect = effectiveTool != ToolType.SHAPE
-        val hitText = if (allowObjectSelect) texts.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
+        val hitText = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) texts.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitText != null) {
             selectedImage?.isSelected = false
             selectedImage = null
@@ -1325,7 +1313,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
 
         // 2B. Did user tap inside an image? (searches from topmost down to bottom)
-        val hitImg = if (allowObjectSelect) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
+        val hitImg = if (allowObjectSelect && effectiveTool != ToolType.LASSO_SELECT) images.lastOrNull { it.contains(worldPt.x, worldPt.y) } else null
         if (hitImg != null) {
             selectedText?.isSelected = false
             selectedText = null
@@ -1342,6 +1330,46 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             initialImageRot = hitImg.rotation
             initialImageW = hitImg.width
             initialImageH = hitImg.height
+            initialImageCrop = RectF(hitImg.srcCropRect)
+            invalidate()
+            return
+        }
+
+        // If already-selected Text/Image was tapped inside (even under Lasso), drag-move it instead of restarting lasso
+        if (selectedText != null && selectedText!!.contains(worldPt.x, worldPt.y)) {
+            textTouchMode = ImageTouchMode.DRAG_MOVE
+            activeHandleType = ImageHandleType.NONE
+            textDragStartWorld = PointF(worldPt.x, worldPt.y)
+            initialTextPos = PointF(selectedText!!.x, selectedText!!.y)
+            initialTextRot = selectedText!!.rotation
+            initialTextW = selectedText!!.width
+            initialTextH = selectedText!!.height
+            initialTextFontSize = selectedText!!.fontSize
+            invalidate()
+            return
+        }
+        if (selectedImage != null && selectedImage!!.contains(worldPt.x, worldPt.y)) {
+            imageTouchMode = ImageTouchMode.DRAG_MOVE
+            activeHandleType = ImageHandleType.NONE
+            imageDragStartWorld = PointF(worldPt.x, worldPt.y)
+            initialImagePos = PointF(selectedImage!!.x, selectedImage!!.y)
+            initialImageRot = selectedImage!!.rotation
+            initialImageW = selectedImage!!.width
+            initialImageH = selectedImage!!.height
+            initialImageCrop = RectF(selectedImage!!.srcCropRect)
+            invalidate()
+            return
+        }
+
+        // Start Lasso if Lasso tool is active (tap-to-select handled on UP if tiny drag)
+        if (effectiveTool == ToolType.LASSO_SELECT) {
+            selectedImage?.isSelected = false
+            selectedImage = null
+            selectedText?.isSelected = false
+            selectedText = null
+            selectionLassoPoints.clear()
+            selectionLassoPoints.add(worldPt)
+            isSelectingLasso = true
             invalidate()
             return
         } else {
@@ -1458,7 +1486,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         initH: Float,
         initRot: Float,
         aspect: Float,
-        maxSize: Float
+        maxSize: Float,
+        freeEdges: Boolean = true
     ): ResizedBox {
         val localCur = WhiteboardImage.unrotatePoint(currentPt.x, currentPt.y, initPos.x, initPos.y, -initRot)
         var newW = initW
@@ -1498,28 +1527,28 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             ImageHandleType.RIGHT_CENTER -> {
                 val scale = (localCur.x - resizeFixedAnchorX).coerceAtLeast(60f) / initW
                 newW = (initW * scale).coerceIn(60f, maxSize)
-                newH = newW / aspect
+                newH = if (freeEdges) initH else newW / aspect
                 newLocalCenterX = resizeFixedAnchorX + newW / 2f
                 newLocalCenterY = resizeFixedAnchorY
             }
             ImageHandleType.LEFT_CENTER -> {
                 val scale = (resizeFixedAnchorX - localCur.x).coerceAtLeast(60f) / initW
                 newW = (initW * scale).coerceIn(60f, maxSize)
-                newH = newW / aspect
+                newH = if (freeEdges) initH else newW / aspect
                 newLocalCenterX = resizeFixedAnchorX - newW / 2f
                 newLocalCenterY = resizeFixedAnchorY
             }
             ImageHandleType.BOTTOM_CENTER -> {
-                val scale = (localCur.y - resizeFixedAnchorY).coerceAtLeast(60f) / initH
-                newH = (initH * scale).coerceIn(60f, maxSize)
-                newW = newH * aspect
+                val scale = (localCur.y - resizeFixedAnchorY).coerceAtLeast(36f) / initH
+                newH = (initH * scale).coerceIn(if (freeEdges) 36f else 60f, maxSize)
+                newW = if (freeEdges) initW else newH * aspect
                 newLocalCenterX = resizeFixedAnchorX
                 newLocalCenterY = resizeFixedAnchorY + newH / 2f
             }
             ImageHandleType.TOP_CENTER -> {
-                val scale = (resizeFixedAnchorY - localCur.y).coerceAtLeast(60f) / initH
-                newH = (initH * scale).coerceIn(60f, maxSize)
-                newW = newH * aspect
+                val scale = (resizeFixedAnchorY - localCur.y).coerceAtLeast(36f) / initH
+                newH = (initH * scale).coerceIn(if (freeEdges) 36f else 60f, maxSize)
+                newW = if (freeEdges) initW else newH * aspect
                 newLocalCenterX = resizeFixedAnchorX
                 newLocalCenterY = resizeFixedAnchorY - newH / 2f
             }
@@ -1651,14 +1680,28 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val currentPt = screenToWorld(event.x, event.y)
             val resized = computeResizedBox(
                 activeHandleType, currentPt, initialTextPos,
-                initialTextW, initialTextH, initialTextRot, resizeAspectRatio, 4000f
+                initialTextW, initialTextH, initialTextRot, resizeAspectRatio, 4000f, freeEdges = true
             )
-            val scaleFactorAvg = ((resized.width / initialTextW) + (resized.height / initialTextH)) / 2f
-            selectedText!!.width = resized.width
-            selectedText!!.height = resized.height
-            selectedText!!.x = resized.centerX
-            selectedText!!.y = resized.centerY
-            selectedText!!.fontSize = (initialTextFontSize * scaleFactorAvg).coerceIn(14f, 220f)
+            if (activeHandleType.isMiddleEdge()) {
+                selectedText!!.width = resized.width
+                selectedText!!.fontSize = initialTextFontSize
+                selectedText!!.height = if (activeHandleType == ImageHandleType.LEFT_CENTER || activeHandleType == ImageHandleType.RIGHT_CENTER) {
+                    val paint = WhiteboardText.buildTextPaint(selectedText!!.fontSize, selectedText!!.color)
+                    val layout = WhiteboardText.buildStaticLayout(selectedText!!.text, paint, resized.width)
+                    max(initialTextFontSize * 1.4f, layout.height.toFloat() + 16f)
+                } else {
+                    resized.height
+                }
+                selectedText!!.x = resized.centerX
+                selectedText!!.y = resized.centerY
+            } else {
+                val scaleFactorAvg = ((resized.width / initialTextW) + (resized.height / initialTextH)) / 2f
+                selectedText!!.width = resized.width
+                selectedText!!.height = resized.height
+                selectedText!!.x = resized.centerX
+                selectedText!!.y = resized.centerY
+                selectedText!!.fontSize = (initialTextFontSize * scaleFactorAvg).coerceIn(14f, 220f)
+            }
             ConnectorHelper.updateConnectorsForTarget(selectedText!!.id, selectedText!!.getDstRect(), strokes)
             invalidate()
             return
@@ -1678,14 +1721,35 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return
         } else if (imageTouchMode == ImageTouchMode.DRAG_RESIZE && selectedImage != null) {
             val currentPt = screenToWorld(event.x, event.y)
-            val resized = computeResizedBox(
-                activeHandleType, currentPt, initialImagePos,
-                initialImageW, initialImageH, initialImageRot, resizeAspectRatio, 4000f
-            )
-            selectedImage!!.width = resized.width
-            selectedImage!!.height = resized.height
-            selectedImage!!.x = resized.centerX
-            selectedImage!!.y = resized.centerY
+            if (activeHandleType.isMiddleEdge()) {
+                val cropped = WhiteboardImage.computeMiddleEdgeCrop(
+                    handle = activeHandleType,
+                    currentWorldX = currentPt.x,
+                    currentWorldY = currentPt.y,
+                    initCenterX = initialImagePos.x,
+                    initCenterY = initialImagePos.y,
+                    initW = initialImageW,
+                    initH = initialImageH,
+                    initRot = initialImageRot,
+                    initCrop = initialImageCrop,
+                    anchorX = resizeFixedAnchorX,
+                    anchorY = resizeFixedAnchorY
+                )
+                selectedImage!!.width = cropped.width
+                selectedImage!!.height = cropped.height
+                selectedImage!!.x = cropped.centerX
+                selectedImage!!.y = cropped.centerY
+                selectedImage!!.srcCropRect.set(cropped.cropRect)
+            } else {
+                val resized = computeResizedBox(
+                    activeHandleType, currentPt, initialImagePos,
+                    initialImageW, initialImageH, initialImageRot, resizeAspectRatio, 4000f, freeEdges = false
+                )
+                selectedImage!!.width = resized.width
+                selectedImage!!.height = resized.height
+                selectedImage!!.x = resized.centerX
+                selectedImage!!.y = resized.centerY
+            }
             ConnectorHelper.updateConnectorsForTarget(selectedImage!!.id, selectedImage!!.getDstRect(), strokes)
             invalidate()
             return
@@ -1844,8 +1908,12 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             if (initialGroupPos.x != grp.x || initialGroupPos.y != grp.y || initialGroupW != grp.width || initialGroupH != grp.height || initialGroupRot != grp.rotation) {
                 val oldStrokesPairs = grp.strokes.zip(initialGroupStrokes).map { (target, orig) -> Pair(target, orig.deepCopy()) }
                 val newStrokesPairs = grp.strokes.map { Pair(it, it.deepCopy()) }
-                val oldImagesStates = grp.images.zip(initialGroupImages).map { (target, orig) -> ImageTransformState(target, orig.x, orig.y, orig.width, orig.height, orig.rotation) }
-                val newImagesStates = grp.images.map { ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation) }
+                val oldImagesStates = grp.images.zip(initialGroupImages).map { (target, orig) ->
+                    ImageTransformState(target, orig.x, orig.y, orig.width, orig.height, orig.rotation, RectF(orig.srcCropRect))
+                }
+                val newImagesStates = grp.images.map {
+                    ImageTransformState(it, it.x, it.y, it.width, it.height, it.rotation, RectF(it.srcCropRect))
+                }
                 val oldTextsStates = grp.texts.zip(initialGroupTexts).map { (target, orig) -> TextTransformState(target, orig.text, orig.x, orig.y, orig.width, orig.height, orig.fontSize, orig.rotation) }
                 val newTextsStates = grp.texts.map { TextTransformState(it, it.text, it.x, it.y, it.width, it.height, it.fontSize, it.rotation) }
                 undoStack.add(CanvasAction.TransformGroup(oldStrokesPairs, newStrokesPairs, oldImagesStates, newImagesStates, oldTextsStates, newTextsStates))
@@ -1857,7 +1925,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         // Handle transform undo recording for selectedText
         if (selectedText != null && (textTouchMode == ImageTouchMode.DRAG_MOVE || textTouchMode == ImageTouchMode.DRAG_RESIZE || textTouchMode == ImageTouchMode.DRAG_ROTATE)) {
             val txt = selectedText!!
-            if (initialTextPos.x != txt.x || initialTextPos.y != txt.y || initialTextW != txt.width || initialTextH != txt.height || initialTextRot != txt.rotation) {
+            if (initialTextPos.x != txt.x || initialTextPos.y != txt.y || initialTextW != txt.width || initialTextH != txt.height || initialTextRot != txt.rotation || initialTextFontSize != txt.fontSize) {
                 undoStack.add(CanvasAction.TransformText(
                     txt,
                     initialTextPos.x, initialTextPos.y, initialTextW, initialTextH, initialTextFontSize, initialTextRot,
@@ -1870,11 +1938,13 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
         // Handle transform undo recording for selectedImage
         if (selectedImage != null && (imageTouchMode == ImageTouchMode.DRAG_MOVE || imageTouchMode == ImageTouchMode.DRAG_RESIZE || imageTouchMode == ImageTouchMode.DRAG_ROTATE)) {
-            if (initialImagePos.x != selectedImage!!.x || initialImagePos.y != selectedImage!!.y || initialImageW != selectedImage!!.width || initialImageH != selectedImage!!.height || initialImageRot != selectedImage!!.rotation) {
+            val img = selectedImage!!
+            if (initialImagePos.x != img.x || initialImagePos.y != img.y || initialImageW != img.width || initialImageH != img.height || initialImageRot != img.rotation || initialImageCrop != img.srcCropRect) {
                 undoStack.add(CanvasAction.TransformImage(
-                    selectedImage!!,
+                    img,
                     initialImagePos.x, initialImagePos.y, initialImageW, initialImageH, initialImageRot,
-                    selectedImage!!.x, selectedImage!!.y, selectedImage!!.width, selectedImage!!.height, selectedImage!!.rotation
+                    img.x, img.y, img.width, img.height, img.rotation,
+                    RectF(initialImageCrop), RectF(img.srcCropRect)
                 ))
                 redoStack.clear()
             }
@@ -2417,12 +2487,33 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     private fun finalizeLassoSelectionGroup() {
         isSelectingLasso = false
-        if (selectionLassoPoints.size >= 3) {
+        val lassoSpan = if (selectionLassoPoints.size >= 2) {
+            val p0 = selectionLassoPoints.first()
+            selectionLassoPoints.maxOf { hypot(it.x - p0.x, it.y - p0.y) }
+        } else 0f
+
+        if (selectionLassoPoints.size >= 3 && lassoSpan >= 14f / scaleFactor) {
             val polygon = selectionLassoPoints.toList()
             val (selectedStrokes, selectedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
             val selectedTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
 
-            if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty() || selectedTexts.isNotEmpty()) {
+            if (selectedStrokes.isEmpty() && selectedTexts.isEmpty() && selectedImages.size == 1) {
+                selectedText?.isSelected = false
+                selectedText = null
+                activeSelectionGroup = null
+                selectedImage?.isSelected = false
+                val img = selectedImages.first()
+                img.isSelected = true
+                selectedImage = img
+            } else if (selectedStrokes.isEmpty() && selectedImages.isEmpty() && selectedTexts.size == 1) {
+                selectedImage?.isSelected = false
+                selectedImage = null
+                activeSelectionGroup = null
+                selectedText?.isSelected = false
+                val txt = selectedTexts.first()
+                txt.isSelected = true
+                selectedText = txt
+            } else if (selectedStrokes.isNotEmpty() || selectedImages.isNotEmpty() || selectedTexts.isNotEmpty()) {
                 selectedImage?.isSelected = false
                 selectedImage = null
                 selectedText?.isSelected = false
@@ -2436,6 +2527,39 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 activeSelectionGroup = group
             } else {
                 activeSelectionGroup = null
+            }
+        } else if (selectionLassoPoints.isNotEmpty()) {
+            // Single tap with Lasso tool selects a tapped Text, Image, or Shape directly with 8 dots
+            val tapPt = selectionLassoPoints.last()
+            val hitText = texts.lastOrNull { it.contains(tapPt.x, tapPt.y) }
+            val hitImg = if (hitText == null) images.lastOrNull { it.contains(tapPt.x, tapPt.y) } else null
+            val hitShape = if (hitText == null && hitImg == null) {
+                strokes.lastOrNull {
+                    it.toolType == ToolType.SHAPE &&
+                        (it.intersects(tapPt, 18f / scaleFactor) || it.getBounds().contains(tapPt.x, tapPt.y))
+                }
+            } else null
+
+            selectedImage?.isSelected = false
+            selectedImage = null
+            selectedText?.isSelected = false
+            selectedText = null
+            activeSelectionGroup = null
+
+            when {
+                hitText != null -> {
+                    hitText.isSelected = true
+                    selectedText = hitText
+                }
+                hitImg != null -> {
+                    hitImg.isSelected = true
+                    selectedImage = hitImg
+                }
+                hitShape != null -> {
+                    val grp = WhiteboardSelectionGroup(strokes = mutableListOf(hitShape))
+                    grp.calculateBounds()
+                    activeSelectionGroup = grp
+                }
             }
         } else {
             activeSelectionGroup = null
@@ -2529,8 +2653,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     canvas.rotate(img.rotation, img.x, img.y)
                 }
 
-                // Draw Image Bitmap
-                canvas.drawBitmap(img.bitmap, null, dstRect, imagePaint)
+                // Draw Image Bitmap (respecting non-destructive crop rect)
+                canvas.drawBitmap(img.bitmap, img.getSrcPixelRect(), dstRect, imagePaint)
 
                 if (img.isSelected) {
                     drawSelectionChrome(canvas, dstRect, img.getActionMenuCardRect(scaleFactor))
@@ -3288,6 +3412,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 action.image.width = action.oldW
                 action.image.height = action.oldH
                 action.image.rotation = action.oldRot
+                action.image.srcCropRect.set(action.oldCropRect)
                 selectedImage?.isSelected = false
                 selectedImage = action.image
                 action.image.isSelected = true
@@ -3352,6 +3477,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     state.image.width = state.width
                     state.image.height = state.height
                     state.image.rotation = state.rotation
+                    state.image.srcCropRect.set(state.srcCropRect)
                 }
                 for (state in action.oldTexts) {
                     state.textItem.text = state.text
@@ -3401,6 +3527,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 action.image.width = action.newW
                 action.image.height = action.newH
                 action.image.rotation = action.newRot
+                action.image.srcCropRect.set(action.newCropRect)
                 selectedImage?.isSelected = false
                 selectedImage = action.image
                 action.image.isSelected = true
@@ -3459,6 +3586,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     state.image.width = state.width
                     state.image.height = state.height
                     state.image.rotation = state.rotation
+                    state.image.srcCropRect.set(state.srcCropRect)
                 }
                 for (state in action.newTexts) {
                     state.textItem.text = state.text

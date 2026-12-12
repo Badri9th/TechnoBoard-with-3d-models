@@ -212,7 +212,7 @@ class FloatingTimerView @JvmOverloads constructor(
     }
 
     fun applyScale(scale: Float) {
-        val s = scale.coerceIn(0.65f, 1.80f)
+        val s = scale.coerceIn(0.60f, 3.00f)
         pivotX = 0f
         pivotY = 0f
         scaleX = s
