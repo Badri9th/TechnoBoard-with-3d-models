@@ -634,7 +634,6 @@ class SplitBoardContainer @JvmOverloads constructor(
     }
 
     fun setStylusAndRecognitionSettings(
-        circleToSelect: Boolean,
         scribbleToErase: Boolean,
         twoFingerUndo: Boolean,
         smoothInk: Boolean,
@@ -644,7 +643,6 @@ class SplitBoardContainer @JvmOverloads constructor(
         threeFingerGestures: Boolean = true
     ) {
         for (zone in zoneContainers) {
-            zone.canvas.isCircleToSelectEnabled = circleToSelect
             zone.canvas.isScribbleToEraseEnabled = scribbleToErase
             zone.canvas.isTwoFingerTapUndoEnabled = twoFingerUndo
             zone.canvas.isThreeFingerGesturesEnabled = threeFingerGestures

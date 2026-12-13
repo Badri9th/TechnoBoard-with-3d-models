@@ -72,7 +72,6 @@ class HandwritingRecognitionTest {
             isHandwritingToTextEnabled = true
             isAutoConvertTextEnabled = false
             isShapeRecognitionEnabled = false
-            isCircleToSelectEnabled = false
             toolState.toolType = ToolType.PEN
         }
     }

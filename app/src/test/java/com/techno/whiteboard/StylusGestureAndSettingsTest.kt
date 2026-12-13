@@ -145,11 +145,10 @@ class StylusGestureAndSettingsTest {
     }
 
     @Test
-    fun canvasDrawAndHoldLoopAroundStroke_triggersLassoSelectionGroup() {
+    fun canvasDrawAndHoldLoopAroundStroke_doesNotSelectStrokeAsLasso() {
         val context: Context = RuntimeEnvironment.getApplication()
         val canvas = WhiteboardCanvasView(context)
         canvas.layout(0, 0, 1200, 800)
-        canvas.isCircleToSelectEnabled = true
 
         // Add an existing ink stroke inside (200, 200)
         val targetStroke = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
@@ -171,17 +170,14 @@ class StylusGestureAndSettingsTest {
             mv.recycle()
         }
 
-        // Hold stationary for 450ms to trigger Smart Context Draw & Hold Lasso
         shadowOf(Looper.getMainLooper()).idleFor(450, TimeUnit.MILLISECONDS)
 
         val up = obtainStylusEvent(t0, t0 + 700L, MotionEvent.ACTION_UP, 290f, 200f)
         canvas.onTouchEvent(up)
         up.recycle()
 
-        assertNotNull("Expected Circle-to-Select to form activeSelectionGroup", canvas.activeSelectionGroup)
-        assertEquals(1, canvas.activeSelectionGroup!!.strokes.size)
-        // Loop stroke itself must NOT be added as ink
-        assertEquals(1, canvas.strokes.size)
+        org.junit.Assert.assertNull("Drawing closed loop with pen should not select enclosed items", canvas.activeSelectionGroup)
+        assertEquals(2, canvas.strokes.size)
     }
 
     @Test
@@ -287,7 +283,6 @@ class StylusGestureAndSettingsTest {
         assertNotNull(root.findViewById<View>(R.id.panelStylus))
         assertNotNull(root.findViewById<View>(R.id.panelRecognition))
 
-        assertTrue(root.findViewById<SwitchCompat>(R.id.swCircleToSelect).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swScribbleToErase).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swTwoFingerUndo).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swSmoothInk).isChecked)

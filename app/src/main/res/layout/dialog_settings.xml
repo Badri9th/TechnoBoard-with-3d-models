@@ -2060,45 +2060,6 @@
                             android:textSize="8sp"
                             android:textStyle="bold" />
 
-                        <!-- Circle to Select -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="30dp"
-                            android:layout_marginTop="4dp"
-                            android:background="@drawable/bg_settings_option_card"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Circle to Select"
-                                    android:textColor="#E2E8F0"
-                                    android:textSize="8.5sp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Loop around ink &amp; hold 0.4s"
-                                    android:textColor="#64748B"
-                                    android:textSize="6.5sp" />
-                            </LinearLayout>
-
-                            <androidx.appcompat.widget.SwitchCompat
-                                android:id="@+id/swCircleToSelect"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:checked="true" />
-                        </LinearLayout>
-
                         <!-- Scribble to Erase -->
                         <LinearLayout
                             android:layout_width="match_parent"
