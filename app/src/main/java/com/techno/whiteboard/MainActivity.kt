@@ -111,11 +111,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSplitToolbarsToggle: View
     private lateinit var tvSplitToolbarsStatus: TextView
     private lateinit var ivSplitToolbarsIcon: ImageView
-    private lateinit var btnSplitActiveZoneToggle: Button
+    private lateinit var btnSplitActiveZoneToggle: View
+    private lateinit var viewSplitZoneDot: View
+    private lateinit var tvSplitActiveZoneLabel: TextView
     private lateinit var btnSplitTemplates: ImageButton
     private lateinit var btnSplitPanZoom: ImageButton
     private lateinit var btnSplitClearAll: ImageButton
-    private lateinit var btnSplitExitToFull: ImageButton
+    private lateinit var btnSplitExitToFull: View
 
     // Unified Single Bottom Toolbar
     private lateinit var llUnifiedBottomToolbar: LinearLayout
@@ -453,6 +455,12 @@ class MainActivity : AppCompatActivity() {
             com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
         }
 
+        if (!prefs.getBoolean(KEY_SPLIT_TOP_DEFAULT_CENTER_V1, false)) {
+            prefs.edit()
+                .putBoolean(KEY_SPLIT_TOP_DEFAULT_CENTER_V1, true)
+                .putString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, "center")
+                .apply()
+        }
         toolbarScale = prefs.getFloat(KEY_TOOLBAR_SCALE, 1.0f)
         splitTopToolbarScale = prefs.getFloat(KEY_SPLIT_TOP_TOOLBAR_SCALE, 1.0f)
         splitTopToolbarAlign = prefs.getString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, "center") ?: "center"
@@ -686,6 +694,8 @@ class MainActivity : AppCompatActivity() {
         tvSplitToolbarsStatus = findViewById(R.id.tvSplitToolbarsStatus)
         ivSplitToolbarsIcon = findViewById(R.id.ivSplitToolbarsIcon)
         btnSplitActiveZoneToggle = findViewById(R.id.btnSplitActiveZoneToggle)
+        viewSplitZoneDot = findViewById(R.id.viewSplitZoneDot)
+        tvSplitActiveZoneLabel = findViewById(R.id.tvSplitActiveZoneLabel)
         btnSplitTemplates = findViewById(R.id.btnSplitTemplates)
         btnSplitPanZoom = findViewById(R.id.btnSplitPanZoom)
         btnSplitClearAll = findViewById(R.id.btnSplitClearAll)
@@ -790,14 +800,12 @@ class MainActivity : AppCompatActivity() {
             showSplitBrowserMenu(v)
         }
 
-        btnSplitToolbarsToggle.setOnClickListener {
-            toggleSeparateToolbars()
+        btnSplitToolbarsToggle.setOnClickListener { v ->
+            showSplitToolbarsModeMenu(v)
         }
 
-        btnSplitActiveZoneToggle.setOnClickListener {
-            val count = splitBoardContainer.getVisibleZoneCount()
-            val nextZone = (splitBoardContainer.activeZoneIndex + 1) % count
-            splitBoardContainer.setActiveZone(nextZone)
+        btnSplitActiveZoneToggle.setOnClickListener { v ->
+            showActiveZoneSelector(v)
         }
 
         btnSplitTemplates.setOnClickListener {
@@ -809,16 +817,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnSplitScoreboard = findViewById<ImageButton>(R.id.btnSplitScoreboard)
-        btnSplitScoreboard.setOnClickListener {
-            if (ScoreboardManager.mode == ScoreboardMode.SEPARATE) {
-                closeAllScoreboards()
-            } else {
-                showSeparateScoreboards()
-            }
-        }
-        btnSplitScoreboard.setOnLongClickListener { v ->
+        btnSplitScoreboard.setOnClickListener { v ->
             showScoreboardMenu(v)
-            true
         }
 
         splitBoardContainer.onScoreboardModeChangeRequested = { mode ->
@@ -835,13 +835,28 @@ class MainActivity : AppCompatActivity() {
 
         btnSplitClearAll.setOnClickListener { v ->
             val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
-            showDarkDropdownMenu(
+            com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+                context = this,
                 anchor = v,
-                items = listOf(
-                    "Clear Active Zone ($activeZoneNum)" to {
+                headerTitle = "Clear Board",
+                widthDp = 224,
+                options = listOf(
+                    com.techno.whiteboard.ui.TopDropdownOption(
+                        title = "Clear Active Zone",
+                        subtitle = "Erase ink & objects in Zone $activeZoneNum",
+                        iconRes = R.drawable.ic_clear,
+                        iconTint = Color.parseColor("#F59E0B"),
+                        badgeText = "Z$activeZoneNum",
+                        badgeColor = splitBoardContainer.getZoneAccentColor(splitBoardContainer.activeZoneIndex)
+                    ) {
                         splitBoardContainer.getActiveCanvas().clearCanvas()
                     },
-                    "Clear All Split Zones" to {
+                    com.techno.whiteboard.ui.TopDropdownOption(
+                        title = "Clear All Split Zones",
+                        subtitle = "Reset all visible boards",
+                        iconRes = R.drawable.ic_delete,
+                        isDanger = true
+                    ) {
                         for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
                             splitBoardContainer.getCanvasForZone(i).clearCanvas()
                         }
@@ -857,6 +872,11 @@ class MainActivity : AppCompatActivity() {
         ivSplitTopDragGrip?.setOnTouchListener { _, event ->
             val parentW = (llSplitTopToolbar.parent as? View)?.width?.toFloat()
                 ?: resources.displayMetrics.widthPixels.toFloat()
+            val scale = llSplitTopToolbar.scaleX.takeIf { it > 0f } ?: 1f
+            val w = llSplitTopToolbar.width.toFloat().coerceAtLeast(1f)
+            val marginPx = 12f * resources.displayMetrics.density
+            val minX = marginPx - w * (1f - scale) / 2f
+            val maxX = (parentW - marginPx - w * (1f + scale) / 2f).coerceAtLeast(minX)
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     splitTopDragStartRawX = event.rawX
@@ -865,13 +885,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - splitTopDragStartRawX
-                    val marginPx = 12f * resources.displayMetrics.density
-                    val maxX = (parentW - llSplitTopToolbar.width - marginPx).coerceAtLeast(marginPx)
-                    llSplitTopToolbar.x = (splitTopInitX + dx).coerceIn(marginPx, maxX)
+                    llSplitTopToolbar.x = (splitTopInitX + dx).coerceIn(minX, maxX)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val centerFrac = (llSplitTopToolbar.x + llSplitTopToolbar.width / 2f) / parentW.coerceAtLeast(1f)
+                    val centerFrac = (llSplitTopToolbar.x + w / 2f) / parentW.coerceAtLeast(1f)
                     val targetAlign = when {
                         centerFrac < 0.36f -> "left"
                         centerFrac > 0.64f -> "right"
@@ -897,7 +915,7 @@ class MainActivity : AppCompatActivity() {
         splitBoardContainer.onActiveZoneChanged = { zoneIdx, canvas ->
             val zoneLabel = "Zone ${zoneIdx + 1}"
             tvUnifiedActiveZoneBadge.text = "Z${zoneIdx + 1}"
-            btnSplitActiveZoneToggle.text = "🎯 Z${zoneIdx + 1}"
+            updateSplitActiveZoneChip(zoneIdx)
             syncUnifiedToolbarState(canvas)
             updateZoomPercentDisplay(canvas.getZoomFactor())
             canvas.onZoomChangeListener = { factor ->
@@ -1142,60 +1160,123 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSplitModeSelector(anchor: View) {
-        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_split_mode, null)
-        val menuWidth = (144 * resources.displayMetrics.density).toInt()
-        val popupWindow = PopupWindow(
-            popupView,
-            menuWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
-        ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = 20f * resources.displayMetrics.density
-        }
-
-        // Highlight currently active split mode
         val currentMode = splitBoardContainer.splitMode
-        val ivCheckSplitFull = popupView.findViewById<ImageView>(R.id.ivCheckSplitFull)
-        val ivCheckSplit2 = popupView.findViewById<ImageView>(R.id.ivCheckSplit2)
-        val ivCheckSplit3 = popupView.findViewById<ImageView>(R.id.ivCheckSplit3)
-        val ivCheckSplit4 = popupView.findViewById<ImageView>(R.id.ivCheckSplit4)
-
-        ivCheckSplitFull.visibility = if (currentMode == SplitMode.FULL_SCREEN) View.VISIBLE else View.INVISIBLE
-        ivCheckSplit2.visibility = if (currentMode == SplitMode.SPLIT_2) View.VISIBLE else View.INVISIBLE
-        ivCheckSplit3.visibility = if (currentMode == SplitMode.SPLIT_3) View.VISIBLE else View.INVISIBLE
-        ivCheckSplit4.visibility = if (currentMode == SplitMode.SPLIT_4) View.VISIBLE else View.INVISIBLE
-
         fun selectMode(mode: SplitMode) {
             splitBoardContainer.setSplitMode(mode)
             updateLayoutForSplitMode(mode)
-            popupWindow.dismiss()
         }
+        val isFromFullSidebar = (currentMode == SplitMode.FULL_SCREEN)
+        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Split Layout",
+            widthDp = 224,
+            sidewaysFromLeft = if (isFromFullSidebar) (topToolbarSide == "left") else null,
+            options = listOf(
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "Full Canvas",
+                    subtitle = "Single full-screen board",
+                    iconRes = R.drawable.ic_board_app_icon,
+                    iconTint = Color.parseColor("#A78BFA"),
+                    isSelected = (currentMode == SplitMode.FULL_SCREEN)
+                ) { selectMode(SplitMode.FULL_SCREEN) },
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "2-Way Split",
+                    subtitle = "Two independent side boards",
+                    iconRes = R.drawable.ic_split,
+                    iconTint = Color.parseColor("#38BDF8"),
+                    isSelected = (currentMode == SplitMode.SPLIT_2)
+                ) { selectMode(SplitMode.SPLIT_2) },
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "3-Way Split",
+                    subtitle = "Three side-by-side boards",
+                    iconRes = R.drawable.ic_split,
+                    iconTint = Color.parseColor("#34D399"),
+                    isSelected = (currentMode == SplitMode.SPLIT_3)
+                ) { selectMode(SplitMode.SPLIT_3) },
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "4-Way Split",
+                    subtitle = "Four column grid boards",
+                    iconRes = R.drawable.ic_split,
+                    iconTint = Color.parseColor("#FBBF24"),
+                    isSelected = (currentMode == SplitMode.SPLIT_4)
+                ) { selectMode(SplitMode.SPLIT_4) }
+            )
+        )
+    }
 
-        popupView.findViewById<View>(R.id.btnSplitModeFull).setOnClickListener {
-            selectMode(SplitMode.FULL_SCREEN)
-        }
-        popupView.findViewById<View>(R.id.btnSplitMode2).setOnClickListener {
-            selectMode(SplitMode.SPLIT_2)
-        }
-        popupView.findViewById<View>(R.id.btnSplitMode3).setOnClickListener {
-            selectMode(SplitMode.SPLIT_3)
-        }
-        popupView.findViewById<View>(R.id.btnSplitMode4).setOnClickListener {
-            selectMode(SplitMode.SPLIT_4)
-        }
-
-        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
-            val xOffset = if (topToolbarSide == "left") {
-                anchor.width + (8 * resources.displayMetrics.density).toInt()
-            } else {
-                -menuWidth - (8 * resources.displayMetrics.density).toInt()
+    private fun showActiveZoneSelector(anchor: View) {
+        val visibleZones = splitBoardContainer.getVisibleZoneCount()
+        val currentZone = splitBoardContainer.activeZoneIndex
+        val options = (0 until visibleZones).map { idx ->
+            val posHint = when (visibleZones) {
+                2 -> if (idx == 0) "Left board" else "Right board"
+                3 -> when (idx) {
+                    0 -> "Left board"
+                    1 -> "Center board"
+                    else -> "Right board"
+                }
+                else -> "Column ${idx + 1}"
             }
-            popupWindow.showAsDropDown(anchor, xOffset, -anchor.height)
-        } else {
-            val yOffset = (4 * resources.displayMetrics.density).toInt()
-            popupWindow.showAsDropDown(anchor, 0, yOffset)
+            val zColor = splitBoardContainer.getZoneAccentColor(idx)
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Zone ${idx + 1}",
+                subtitle = posHint,
+                dotColor = zColor,
+                badgeText = "Z${idx + 1}",
+                badgeColor = zColor,
+                isSelected = (idx == currentZone)
+            ) {
+                splitBoardContainer.setActiveZone(idx)
+            }
+        }
+        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Active Zone",
+            widthDp = 212,
+            options = options
+        )
+    }
+
+    private fun showSplitToolbarsModeMenu(anchor: View) {
+        val separate = splitBoardContainer.showSeparateToolbars
+        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Bottom Toolbars",
+            widthDp = 228,
+            options = listOf(
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "Unified Bar",
+                    subtitle = "One shared toolbar at bottom",
+                    iconRes = R.drawable.ic_toolbar_toggle,
+                    iconTint = Color.parseColor("#A78BFA"),
+                    isSelected = !separate
+                ) {
+                    if (splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
+                },
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "Per-Zone Toolbars",
+                    subtitle = "Independent toolbar per zone",
+                    iconRes = R.drawable.ic_toolbar_toggle,
+                    iconTint = Color.parseColor("#38BDF8"),
+                    isSelected = separate
+                ) {
+                    if (!splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
+                }
+            )
+        )
+    }
+
+    private fun updateSplitActiveZoneChip(zoneIdx: Int = splitBoardContainer.activeZoneIndex) {
+        tvSplitActiveZoneLabel.text = "Zone ${zoneIdx + 1}"
+        val zoneColor = splitBoardContainer.getZoneAccentColor(zoneIdx)
+        val density = resources.displayMetrics.density
+        viewSplitZoneDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(zoneColor)
+            setStroke((1f * density).toInt().coerceAtLeast(1), Color.WHITE)
         }
     }
 
@@ -1510,78 +1591,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSplitBrowserMenu(anchor: View) {
-        val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
+        val activeIdx = splitBoardContainer.activeZoneIndex
         val visibleZones = splitBoardContainer.getVisibleZoneCount()
-        val items = mutableListOf<Pair<String, () -> Unit>>()
-        items.add("Browser for Active Zone ($activeZoneNum)" to { openFloatingBrowser(splitBoardContainer.activeZoneIndex) })
+        val options = mutableListOf<com.techno.whiteboard.ui.TopDropdownOption>()
+        options.add(
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Open in Active Zone",
+                subtitle = "Launch floating browser on Zone ${activeIdx + 1}",
+                iconRes = R.drawable.ic_browser,
+                iconTint = Color.parseColor("#38BDF8"),
+                badgeText = "Active",
+                badgeColor = splitBoardContainer.getZoneAccentColor(activeIdx)
+            ) { openFloatingBrowser(activeIdx) }
+        )
         for (i in 0 until visibleZones) {
-            val label = when (visibleZones) {
-                2 -> if (i == 0) "Zone 1 (Left)" else "Zone 2 (Right)"
+            val posLabel = when (visibleZones) {
+                2 -> if (i == 0) "Left board" else "Right board"
                 3 -> when (i) {
-                    0 -> "Zone 1 (Left)"
-                    1 -> "Zone 2 (Middle)"
-                    else -> "Zone 3 (Right)"
+                    0 -> "Left board"
+                    1 -> "Center board"
+                    else -> "Right board"
                 }
-                4 -> when (i) {
-                    0 -> "Zone 1 (Col 1)"
-                    1 -> "Zone 2 (Col 2)"
-                    2 -> "Zone 3 (Col 3)"
-                    else -> "Zone 4 (Col 4)"
-                }
-                else -> "Zone ${i + 1}"
+                else -> "Column ${i + 1}"
             }
-            items.add("Open Browser for $label" to { openFloatingBrowser(i) })
+            val zColor = splitBoardContainer.getZoneAccentColor(i)
+            options.add(
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "Zone ${i + 1} Browser",
+                    subtitle = posLabel,
+                    dotColor = zColor,
+                    badgeText = "Z${i + 1}",
+                    badgeColor = zColor
+                ) { openFloatingBrowser(i) }
+            )
         }
-        items.add("+ Open Another Floating Browser" to { openFloatingBrowser(splitBoardContainer.activeZoneIndex) })
-        showDarkDropdownMenu(anchor, items)
-    }
-
-    private fun showDarkDropdownMenu(anchor: View, items: List<Pair<String, () -> Unit>>) {
-        val dm = resources.displayMetrics
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (6 * dm.density).toInt()
-            setPadding(pad, pad, pad, pad)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#0F172A"))
-                cornerRadius = 12f * dm.density
-                setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
-            }
-        }
-        val popupWindow = android.widget.PopupWindow(
-            container,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
-        ).apply {
-            elevation = 16f * dm.density
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-        }
-        items.forEachIndexed { index, (label, action) ->
-            val row = TextView(this).apply {
-                text = label
-                textSize = 12.5f
-                setTextColor(Color.parseColor("#E2E8F0"))
-                setPadding((14 * dm.density).toInt(), (9 * dm.density).toInt(), (16 * dm.density).toInt(), (9 * dm.density).toInt())
-                setOnClickListener {
-                    popupWindow.dismiss()
-                    action()
-                }
-            }
-            container.addView(row)
-            if (index < items.lastIndex) {
-                val divider = View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        (1 * dm.density).toInt().coerceAtLeast(1)
-                    )
-                    setBackgroundColor(Color.parseColor("#1E293B"))
-                }
-                container.addView(divider)
-            }
-        }
-        popupWindow.showAsDropDown(anchor, 0, (6 * dm.density).toInt())
+        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Floating Browser",
+            widthDp = 232,
+            options = options
+        )
     }
 
     private fun updateSplitTopToolbarPosition(align: String, animate: Boolean = true) {
@@ -1590,20 +1640,32 @@ class MainActivity : AppCompatActivity() {
             .putString(KEY_SPLIT_TOP_TOOLBAR_ALIGN, align)
             .apply()
         llSplitTopToolbar.post {
-            val parentW = (llSplitTopToolbar.parent as? View)?.width?.toFloat()
+            val parentW = (llSplitTopToolbar.parent as? View)?.width?.toFloat()?.takeIf { it > 0f }
                 ?: resources.displayMetrics.widthPixels.toFloat()
+            if (llSplitTopToolbar.width == 0) {
+                llSplitTopToolbar.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+            }
             val w = llSplitTopToolbar.width.toFloat().takeIf { it > 0f }
                 ?: llSplitTopToolbar.measuredWidth.toFloat()
+            val scale = llSplitTopToolbar.scaleX.takeIf { it > 0f } ?: 1f
+            llSplitTopToolbar.pivotX = w / 2f
+            llSplitTopToolbar.pivotY = 0f
             val marginPx = 14f * resources.displayMetrics.density
             val targetX = when (align) {
-                "left" -> marginPx
-                "right" -> (parentW - w - marginPx).coerceAtLeast(marginPx)
-                else -> ((parentW - w) / 2f).coerceAtLeast(marginPx)
+                "left" -> marginPx - w * (1f - scale) / 2f
+                "right" -> (parentW - marginPx - w * (1f + scale) / 2f)
+                else -> (parentW - w) / 2f
             }
+            val minX = marginPx - w * (1f - scale) / 2f
+            val maxX = (parentW - marginPx - w * (1f + scale) / 2f).coerceAtLeast(minX)
+            val clampedX = targetX.coerceIn(minX, maxX)
             if (animate) {
-                llSplitTopToolbar.animate().x(targetX).setDuration(200).start()
+                llSplitTopToolbar.animate().x(clampedX).setDuration(200).start()
             } else {
-                llSplitTopToolbar.x = targetX
+                llSplitTopToolbar.x = clampedX
             }
         }
     }
@@ -1852,56 +1914,48 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun showScoreboardMenu(anchor: View) {
-        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_scoreboard, null)
-        val menuWidth = (144 * resources.displayMetrics.density).toInt()
-        val popupWindow = PopupWindow(
-            popupView,
-            menuWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
-        ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = 20f * resources.displayMetrics.density
-        }
-
         val currentMode = ScoreboardManager.mode
-        val ivCheckSeparate = popupView.findViewById<ImageView>(R.id.ivCheckSeparate)
-        val btnMenuHideScoreboard = popupView.findViewById<View>(R.id.btnMenuHideScoreboard)
-
-        ivCheckSeparate.visibility = if (currentMode == ScoreboardMode.SEPARATE) View.VISIBLE else View.INVISIBLE
-        btnMenuHideScoreboard.visibility = if (currentMode != ScoreboardMode.OFF) View.VISIBLE else View.GONE
-
-        popupView.findViewById<View>(R.id.btnMenuModeSeparate).setOnClickListener {
-            popupWindow.dismiss()
-            if (currentMode == ScoreboardMode.SEPARATE) {
-                closeAllScoreboards()
-            } else {
-                showSeparateScoreboards()
-            }
+        val isFromFullSidebar = (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN)
+        val options = mutableListOf(
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Unified Scoreboard",
+                subtitle = "Single floating score panel",
+                iconRes = R.drawable.ic_trophy,
+                iconTint = Color.parseColor("#38BDF8"),
+                isSelected = (currentMode == ScoreboardMode.UNIFIED)
+            ) { showUnifiedScoreboard() },
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Per-Zone Boards",
+                subtitle = "Dedicated badge in each zone",
+                iconRes = R.drawable.ic_split,
+                iconTint = Color.parseColor("#F59E0B"),
+                isSelected = (currentMode == ScoreboardMode.SEPARATE)
+            ) { showSeparateScoreboards() },
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Reset All Scores",
+                subtitle = "Zero out every team score",
+                iconRes = R.drawable.ic_reset,
+                iconTint = Color.parseColor("#FACC15")
+            ) { ScoreboardManager.resetAllScores() }
+        )
+        if (currentMode != ScoreboardMode.OFF) {
+            options.add(
+                com.techno.whiteboard.ui.TopDropdownOption(
+                    title = "Hide Scoreboard",
+                    subtitle = "Close active scoreboards",
+                    iconRes = R.drawable.ic_close,
+                    isDanger = true
+                ) { closeAllScoreboards() }
+            )
         }
-
-        popupView.findViewById<View>(R.id.btnMenuResetAll).setOnClickListener {
-            ScoreboardManager.resetAllScores()
-            popupWindow.dismiss()
-        }
-
-        btnMenuHideScoreboard.setOnClickListener {
-            popupWindow.dismiss()
-            closeAllScoreboards()
-        }
-
-        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
-            val xOffset = if (topToolbarSide == "left") {
-                anchor.width + (8 * resources.displayMetrics.density).toInt()
-            } else {
-                -menuWidth - (8 * resources.displayMetrics.density).toInt()
-            }
-            popupWindow.showAsDropDown(anchor, xOffset, -anchor.height)
-        } else {
-            val yOffset = (4 * resources.displayMetrics.density).toInt()
-            popupWindow.showAsDropDown(anchor, 0, yOffset)
-        }
+        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Scoreboard",
+            widthDp = 224,
+            sidewaysFromLeft = if (isFromFullSidebar) (topToolbarSide == "left") else null,
+            options = options
+        )
     }
 
     fun showUnifiedScoreboard() {
@@ -1987,12 +2041,15 @@ class MainActivity : AppCompatActivity() {
 
         if (newMode) {
             llUnifiedBottomToolbar.visibility = View.GONE
-            tvSplitToolbarsStatus.text = "Separate"
+            tvSplitToolbarsStatus.text = "Per-Zone"
             ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#38BDF8"))
         } else {
             llUnifiedBottomToolbar.visibility = View.VISIBLE
-            tvSplitToolbarsStatus.text = "1 Bottom"
+            tvSplitToolbarsStatus.text = "1 Bar"
             ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#A78BFA"))
+        }
+        llSplitTopToolbar.post {
+            updateSplitTopToolbarPosition(splitTopToolbarAlign, animate = false)
         }
     }
 
@@ -2010,27 +2067,33 @@ class MainActivity : AppCompatActivity() {
             llSplitTopToolbar.visibility = View.VISIBLE
 
             tvSplitModeTitle.text = when (mode) {
-                SplitMode.SPLIT_2 -> "2-Way ▾"
-                SplitMode.SPLIT_3 -> "3-Way ▾"
-                SplitMode.SPLIT_4 -> "4-Way ▾"
-                else -> "Split ▾"
+                SplitMode.SPLIT_2 -> "2-Way"
+                SplitMode.SPLIT_3 -> "3-Way"
+                SplitMode.SPLIT_4 -> "4-Way"
+                else -> "Split"
             }
 
             tvUnifiedActiveZoneBadge.visibility = View.VISIBLE
             tvUnifiedActiveZoneBadge.text = "Z${splitBoardContainer.activeZoneIndex + 1}"
-            btnSplitActiveZoneToggle.text = "🎯 Z${splitBoardContainer.activeZoneIndex + 1}"
+            updateSplitActiveZoneChip(splitBoardContainer.activeZoneIndex)
 
             viewUnifiedSplitDivider.visibility = View.VISIBLE
             btnUnifiedToolbarsToggle.visibility = View.VISIBLE
 
             if (splitBoardContainer.showSeparateToolbars) {
                 llUnifiedBottomToolbar.visibility = View.GONE
-                tvSplitToolbarsStatus.text = "Separate"
+                tvSplitToolbarsStatus.text = "Per-Zone"
                 ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#38BDF8"))
             } else {
                 llUnifiedBottomToolbar.visibility = View.VISIBLE
-                tvSplitToolbarsStatus.text = "1 Bottom"
+                tvSplitToolbarsStatus.text = "1 Bar"
                 ivSplitToolbarsIcon.setColorFilter(Color.parseColor("#A78BFA"))
+            }
+
+            // Re-apply scale and dock neatly to top-center (or saved align) now that toolbar is VISIBLE
+            llSplitTopToolbar.post {
+                applyToolbarScale(toolbarScale)
+                updateSplitTopToolbarPosition(splitTopToolbarAlign, animate = false)
             }
         }
 
@@ -2064,6 +2127,10 @@ class MainActivity : AppCompatActivity() {
         btnUnifiedShapes.setColorFilter(if (canvas.toolState.toolType == ToolType.SHAPE) activeColor else inactiveColor)
         val isHand = canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT
         btnUnifiedHand.setColorFilter(if (isHand) activeColor else inactiveColor)
+        btnSplitPanZoom.setColorFilter(
+            if (canvas.toolState.toolType == ToolType.PAN_ZOOM) Color.parseColor("#38BDF8")
+            else Color.parseColor("#CBD5E1")
+        )
         if (canvas.toolState.toolType == ToolType.LASSO_SELECT) {
             btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
             currentHandToolType = ToolType.LASSO_SELECT
@@ -4913,11 +4980,11 @@ class MainActivity : AppCompatActivity() {
         // Split Top Toolbar
         TooltipHelper.setupTooltip(btnSplitModeSelect, "Split Mode Selector", "Switch split screen layout (Full Canvas, 2-Way, 3-Way, 4-Way).")
         TooltipHelper.setupTooltip(btnSplitBrowserMenu, "Multi-Zone Floating Browser", "Launch separate floating browsers for Zone 1, Zone 2, etc.")
-        TooltipHelper.setupTooltip(btnSplitToolbarsToggle, "Toolbars Mode", "Switch between 1 Unified bottom toolbar vs Separate bottom toolbars for each zone.")
-        TooltipHelper.setupTooltip(btnSplitActiveZoneToggle, "Active Zone", "Shows current active zone. Tap to switch active zone.")
+        TooltipHelper.setupTooltip(btnSplitToolbarsToggle, "Toolbars Mode", "Switch between 1 Unified bottom toolbar vs Separate per-zone toolbars.")
+        TooltipHelper.setupTooltip(btnSplitActiveZoneToggle, "Active Zone", "Select which split zone is active.")
         TooltipHelper.setupTooltip(btnSplitTemplates, "Background Templates", "Change board background for all split zones.")
         TooltipHelper.setupTooltip(findViewById(R.id.btnSplitTimer), "Timer & Stopwatch", "Open draggable floating timer with stopwatch & countdown modes.")
-        TooltipHelper.setupTooltip(findViewById(R.id.btnSplitScoreboard), "Scoreboard", "Tap to toggle Per-Zone scoreboards. Hold for menu.")
+        TooltipHelper.setupTooltip(findViewById(R.id.btnSplitScoreboard), "Scoreboard", "Open Unified or Per-Zone scoreboard menu.")
         TooltipHelper.setupTooltip(btnSplitPanZoom, "Pan & Zoom", "Move or zoom active zone canvas.")
         TooltipHelper.setupTooltip(btnSplitClearAll, "Clear Canvas", "Clear active zone or clear all split zones.")
         TooltipHelper.setupTooltip(btnSplitExitToFull, "Exit Split Screen", "Return directly to single full-screen canvas.")
@@ -5647,6 +5714,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_TOOLBAR_SCALE = "toolbar_scale_factor"
         const val KEY_SPLIT_TOP_TOOLBAR_SCALE = "split_top_toolbar_scale"
         const val KEY_SPLIT_TOP_TOOLBAR_ALIGN = "split_top_toolbar_align"
+        const val KEY_SPLIT_TOP_DEFAULT_CENTER_V1 = "split_top_default_center_v1"
         const val KEY_TOP_TOOLBAR_SIDE = "top_toolbar_side"
         const val KEY_TOP_TOOLBAR_VALIGN = "top_toolbar_valign"
         const val KEY_TIMER_SCALE = "floating_timer_scale"

@@ -118,4 +118,33 @@ class PdfAndToolbarFixesTest {
         assertNotNull(layoutBtn)
         assertEquals("1P", layoutBtn.text.toString())
     }
+
+    @Test
+    fun splitTopToolbarAndDropdownLayout_verifyRedesignedStructure() {
+        val ctx = ContextThemeWrapper(RuntimeEnvironment.getApplication(), androidx.appcompat.R.style.Theme_AppCompat_NoActionBar)
+        val root = LayoutInflater.from(ctx).inflate(R.layout.activity_main, null, false)
+
+        val splitTop = root.findViewById<LinearLayout>(R.id.llSplitTopToolbar)
+        assertNotNull(splitTop)
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.ivSplitTopDragGrip))
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.btnSplitModeSelect))
+        assertEquals("2-Way", splitTop.findViewById<TextView>(R.id.tvSplitModeTitle).text.toString())
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.btnSplitActiveZoneToggle))
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.viewSplitZoneDot))
+        assertEquals("Zone 1", splitTop.findViewById<TextView>(R.id.tvSplitActiveZoneLabel).text.toString())
+        assertEquals("1 Bar", splitTop.findViewById<TextView>(R.id.tvSplitToolbarsStatus).text.toString())
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.btnSplitBrowserMenu))
+        assertNotNull(splitTop.findViewById<android.view.View>(R.id.btnSplitExitToFull))
+
+        // Verify TopToolbarDropdownHelper renders cohesive dark dropdown rows
+        val dropdownRoot = LayoutInflater.from(ctx).inflate(R.layout.popup_top_dropdown, null, false)
+        assertNotNull(dropdownRoot.findViewById<TextView>(R.id.tvDropdownHeader))
+        assertNotNull(dropdownRoot.findViewById<LinearLayout>(R.id.llDropdownItems))
+
+        val rowRoot = LayoutInflater.from(ctx).inflate(R.layout.item_top_dropdown_row, null, false)
+        assertNotNull(rowRoot.findViewById<TextView>(R.id.tvDropdownTitle))
+        assertNotNull(rowRoot.findViewById<TextView>(R.id.tvDropdownSubtitle))
+        assertNotNull(rowRoot.findViewById<TextView>(R.id.tvDropdownBadge))
+        assertNotNull(rowRoot.findViewById<android.widget.ImageView>(R.id.ivDropdownCheck))
+    }
 }
