@@ -125,13 +125,24 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
 
-            <!-- Category 1 Container: 2D Shapes (3 Compact Rows) -->
-            <LinearLayout
+            <!-- Category 1 Container: 2D Shapes (2 Visible Rows + Vertical Scrollbar) -->
+            <ScrollView
                 android:id="@+id/layoutShapes2D"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                android:layout_height="104dp"
+                android:fadeScrollbars="false"
+                android:nestedScrollingEnabled="true"
+                android:paddingEnd="8dp"
+                android:scrollbarSize="4dp"
+                android:scrollbarStyle="outsideOverlay"
+                android:scrollbarThumbVertical="@drawable/bg_scrollbar_thumb"
+                android:scrollbars="vertical"
                 android:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -536,6 +547,7 @@
 
             </LinearLayout>
             </LinearLayout>
+            </ScrollView>
 
             <!-- Category 2 Container: Lines & Arrows -->
             <LinearLayout

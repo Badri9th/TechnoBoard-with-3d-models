@@ -139,8 +139,9 @@ class DocumentImportTest {
         val inflater = LayoutInflater.from(ctx)
 
         val shapesRoot = inflater.inflate(R.layout.dialog_shapes_customizer, null, false)
-        val layout2d = shapesRoot.findViewById<LinearLayout>(R.id.layoutShapes2D)
-        assertNotNull(layout2d)
+        val layout2dScroll = shapesRoot.findViewById<android.widget.ScrollView>(R.id.layoutShapes2D)
+        assertNotNull(layout2dScroll)
+        val layout2d = layout2dScroll.getChildAt(0) as LinearLayout
         assertEquals(LinearLayout.VERTICAL, layout2d.orientation)
         assertEquals(3, layout2d.childCount)
 
