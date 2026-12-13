@@ -2806,6 +2806,7 @@ class MainActivity : AppCompatActivity() {
         val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
         val swAutoConvertText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoConvertText)
         val tvInkModelStatus = dialog.findViewById<TextView>(R.id.tvInkModelStatus)
+        val pbInkModelDownload = dialog.findViewById<android.widget.ProgressBar>(R.id.pbInkModelDownload)
 
         val inkStatusListener: (com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus, String) -> Unit = { status, label ->
             tvInkModelStatus?.text = label
@@ -2816,6 +2817,11 @@ class MainActivity : AppCompatActivity() {
                 else -> "#94A3B8"
             }
             tvInkModelStatus?.setTextColor(Color.parseColor(colorHex))
+            pbInkModelDownload?.visibility = if (status == com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.DOWNLOADING) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         }
         com.techno.whiteboard.canvas.HandwritingRecognitionManager.addStatusListener(inkStatusListener)
         com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = curHandwritingToText)

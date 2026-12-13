@@ -282,4 +282,32 @@ class HandwritingRecognitionTest {
         assertEquals(1, canvas.texts.size)
         assertEquals(Color.BLACK, canvas.texts[0].color)
     }
+
+    @Test
+    fun convertHandwriting_wideSingleLinePreservesSingleLineLayoutAndPosition() {
+        val canvas = createConfiguredCanvas()
+        val stroke = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
+            // Wide horizontal handwriting spanning x = 100..1500, y = 120..340
+            points.addAll(
+                listOf(
+                    DrawingPoint(100f, 120f),
+                    DrawingPoint(750f, 340f),
+                    DrawingPoint(1500f, 200f)
+                )
+            )
+        }
+        canvas.strokes.add(stroke)
+
+        canvas.convertHandwritingStrokesToText(listOf(stroke), "Come to here")
+        assertEquals(1, canvas.texts.size)
+        val txt = canvas.texts[0]
+        assertEquals(800f, txt.x, 1f)
+        assertEquals(230f, txt.y, 1f)
+        val layout = WhiteboardText.buildStaticLayout(
+            txt.text,
+            WhiteboardText.buildTextPaint(txt.fontSize, txt.color),
+            txt.width
+        )
+        assertEquals("Wide single-line handwriting should not wrap onto 2 lines", 1, layout.lineCount)
+    }
 }

@@ -2237,7 +2237,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (cleanText.none { it.isLetterOrDigit() } && cleanText.length <= 2) return
 
         val bounds = HandwritingRecognitionManager.computeClusterBounds(cluster)
-        val fontSize = HandwritingRecognitionManager.estimateFontSize(cluster)
+        var fontSize = HandwritingRecognitionManager.estimateFontSize(cluster)
         val rawColor = cluster.first().color
         val resolvedColor = if (rawColor == canvasBackgroundColor || Color.alpha(rawColor) < 32) {
             val lum = (Color.red(canvasBackgroundColor) * 299 + Color.green(canvasBackgroundColor) * 587 + Color.blue(canvasBackgroundColor) * 114) / 1000
@@ -2245,12 +2245,22 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         } else {
             rawColor
         }
+        // Preserve the user's handwritten single-line / wide layout instead of wrapping at 960f
+        if (!cleanText.contains('\n') && bounds.width() > 40f) {
+            val probePaint = WhiteboardText.buildTextPaint(fontSize, resolvedColor)
+            val measuredW = probePaint.measureText(cleanText)
+            if (measuredW > bounds.width()) {
+                fontSize = (fontSize * (bounds.width() / measuredW)).coerceIn(20f, fontSize)
+            }
+        }
+        val wrapWidth = max(960f, bounds.width() + 64f)
         val textItem = WhiteboardText.createFitted(
             text = cleanText,
             centerX = bounds.centerX(),
             centerY = bounds.centerY(),
             fontSize = fontSize,
-            color = resolvedColor
+            color = resolvedColor,
+            maxWrapWidth = wrapWidth
         )
         strokes.removeAll(cluster.toSet())
         texts.add(textItem)

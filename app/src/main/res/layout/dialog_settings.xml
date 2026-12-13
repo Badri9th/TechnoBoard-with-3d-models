@@ -2456,6 +2456,16 @@
                             android:text="Recognition engine: English (On-device)"
                             android:textColor="#64748B"
                             android:textSize="7sp" />
+
+                        <ProgressBar
+                            android:id="@+id/pbInkModelDownload"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="6dp"
+                            android:layout_marginTop="4dp"
+                            android:indeterminate="true"
+                            android:indeterminateTint="#38BDF8"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <!-- ========================================== -->

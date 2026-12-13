@@ -1213,7 +1213,7 @@ data class WhiteboardText(
         val paint = buildTextPaint(fontSize, color)
         val lines = clean.split('\n')
         val naturalW = (lines.maxOfOrNull { paint.measureText(it.ifEmpty { " " }) } ?: 80f) + 32f
-        width = max(width, min(960f, naturalW)).coerceAtLeast(90f)
+        width = max(width, min(2400f, naturalW)).coerceAtLeast(90f)
         val layout = buildStaticLayout(clean, paint, width)
         height = max(fontSize * 1.4f, layout.height.toFloat() + 16f)
     }
