@@ -129,10 +129,11 @@ class ShapeRecognizerTest {
     }
 
     @Test
-    fun canvasDrawAndHoldOnEmptySpace_snapsCircleShape() {
+    fun canvasDrawAndHoldOnEmptySpace_snapsCircleShape_whileAroundInk_selectsLasso() {
         val context: Context = RuntimeEnvironment.getApplication()
         val canvas = WhiteboardCanvasView(context)
         canvas.layout(0, 0, 1200, 800)
+        canvas.isCircleToSelectEnabled = true
         canvas.isShapeRecognitionEnabled = true
 
         // Draw a circle on EMPTY space and hold 450ms -> should snap to ShapeType.CIRCLE

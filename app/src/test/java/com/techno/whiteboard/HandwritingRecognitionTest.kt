@@ -72,6 +72,7 @@ class HandwritingRecognitionTest {
             isHandwritingToTextEnabled = true
             isAutoConvertTextEnabled = false
             isShapeRecognitionEnabled = false
+            isCircleToSelectEnabled = false
             toolState.toolType = ToolType.PEN
         }
     }
@@ -308,5 +309,9 @@ class HandwritingRecognitionTest {
             txt.width
         )
         assertEquals("Wide single-line handwriting should not wrap onto 2 lines", 1, layout.lineCount)
+        assertTrue(
+            "Text box height (${txt.height}) should be tight around fontSize (${txt.fontSize})",
+            txt.height <= txt.fontSize * 1.25f
+        )
     }
 }

@@ -172,7 +172,22 @@ object StylusGestureDetector {
         // Ensure enclosed area is non-trivial (distinguishes loop from doubled-back straight line)
         val area = computePolygonArea(pts)
         val bboxArea = w * h
-        return area >= bboxArea * 0.24f
+        if (area < bboxArea * 0.24f) return false
+
+        // Reject rectangular strokes (Circle-to-Select should only trigger on curved loops, not rectangles)
+        val corners = listOf(
+            PointF(bounds.left, bounds.top),
+            PointF(bounds.right, bounds.top),
+            PointF(bounds.right, bounds.bottom),
+            PointF(bounds.left, bounds.bottom)
+        )
+        val cornerTol = min(w, h) * 0.20f
+        val cornersHit = corners.count { c ->
+            pts.any { p -> hypot(p.x - c.x, p.y - c.y) <= cornerTol }
+        }
+        if (cornersHit >= 3 && area >= bboxArea * 0.80f) return false
+
+        return true
     }
 
     /**

@@ -1185,7 +1185,7 @@ data class WhiteboardText(
             val maxLineWidth = lines.maxOfOrNull { paint.measureText(it.ifEmpty { " " }) } ?: 80f
             val targetWidth = max(90f, min(maxWrapWidth, maxLineWidth + 32f))
             val layout = buildStaticLayout(clean, paint, targetWidth)
-            val targetHeight = max(fontSize * 1.4f, layout.height.toFloat() + 16f)
+            val targetHeight = computeTightHeight(clean, paint, layout)
             return WhiteboardText(
                 text = clean,
                 x = centerX,
@@ -1206,6 +1206,19 @@ data class WhiteboardText(
                 .setIncludePad(false)
                 .build()
         }
+
+        private fun computeTightHeight(text: String, paint: TextPaint, layout: StaticLayout): Float {
+            val lastLine = (layout.lineCount - 1).coerceAtLeast(0)
+            val baseline = layout.getLineBaseline(lastLine).toFloat()
+            val textBounds = Rect()
+            val lineStart = layout.getLineStart(lastLine)
+            val lineEnd = layout.getLineEnd(lastLine)
+            if (lineEnd > lineStart) {
+                paint.getTextBounds(text, lineStart, lineEnd, textBounds)
+            }
+            val descenderSpace = max(textBounds.bottom.toFloat(), paint.textSize * 0.10f)
+            return max(max(paint.textSize * 1.12f, 68f), baseline + descenderSpace + 12f)
+        }
     }
 
     fun refitToText() {
@@ -1215,7 +1228,7 @@ data class WhiteboardText(
         val naturalW = (lines.maxOfOrNull { paint.measureText(it.ifEmpty { " " }) } ?: 80f) + 32f
         width = max(width, min(2400f, naturalW)).coerceAtLeast(90f)
         val layout = buildStaticLayout(clean, paint, width)
-        height = max(fontSize * 1.4f, layout.height.toFloat() + 16f)
+        height = computeTightHeight(clean, paint, layout)
     }
 
     fun translate(dx: Float, dy: Float) {

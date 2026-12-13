@@ -437,6 +437,7 @@ class MainActivity : AppCompatActivity() {
         splitBoardContainer.setPalmToEraseEnabled(palmToEraseEnabled)
         val handwritingEnabled = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, false)
         splitBoardContainer.setStylusAndRecognitionSettings(
+            circleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true),
             scribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true),
             twoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true),
             smoothInk = prefs.getBoolean(KEY_STYLUS_SMOOTH_INK, true),
@@ -2158,6 +2159,7 @@ class MainActivity : AppCompatActivity() {
 
         var curDualTipStylus = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
         var curPalmToErase = prefs.getBoolean(KEY_PALM_TO_ERASE, true)
+        var curCircleToSelect = prefs.getBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, true)
         var curScribbleToErase = prefs.getBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, true)
         var curTwoFingerUndo = prefs.getBoolean(KEY_STYLUS_TWO_FINGER_UNDO, true)
         var curThreeFingerGestures = prefs.getBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, true)
@@ -2757,6 +2759,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // 9 & 10. Stylus Gestures & Smart Recognition Controls
+        val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
         val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
         val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
         val swThreeFingerGestures = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swThreeFingerGestures)
@@ -2895,6 +2898,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             // Stylus Gestures & Smart Recognition
+            swCircleToSelect?.isChecked = curCircleToSelect
             swScribbleToErase?.isChecked = curScribbleToErase
             swTwoFingerUndo?.isChecked = curTwoFingerUndo
             swThreeFingerGestures?.isChecked = curThreeFingerGestures
@@ -3021,6 +3025,7 @@ class MainActivity : AppCompatActivity() {
             updateTopToolbarPosition(curToolbarSide, animate = true)
         }
 
+        swCircleToSelect?.setOnCheckedChangeListener { _, isChecked -> curCircleToSelect = isChecked }
         swScribbleToErase?.setOnCheckedChangeListener { _, isChecked -> curScribbleToErase = isChecked }
         swTwoFingerUndo?.setOnCheckedChangeListener { _, isChecked -> curTwoFingerUndo = isChecked }
         swThreeFingerGestures?.setOnCheckedChangeListener { _, isChecked -> curThreeFingerGestures = isChecked }
@@ -3206,6 +3211,7 @@ class MainActivity : AppCompatActivity() {
             curEraserSize = 32f
             curDualTipStylus = true
             curPalmToErase = true
+            curCircleToSelect = true
             curScribbleToErase = true
             curTwoFingerUndo = true
             curThreeFingerGestures = true
@@ -3270,6 +3276,7 @@ class MainActivity : AppCompatActivity() {
                 .putFloat(KEY_DEFAULT_ERASER_SIZE, curEraserSize)
                 .putBoolean(KEY_SMARTBOARD_DUAL_TIP, curDualTipStylus)
                 .putBoolean(KEY_PALM_TO_ERASE, curPalmToErase)
+                .putBoolean(KEY_STYLUS_CIRCLE_TO_SELECT, curCircleToSelect)
                 .putBoolean(KEY_STYLUS_SCRIBBLE_TO_ERASE, curScribbleToErase)
                 .putBoolean(KEY_STYLUS_TWO_FINGER_UNDO, curTwoFingerUndo)
                 .putBoolean(KEY_STYLUS_THREE_FINGER_GESTURES, curThreeFingerGestures)
@@ -3320,6 +3327,7 @@ class MainActivity : AppCompatActivity() {
             splitBoardContainer.setDualTipStylusEnabled(curDualTipStylus)
             splitBoardContainer.setPalmToEraseEnabled(curPalmToErase)
             splitBoardContainer.setStylusAndRecognitionSettings(
+                circleToSelect = curCircleToSelect,
                 scribbleToErase = curScribbleToErase,
                 twoFingerUndo = curTwoFingerUndo,
                 smoothInk = curSmoothInk,
@@ -5628,6 +5636,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_DEFAULT_ERASER_SIZE = "default_eraser_size"
         const val KEY_SMARTBOARD_DUAL_TIP = "smartboard_dual_tip_enabled"
         const val KEY_PALM_TO_ERASE = "palm_to_erase_enabled"
+        const val KEY_STYLUS_CIRCLE_TO_SELECT = "stylus_circle_to_select_enabled"
         const val KEY_STYLUS_SCRIBBLE_TO_ERASE = "stylus_scribble_to_erase_enabled"
         const val KEY_STYLUS_TWO_FINGER_UNDO = "stylus_two_finger_undo_enabled"
         const val KEY_STYLUS_THREE_FINGER_GESTURES = "stylus_three_finger_gestures_enabled"

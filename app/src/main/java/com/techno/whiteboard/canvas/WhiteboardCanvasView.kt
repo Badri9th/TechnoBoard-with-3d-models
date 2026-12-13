@@ -370,6 +370,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
     var isDualTipStylusEnabled: Boolean = true
     var isPalmToEraseEnabled: Boolean = true
+    var isCircleToSelectEnabled: Boolean = true
     var isScribbleToEraseEnabled: Boolean = true
     var isTwoFingerTapUndoEnabled: Boolean = true
     var isThreeFingerGesturesEnabled: Boolean = true
@@ -393,10 +394,11 @@ class WhiteboardCanvasView @JvmOverloads constructor(
     }
     var isAutoConvertTextEnabled: Boolean = false
 
-    // Stylus Draw & Hold (~0.4s) state for Shape Recognition
+    // Stylus Draw & Hold (~0.4s) state for Circle-to-Select and Shape Recognition
     private var holdPointerId: Int = -1
     private var holdOriginScreenX: Float = 0f
     private var holdOriginScreenY: Float = 0f
+    private var isSmartLassoFromHold: Boolean = false
     private var snappedShapePointerId: Int = -1
     private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val holdCheckRunnable = Runnable { onStylusHoldTriggered() }
@@ -1433,7 +1435,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 )
                 stroke.points.add(DrawingPoint(worldPt.x, worldPt.y))
                 activeStrokes[pointerId] = stroke
-                if (activeStrokes.size == 1 && isShapeRecognitionEnabled && toolState.penStyle == PenStyle.NORMAL) {
+                if (activeStrokes.size == 1 && (isCircleToSelectEnabled || isShapeRecognitionEnabled) && toolState.penStyle == PenStyle.NORMAL) {
                     armHoldCheck(pointerId, event.getX(actionIndex), event.getY(actionIndex))
                 } else {
                     cancelHoldCheck()
@@ -1800,15 +1802,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         }
 
         if (isSelectingLasso) {
-            for (i in 0 until event.pointerCount) {
-                for (h in 0 until event.historySize) {
-                    val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
-                    selectionLassoPoints.add(histPt)
+            if (!isSmartLassoFromHold) {
+                for (i in 0 until event.pointerCount) {
+                    for (h in 0 until event.historySize) {
+                        val histPt = screenToWorld(event.getHistoricalX(i, h), event.getHistoricalY(i, h))
+                        selectionLassoPoints.add(histPt)
+                    }
+                    val currentPt = screenToWorld(event.getX(i), event.getY(i))
+                    selectionLassoPoints.add(currentPt)
                 }
-                val currentPt = screenToWorld(event.getX(i), event.getY(i))
-                selectionLassoPoints.add(currentPt)
+                invalidate()
             }
-            invalidate()
             return
         }
 
@@ -1910,7 +1914,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         activePalmPointers.remove(pointerId)
         activeEraserPoints.remove(pointerId)
         if (isSelectingLasso) {
-            if (toolState.toolType == ToolType.LASSO_SELECT) {
+            if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
+                isSmartLassoFromHold = false
                 finalizeLassoSelectionGroup()
             } else if (toolState.eraserMode == EraserMode.SELECTION) {
                 finalizeSelectionLasso()
@@ -1928,7 +1933,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             finalizeStroke(pId)
         }
         if (isSelectingLasso) {
-            if (toolState.toolType == ToolType.LASSO_SELECT) {
+            if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
+                isSmartLassoFromHold = false
                 finalizeLassoSelectionGroup()
             } else if (toolState.eraserMode == EraserMode.SELECTION) {
                 finalizeSelectionLasso()
@@ -2053,7 +2059,29 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val stroke = activeStrokes[pId] ?: return
         if (stroke.toolType != ToolType.PEN || stroke.penStyle != PenStyle.NORMAL) return
 
-        // Shape Recognition (Draw & Hold ~0.4s): chevron on line/arc, table divider, or standalone shape
+        // 1. Circle-to-Select (Smart Context + Hold): Closed loop enclosing >= 1 existing item
+        if (isCircleToSelectEnabled && StylusGestureDetector.isClosedLassoLoop(stroke, scaleFactor)) {
+            val polygon = stroke.points.map { PointF(it.x, it.y) }
+            val (foundStrokes, foundImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            val foundTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
+            if (foundStrokes.isNotEmpty() || foundImages.isNotEmpty() || foundTexts.isNotEmpty()) {
+                activeStrokes.remove(pId)
+                cancelHoldCheck()
+                selectedImage?.isSelected = false
+                selectedImage = null
+                selectedText?.isSelected = false
+                selectedText = null
+                selectionLassoPoints.clear()
+                selectionLassoPoints.addAll(polygon)
+                isSelectingLasso = true
+                isSmartLassoFromHold = true
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                invalidate()
+                return
+            }
+        }
+
+        // 2. Shape Recognition (Draw & Hold ~0.4s): chevron on line/arc, table divider, or standalone shape
         if (isShapeRecognitionEnabled) {
             val tableMatch = ShapeRecognizer.tryRecognizeTableDivider(stroke.points, strokes, scaleFactor)
             if (tableMatch != null) {
@@ -2821,7 +2849,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
             // Draw Active Eraser Rings or Selection Lasso
             if (isSelectingLasso && selectionLassoPoints.size >= 2) {
-                if (toolState.toolType == ToolType.LASSO_SELECT) {
+                if (toolState.toolType == ToolType.LASSO_SELECT || isSmartLassoFromHold) {
                     lassoStrokePaint.color = Color.parseColor("#38BDF8")
                     lassoFillPaint.color = Color.parseColor("#2238BDF8")
                 } else {

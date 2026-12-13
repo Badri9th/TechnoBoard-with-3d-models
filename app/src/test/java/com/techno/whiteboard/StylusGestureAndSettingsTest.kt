@@ -145,10 +145,11 @@ class StylusGestureAndSettingsTest {
     }
 
     @Test
-    fun canvasDrawAndHoldLoopAroundStroke_doesNotSelectStrokeAsLasso() {
+    fun canvasDrawAndHoldLoopAroundStroke_triggersLassoSelectionGroup() {
         val context: Context = RuntimeEnvironment.getApplication()
         val canvas = WhiteboardCanvasView(context)
         canvas.layout(0, 0, 1200, 800)
+        canvas.isCircleToSelectEnabled = true
 
         // Add an existing ink stroke inside (200, 200)
         val targetStroke = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
@@ -170,13 +171,69 @@ class StylusGestureAndSettingsTest {
             mv.recycle()
         }
 
+        // Hold stationary for 450ms to trigger Smart Context Draw & Hold Lasso
         shadowOf(Looper.getMainLooper()).idleFor(450, TimeUnit.MILLISECONDS)
 
         val up = obtainStylusEvent(t0, t0 + 700L, MotionEvent.ACTION_UP, 290f, 200f)
         canvas.onTouchEvent(up)
         up.recycle()
 
-        org.junit.Assert.assertNull("Drawing closed loop with pen should not select enclosed items", canvas.activeSelectionGroup)
+        assertNotNull("Expected Circle-to-Select to form activeSelectionGroup", canvas.activeSelectionGroup)
+        assertEquals(1, canvas.activeSelectionGroup!!.strokes.size)
+        // Loop stroke itself must NOT be added as ink
+        assertEquals(1, canvas.strokes.size)
+    }
+
+    @Test
+    fun canvasDrawAndHoldRectangleAroundStroke_doesNotSelectAsLasso() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val canvas = WhiteboardCanvasView(context)
+        canvas.layout(0, 0, 1200, 800)
+        canvas.isCircleToSelectEnabled = true
+
+        val targetStroke = DrawingStroke(color = Color.WHITE, strokeWidth = 6f).apply {
+            points.addAll(listOf(DrawingPoint(185f, 190f), DrawingPoint(215f, 210f)))
+        }
+        canvas.strokes.add(targetStroke)
+
+        val rectCorners = listOf(
+            100f to 100f,
+            320f to 100f,
+            320f to 300f,
+            100f to 300f,
+            100f to 100f
+        )
+        val t0 = SystemClock.uptimeMillis()
+        val down = obtainStylusEvent(t0, t0, MotionEvent.ACTION_DOWN, 100f, 100f)
+        canvas.onTouchEvent(down)
+        down.recycle()
+
+        var step = 1
+        for (edge in 0 until rectCorners.size - 1) {
+            val (x1, y1) = rectCorners[edge]
+            val (x2, y2) = rectCorners[edge + 1]
+            for (s in 1..6) {
+                val frac = s / 6f
+                val mv = obtainStylusEvent(
+                    t0,
+                    t0 + step * 10L,
+                    MotionEvent.ACTION_MOVE,
+                    x1 + (x2 - x1) * frac,
+                    y1 + (y2 - y1) * frac
+                )
+                canvas.onTouchEvent(mv)
+                mv.recycle()
+                step++
+            }
+        }
+
+        shadowOf(Looper.getMainLooper()).idleFor(450, TimeUnit.MILLISECONDS)
+
+        val up = obtainStylusEvent(t0, t0 + 700L, MotionEvent.ACTION_UP, 100f, 100f)
+        canvas.onTouchEvent(up)
+        up.recycle()
+
+        assertEquals(null, canvas.activeSelectionGroup)
         assertEquals(2, canvas.strokes.size)
     }
 
@@ -283,6 +340,7 @@ class StylusGestureAndSettingsTest {
         assertNotNull(root.findViewById<View>(R.id.panelStylus))
         assertNotNull(root.findViewById<View>(R.id.panelRecognition))
 
+        assertTrue(root.findViewById<SwitchCompat>(R.id.swCircleToSelect).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swScribbleToErase).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swTwoFingerUndo).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swSmoothInk).isChecked)
