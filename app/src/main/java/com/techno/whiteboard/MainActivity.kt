@@ -336,6 +336,28 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemUI()
+        updateTodayDateCorner()
+    }
+
+    private fun updateTodayDateCorner() {
+        val tvDate = findViewById<TextView>(R.id.tvTodayDateCorner) ?: return
+        val showDate = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SHOW_TODAY_DATE, true)
+        if (!showDate) {
+            tvDate.visibility = View.GONE
+            return
+        }
+        val formatted = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        tvDate.text = formatted
+        tvDate.visibility = View.VISIBLE
+        val scale = computeZoomUiScale()
+        tvDate.post {
+            tvDate.pivotX = tvDate.width.toFloat()
+            tvDate.pivotY = 0f
+            tvDate.scaleX = scale
+            tvDate.scaleY = scale
+        }
     }
 
     override fun onPause() {
@@ -602,6 +624,7 @@ class MainActivity : AppCompatActivity() {
             llPdfControls.scaleX = effectiveScale
             llPdfControls.scaleY = effectiveScale
         }
+        updateTodayDateCorner()
 
         splitBoardContainer.setToolbarsScale(effectiveScale)
     }
@@ -2157,6 +2180,7 @@ class MainActivity : AppCompatActivity() {
         var curClockAlertDuration = prefs.getInt(KEY_TIMER_ALERT_DURATION, 5)
         var curClockCountdownMs = prefs.getLong(KEY_TIMER_DEFAULT_COUNTDOWN, 180_000L)
         var curClockMode = prefs.getString(KEY_TIMER_DEFAULT_MODE, "STOPWATCH") ?: "STOPWATCH"
+        var curShowTodayDate = prefs.getBoolean(KEY_SHOW_TODAY_DATE, true)
         var curClockScale = timerScale
 
         // Category Sidebar views
@@ -2660,6 +2684,7 @@ class MainActivity : AppCompatActivity() {
         val rgClockMode = dialog.findViewById<RadioGroup>(R.id.rgClockMode)
         val rbClockStopwatch = dialog.findViewById<RadioButton>(R.id.rbClockStopwatch)
         val rbClockCountdown = dialog.findViewById<RadioButton>(R.id.rbClockCountdown)
+        val swShowTodayDate = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShowTodayDate)
 
         // 8. Toolbar Stepper & Position
         val toolbarScales = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120, 135)
@@ -2854,6 +2879,7 @@ class MainActivity : AppCompatActivity() {
             updateCountdownText()
             updateClockScaleText()
             if (curClockMode == "COUNTDOWN") rbClockCountdown.isChecked = true else rbClockStopwatch.isChecked = true
+            swShowTodayDate?.isChecked = curShowTodayDate
 
             // Toolbar
             updateToolbarScaleText()
@@ -2982,6 +3008,10 @@ class MainActivity : AppCompatActivity() {
 
         rgClockMode.setOnCheckedChangeListener { _, checkedId ->
             curClockMode = if (checkedId == R.id.rbClockCountdown) "COUNTDOWN" else "STOPWATCH"
+        }
+
+        swShowTodayDate?.setOnCheckedChangeListener { _, isChecked ->
+            curShowTodayDate = isChecked
         }
 
         rgToolbarPosition.setOnCheckedChangeListener { _, checkedId ->
@@ -3190,6 +3220,7 @@ class MainActivity : AppCompatActivity() {
             curClockAlertDuration = 5
             curClockCountdownMs = 180_000L
             curClockMode = "STOPWATCH"
+            curShowTodayDate = true
             curClockScale = 1.0f
             curToolbarSide = "left"
             curToolbarScale = 1.0f
@@ -3254,6 +3285,7 @@ class MainActivity : AppCompatActivity() {
                 .putInt(KEY_TIMER_ALERT_DURATION, curClockAlertDuration)
                 .putLong(KEY_TIMER_DEFAULT_COUNTDOWN, curClockCountdownMs)
                 .putString(KEY_TIMER_DEFAULT_MODE, curClockMode)
+                .putBoolean(KEY_SHOW_TODAY_DATE, curShowTodayDate)
                 .putFloat(KEY_TIMER_SCALE, timerScale)
                 .putFloat(KEY_TOOLBAR_SCALE, toolbarScale)
                 .putFloat(KEY_SPLIT_TOP_TOOLBAR_SCALE, splitTopToolbarScale)
@@ -3271,6 +3303,7 @@ class MainActivity : AppCompatActivity() {
 
             // Update active timer
             activeTimerView?.applyPreferences()
+            updateTodayDateCorner()
 
             // Apply selected background style for active theme
             if (curTheme == "dark") {
@@ -5634,6 +5667,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_TIMER_ALERT_DURATION = "floating_timer_alert_duration"
         const val KEY_TIMER_DEFAULT_COUNTDOWN = "floating_timer_default_countdown"
         const val KEY_TIMER_DEFAULT_MODE = "floating_timer_default_mode"
+        const val KEY_SHOW_TODAY_DATE = "show_today_date_corner"
         const val KEY_ANDY_ADMIN_PASSWORD = "andy_admin_password"
         const val KEY_SPLASH_ENABLED = "splash_screen_enabled"
         const val KEY_SPLASH_DURATION = "splash_screen_duration"

@@ -1776,6 +1776,41 @@
                                 android:textColor="#E2E8F0"
                                 android:textSize="9sp" />
                         </RadioGroup>
+
+                        <!-- 5. Show Today's Date in Top-Right Corner -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="BOARD DATE DISPLAY"
+                            android:textColor="#64748B"
+                            android:textSize="8sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="30dp"
+                            android:layout_marginTop="3dp"
+                            android:background="@drawable/bg_settings_option_card"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Show Today's Date (dd/MM/yyyy)"
+                                android:textColor="#E2E8F0"
+                                android:textSize="8.5sp" />
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/swShowTodayDate"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true" />
+                        </LinearLayout>
                     </LinearLayout>
 
                     <!-- ================= 8. TOOLBAR PANEL ================= -->

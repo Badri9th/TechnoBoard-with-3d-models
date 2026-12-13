@@ -314,4 +314,25 @@ class SelectionAndBrowserScaleTest {
         assertEquals(1, rc0.images.size)
         assertEquals(220f, rc0.images[0].x, 0.1f)
     }
+
+    @Test
+    fun all100ShapeThumbnailsDrawAndTodayDateViewsExist() {
+        val ctx = themedContext()
+        val repoPack = java.io.File("../shape_recognition_pack.json").takeIf { it.exists() }
+            ?: java.io.File("shape_recognition_pack.json")
+        if (repoPack.exists()) {
+            assertTrue(com.techno.whiteboard.shapes.ShapePackManager.markPackInstalledFromJson(ctx, repoPack.readText()))
+            val shapes = com.techno.whiteboard.shapes.ShapePackManager.getLoadedShapes(ctx)
+            assertEquals(100, shapes.size)
+            val bmp = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            for (entry in shapes) {
+                val thumb = com.techno.whiteboard.shapes.ShapeThumbnailView(ctx, entry.id)
+                thumb.layout(0, 0, 64, 48)
+                thumb.draw(canvas)
+            }
+        }
+        val settingsRoot = LayoutInflater.from(ctx).inflate(R.layout.dialog_settings, null, false)
+        assertNotNull(settingsRoot.findViewById<View>(R.id.swShowTodayDate))
+    }
 }
