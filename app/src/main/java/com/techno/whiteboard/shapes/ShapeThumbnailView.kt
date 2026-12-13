@@ -17,8 +17,15 @@ import kotlin.math.sin
  */
 class ShapeThumbnailView(
     context: Context,
-    private val shapeId: String
+    private var shapeId: String
 ) : View(context) {
+
+    fun setShape(newShapeId: String, accentColor: Int = Color.parseColor("#38BDF8")) {
+        shapeId = newShapeId
+        strokePaint.color = accentColor
+        fillPaint.color = accentColor
+        invalidate()
+    }
 
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#38BDF8")

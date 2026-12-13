@@ -139,11 +139,13 @@ class DocumentImportTest {
         val inflater = LayoutInflater.from(ctx)
 
         val shapesRoot = inflater.inflate(R.layout.dialog_shapes_customizer, null, false)
-        val layout2dScroll = shapesRoot.findViewById<android.widget.ScrollView>(R.id.layoutShapes2D)
-        assertNotNull(layout2dScroll)
-        val layout2d = layout2dScroll.getChildAt(0) as LinearLayout
-        assertEquals(LinearLayout.VERTICAL, layout2d.orientation)
-        assertEquals(3, layout2d.childCount)
+        assertNotNull(shapesRoot.findViewById<android.view.View>(R.id.tabShapeFrequent))
+        assertNotNull(shapesRoot.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvShapeCatalogGrid))
+        assertTrue(com.techno.whiteboard.shapes.ShapeCatalog.twoDShapes.size >= 50)
+        assertTrue(com.techno.whiteboard.shapes.ShapeCatalog.lineShapes.size >= 50)
+        assertTrue(com.techno.whiteboard.shapes.ShapeCatalog.threeDShapes.size >= 50)
+        assertTrue(com.techno.whiteboard.shapes.ShapeCatalog.mathShapes.size >= 50)
+        assertTrue(com.techno.whiteboard.shapes.ShapeCatalog.getFrequentlyUsed(ctx).isNotEmpty())
 
         val numRoot = inflater.inflate(R.layout.dialog_number_input, null, false)
         assertNotNull(numRoot.findViewById<TextView>(R.id.tvNumberDialogTitle))

@@ -8,7 +8,7 @@
     app:cardElevation="20dp">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="340dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="12dp"
@@ -16,133 +16,12 @@
         android:paddingEnd="12dp"
         android:paddingBottom="10dp">
 
-        <!-- Top Row: Category Tabs -->
-        <LinearLayout
+        <!-- Top Row: Category Tabs (Frequently used, 2D, Lines, 3D, Math) -->
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <!-- Category 1: 2D Shapes -->
-            <LinearLayout
-                android:id="@+id/tabShape2D"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_eraser_mode_selected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <TextView
-                    android:id="@+id/tvTabShape2D"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2D Shapes"
-                    android:textColor="#22C55E"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-
-            <!-- Category 2: Lines & Arrows -->
-            <LinearLayout
-                android:id="@+id/tabShapeLines"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_eraser_mode_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <TextView
-                    android:id="@+id/tvTabShapeLines"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Lines"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- Category 3: 3D Solids -->
-            <LinearLayout
-                android:id="@+id/tabShape3D"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="5dp"
-                android:background="@drawable/bg_eraser_mode_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <TextView
-                    android:id="@+id/tvTabShape3D"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="3D Solids"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <!-- Category 4: Math & Charts -->
-            <LinearLayout
-                android:id="@+id/tabShapeMath"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:background="@drawable/bg_eraser_mode_unselected"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <TextView
-                    android:id="@+id/tvTabShapeMath"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Math"
-                    android:textColor="#94A3B8"
-                    android:textSize="11sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Category Content Container (Scrollable Horizontal Row of Shape Cards) -->
-        <HorizontalScrollView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fadeScrollbars="true"
             android:overScrollMode="never"
             android:scrollbars="none">
-
-            <FrameLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content">
-
-            <!-- Category 1 Container: 2D Shapes (2 Visible Rows + Vertical Scrollbar) -->
-            <ScrollView
-                android:id="@+id/layoutShapes2D"
-                android:layout_width="wrap_content"
-                android:layout_height="104dp"
-                android:fadeScrollbars="false"
-                android:nestedScrollingEnabled="true"
-                android:paddingEnd="8dp"
-                android:scrollbarSize="4dp"
-                android:scrollbarStyle="outsideOverlay"
-                android:scrollbarThumbVertical="@drawable/bg_scrollbar_thumb"
-                android:scrollbars="vertical"
-                android:visibility="visible">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -150,786 +29,147 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <!-- Rectangle -->
+                <!-- Tab 0: Frequently Used -->
                 <LinearLayout
-                    android:id="@+id/cardShapeRect"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
+                    android:id="@+id/tabShapeFrequent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="4dp"
                     android:background="@drawable/bg_eraser_mode_selected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeRect"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_rect"
-                        app:tint="#22C55E" />
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp">
 
                     <TextView
-                        android:id="@+id/tvShapeRect"
+                        android:id="@+id/tvTabShapeFrequent"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Rect"
+                        android:text="Frequently used"
                         android:textColor="#22C55E"
-                        android:textSize="10sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Rounded Rectangle -->
+                <!-- Tab 1: 2D Shapes -->
                 <LinearLayout
-                    android:id="@+id/cardShapeRoundRect"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
+                    android:id="@+id/tabShape2D"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="4dp"
                     android:background="@drawable/bg_eraser_mode_unselected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeRoundRect"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_round_rect"
-                        app:tint="#94A3B8" />
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp">
 
                     <TextView
-                        android:id="@+id/tvShapeRoundRect"
+                        android:id="@+id/tvTabShape2D"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Round"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
+                        android:text="2D"
+                        android:textColor="#94A3B8"
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
-                <!-- Square -->
+                <!-- Tab 2: Lines & Arrows -->
                 <LinearLayout
-                    android:id="@+id/cardShapeSquare"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
+                    android:id="@+id/tabShapeLines"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="4dp"
                     android:background="@drawable/bg_eraser_mode_unselected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeSquare"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_square"
-                        app:tint="#94A3B8" />
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp">
 
                     <TextView
-                        android:id="@+id/tvShapeSquare"
+                        android:id="@+id/tvTabShapeLines"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Square"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
+                        android:text="Lines"
+                        android:textColor="#94A3B8"
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
-                <!-- Circle -->
+                <!-- Tab 3: 3D Solids -->
                 <LinearLayout
-                    android:id="@+id/cardShapeCircle"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
+                    android:id="@+id/tabShape3D"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="4dp"
                     android:background="@drawable/bg_eraser_mode_unselected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCircle"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_circle"
-                        app:tint="#94A3B8" />
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp">
 
                     <TextView
-                        android:id="@+id/tvShapeCircle"
+                        android:id="@+id/tvTabShape3D"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Circle"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
+                        android:text="3D"
+                        android:textColor="#94A3B8"
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
-                <!-- Triangle -->
+                <!-- Tab 4: Math & Charts -->
                 <LinearLayout
-                    android:id="@+id/cardShapeTriangle"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
+                    android:id="@+id/tabShapeMath"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
                     android:background="@drawable/bg_eraser_mode_unselected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeTriangle"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_triangle"
-                        app:tint="#94A3B8" />
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp">
 
                     <TextView
-                        android:id="@+id/tvShapeTriangle"
+                        android:id="@+id/tvTabShapeMath"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Triangle"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
+                        android:text="Math"
+                        android:textColor="#94A3B8"
+                        android:textSize="10.5sp" />
                 </LinearLayout>
-
             </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <!-- Right Triangle -->
-                <LinearLayout
-                    android:id="@+id/cardShapeRightTriangle"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeRightTriangle"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_right_triangle"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeRightTriangle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Right Tri"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Diamond -->
-                <LinearLayout
-                    android:id="@+id/cardShapeDiamond"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeDiamond"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_diamond"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeDiamond"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Diamond"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Parallelogram -->
-                <LinearLayout
-                    android:id="@+id/cardShapeParallelogram"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeParallelogram"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_parallelogram"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeParallelogram"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Parallel"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Trapezoid -->
-                <LinearLayout
-                    android:id="@+id/cardShapeTrapezoid"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeTrapezoid"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_trapezoid"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeTrapezoid"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Trapezoid"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Pentagon -->
-                <LinearLayout
-                    android:id="@+id/cardShapePentagon"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapePentagon"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_pentagon"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapePentagon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Pentagon"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <!-- Hexagon -->
-                <LinearLayout
-                    android:id="@+id/cardShapeHexagon"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeHexagon"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_hexagon"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeHexagon"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Hexagon"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Star -->
-                <LinearLayout
-                    android:id="@+id/cardShapeStar"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeStar"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_star"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeStar"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Star"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Heart -->
-                <LinearLayout
-                    android:id="@+id/cardShapeHeart"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeHeart"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_heart"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeHeart"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Heart"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-            </LinearLayout>
-            </ScrollView>
-
-            <!-- Category 2 Container: Lines & Arrows -->
-            <LinearLayout
-                android:id="@+id/layoutShapesLines"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <!-- Straight Line -->
-                <LinearLayout
-                    android:id="@+id/cardShapeLine"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeLine"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_line"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeLine"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Line"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Arrow -->
-                <LinearLayout
-                    android:id="@+id/cardShapeArrow"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeArrow"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_arrow"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeArrow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Arrow"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Double Arrow -->
-                <LinearLayout
-                    android:id="@+id/cardShapeDoubleArrow"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeDoubleArrow"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_double_arrow"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeDoubleArrow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="2-Way"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Curved Arrow -->
-                <LinearLayout
-                    android:id="@+id/cardShapeCurvedArrow"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCurvedArrow"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_curved_arrow"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeCurvedArrow"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Curved"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Dashed Line -->
-                <LinearLayout
-                    android:id="@+id/cardShapeDashedLine"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeDashedLine"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_dashed_line"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeDashedLine"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Dashed"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <!-- Category 3 Container: 3D Solids -->
-            <LinearLayout
-                android:id="@+id/layoutShapes3D"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <!-- Cube -->
-                <LinearLayout
-                    android:id="@+id/cardShapeCube"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCube"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_cube"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeCube"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Cube"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Cylinder -->
-                <LinearLayout
-                    android:id="@+id/cardShapeCylinder"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCylinder"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_cylinder"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeCylinder"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Cylinder"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Cone -->
-                <LinearLayout
-                    android:id="@+id/cardShapeCone"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCone"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_cone"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeCone"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Cone"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Sphere -->
-                <LinearLayout
-                    android:id="@+id/cardShapeSphere"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeSphere"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_sphere"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeSphere"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Sphere"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Pyramid -->
-                <LinearLayout
-                    android:id="@+id/cardShapePyramid"
-                    android:layout_width="54dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapePyramid"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_pyramid"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapePyramid"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Pyramid"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-
-            <!-- Category 4 Container: Math & Charts -->
-            <LinearLayout
-                android:id="@+id/layoutShapesMath"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <!-- Coordinate Axes -->
-                <LinearLayout
-                    android:id="@+id/cardShapeCoordinateAxes"
-                    android:layout_width="60dp"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeCoordinateAxes"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_coordinate_axes"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeCoordinateAxes"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="X-Y Axes"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-                <!-- Number Line -->
-                <LinearLayout
-                    android:id="@+id/cardShapeNumberLine"
-                    android:layout_width="60dp"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_eraser_mode_unselected"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <ImageView
-                        android:id="@+id/ivShapeNumberLine"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_shape_number_line"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvShapeNumberLine"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Num Line"
-                        android:textColor="#CBD5E1"
-                        android:textSize="10sp" />
-                </LinearLayout>
-
-            </LinearLayout>
-
-            </FrameLayout>
-
         </HorizontalScrollView>
+
+        <!-- Search Filter -->
+        <EditText
+            android:id="@+id/etShapeSearch"
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_settings_option_card"
+            android:hint="Search 200+ shapes..."
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#64748B"
+            android:textSize="10.5sp" />
+
+        <!-- 2-Row Scrollable Shape Grid with Visible Vertical Scrollbar -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvShapeCatalogGrid"
+            android:layout_width="match_parent"
+            android:layout_height="112dp"
+            android:layout_marginTop="6dp"
+            android:fadeScrollbars="false"
+            android:paddingEnd="6dp"
+            android:scrollbarSize="4dp"
+            android:scrollbarStyle="outsideOverlay"
+            android:scrollbarThumbVertical="@drawable/bg_scrollbar_thumb"
+            android:scrollbars="vertical" />
 
         <!-- Divider Line -->
         <View
@@ -939,7 +179,7 @@
             android:layout_marginBottom="7dp"
             android:background="#262D3D" />
 
-        <!-- Middle Row: Fill Mode Toggle (Outline vs Solid Fill) -->
+        <!-- Fill Mode Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -950,7 +190,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="10dp"
-                android:text="Fill Mode:"
+                android:text="FILL"
                 android:textColor="#64748B"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -1027,12 +267,11 @@
 
         <!-- Bottom Row: 6 Preset Size Dots (XS to XXL) -->
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:orientation="horizontal">
 
-            <!-- Dot 1: Extra Small (4pt) -->
             <FrameLayout
                 android:id="@+id/dotContainer1"
                 android:layout_width="36dp"
@@ -1053,7 +292,6 @@
                     android:layout_gravity="center" />
             </FrameLayout>
 
-            <!-- Dot 2: Small (8pt - Default) -->
             <FrameLayout
                 android:id="@+id/dotContainer2"
                 android:layout_width="36dp"
@@ -1074,7 +312,6 @@
                     android:layout_gravity="center" />
             </FrameLayout>
 
-            <!-- Dot 3: Medium (14pt) -->
             <FrameLayout
                 android:id="@+id/dotContainer3"
                 android:layout_width="36dp"
@@ -1095,7 +332,6 @@
                     android:layout_gravity="center" />
             </FrameLayout>
 
-            <!-- Dot 4: Large (20pt) -->
             <FrameLayout
                 android:id="@+id/dotContainer4"
                 android:layout_width="36dp"
@@ -1116,7 +352,6 @@
                     android:layout_gravity="center" />
             </FrameLayout>
 
-            <!-- Dot 5: Extra Large (28pt) -->
             <FrameLayout
                 android:id="@+id/dotContainer5"
                 android:layout_width="36dp"
@@ -1137,7 +372,6 @@
                     android:layout_gravity="center" />
             </FrameLayout>
 
-            <!-- Dot 6: XXL (38pt) -->
             <FrameLayout
                 android:id="@+id/dotContainer6"
                 android:layout_width="36dp"

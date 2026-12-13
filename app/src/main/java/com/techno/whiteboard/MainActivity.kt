@@ -4682,7 +4682,9 @@ class MainActivity : AppCompatActivity() {
             setColor(Color.TRANSPARENT)
         }
 
-        // Category tabs
+        // Category tabs (Frequently used, 2D, Lines, 3D, Math)
+        val tabFrequent = dialog.findViewById<View>(R.id.tabShapeFrequent)
+        val tvTabFrequent = dialog.findViewById<TextView>(R.id.tvTabShapeFrequent)
         val tab2D = dialog.findViewById<View>(R.id.tabShape2D)
         val tvTab2D = dialog.findViewById<TextView>(R.id.tvTabShape2D)
         val tabLines = dialog.findViewById<View>(R.id.tabShapeLines)
@@ -4692,99 +4694,75 @@ class MainActivity : AppCompatActivity() {
         val tabMath = dialog.findViewById<View>(R.id.tabShapeMath)
         val tvTabMath = dialog.findViewById<TextView>(R.id.tvTabShapeMath)
 
-        val layout2D = dialog.findViewById<View>(R.id.layoutShapes2D)
-        val layoutLines = dialog.findViewById<View>(R.id.layoutShapesLines)
-        val layout3D = dialog.findViewById<View>(R.id.layoutShapes3D)
-        val layoutMath = dialog.findViewById<View>(R.id.layoutShapesMath)
+        val etShapeSearch = dialog.findViewById<EditText>(R.id.etShapeSearch)
+        val rvShapeCatalogGrid = dialog.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.rvShapeCatalogGrid)
+        rvShapeCatalogGrid.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, 5)
 
-        fun selectCategory(catIndex: Int) {
-            tab2D.background = if (catIndex == 0) selectedBg() else unselectedBg()
-            tvTab2D.setTextColor(if (catIndex == 0) activeGreen else inactiveIcon)
-            tvTab2D.setTypeface(null, if (catIndex == 0) Typeface.BOLD else Typeface.NORMAL)
-            layout2D.visibility = if (catIndex == 0) View.VISIBLE else View.GONE
+        var activeCategory = com.techno.whiteboard.shapes.ShapeCategory.FREQUENT
+        var selectedItemId = com.techno.whiteboard.shapes.ShapeCatalog.allShapes
+            .firstOrNull { it.shapeType == targetCanvas.toolState.shapeType }?.id
+            ?: targetCanvas.toolState.shapeType.name
 
-            tabLines.background = if (catIndex == 1) selectedBg() else unselectedBg()
-            tvTabLines.setTextColor(if (catIndex == 1) activeGreen else inactiveIcon)
-            tvTabLines.setTypeface(null, if (catIndex == 1) Typeface.BOLD else Typeface.NORMAL)
-            layoutLines.visibility = if (catIndex == 1) View.VISIBLE else View.GONE
-
-            tab3D.background = if (catIndex == 2) selectedBg() else unselectedBg()
-            tvTab3D.setTextColor(if (catIndex == 2) activeGreen else inactiveIcon)
-            tvTab3D.setTypeface(null, if (catIndex == 2) Typeface.BOLD else Typeface.NORMAL)
-            layout3D.visibility = if (catIndex == 2) View.VISIBLE else View.GONE
-
-            tabMath.background = if (catIndex == 3) selectedBg() else unselectedBg()
-            tvTabMath.setTextColor(if (catIndex == 3) activeGreen else inactiveIcon)
-            tvTabMath.setTypeface(null, if (catIndex == 3) Typeface.BOLD else Typeface.NORMAL)
-            layoutMath.visibility = if (catIndex == 3) View.VISIBLE else View.GONE
+        lateinit var shapeAdapter: com.techno.whiteboard.shapes.ShapePickerAdapter
+        fun refreshShapeGrid() {
+            val q = etShapeSearch.text?.toString()?.trim()?.lowercase() ?: ""
+            val list = if (q.isNotEmpty()) {
+                com.techno.whiteboard.shapes.ShapeCatalog.allShapes.filter {
+                    it.label.lowercase().contains(q) || it.id.lowercase().contains(q)
+                }
+            } else {
+                com.techno.whiteboard.shapes.ShapeCatalog.getShapesForCategory(this, activeCategory)
+            }
+            shapeAdapter.submitList(list, selectedItemId)
         }
 
-        tab2D.setOnClickListener { selectCategory(0) }
-        tabLines.setOnClickListener { selectCategory(1) }
-        tab3D.setOnClickListener { selectCategory(2) }
-        tabMath.setOnClickListener { selectCategory(3) }
-
-        data class ShapeCardItem(
-            val type: ShapeType,
-            val card: View,
-            val iv: ImageView,
-            val tv: TextView,
-            val category: Int
-        )
-
-        val shapeCards = listOf(
-            // 2D Shapes
-            ShapeCardItem(ShapeType.RECTANGLE, dialog.findViewById(R.id.cardShapeRect), dialog.findViewById(R.id.ivShapeRect), dialog.findViewById(R.id.tvShapeRect), 0),
-            ShapeCardItem(ShapeType.ROUNDED_RECTANGLE, dialog.findViewById(R.id.cardShapeRoundRect), dialog.findViewById(R.id.ivShapeRoundRect), dialog.findViewById(R.id.tvShapeRoundRect), 0),
-            ShapeCardItem(ShapeType.SQUARE, dialog.findViewById(R.id.cardShapeSquare), dialog.findViewById(R.id.ivShapeSquare), dialog.findViewById(R.id.tvShapeSquare), 0),
-            ShapeCardItem(ShapeType.CIRCLE, dialog.findViewById(R.id.cardShapeCircle), dialog.findViewById(R.id.ivShapeCircle), dialog.findViewById(R.id.tvShapeCircle), 0),
-            ShapeCardItem(ShapeType.TRIANGLE, dialog.findViewById(R.id.cardShapeTriangle), dialog.findViewById(R.id.ivShapeTriangle), dialog.findViewById(R.id.tvShapeTriangle), 0),
-            ShapeCardItem(ShapeType.RIGHT_TRIANGLE, dialog.findViewById(R.id.cardShapeRightTriangle), dialog.findViewById(R.id.ivShapeRightTriangle), dialog.findViewById(R.id.tvShapeRightTriangle), 0),
-            ShapeCardItem(ShapeType.DIAMOND, dialog.findViewById(R.id.cardShapeDiamond), dialog.findViewById(R.id.ivShapeDiamond), dialog.findViewById(R.id.tvShapeDiamond), 0),
-            ShapeCardItem(ShapeType.PARALLELOGRAM, dialog.findViewById(R.id.cardShapeParallelogram), dialog.findViewById(R.id.ivShapeParallelogram), dialog.findViewById(R.id.tvShapeParallelogram), 0),
-            ShapeCardItem(ShapeType.TRAPEZOID, dialog.findViewById(R.id.cardShapeTrapezoid), dialog.findViewById(R.id.ivShapeTrapezoid), dialog.findViewById(R.id.tvShapeTrapezoid), 0),
-            ShapeCardItem(ShapeType.PENTAGON, dialog.findViewById(R.id.cardShapePentagon), dialog.findViewById(R.id.ivShapePentagon), dialog.findViewById(R.id.tvShapePentagon), 0),
-            ShapeCardItem(ShapeType.HEXAGON, dialog.findViewById(R.id.cardShapeHexagon), dialog.findViewById(R.id.ivShapeHexagon), dialog.findViewById(R.id.tvShapeHexagon), 0),
-            ShapeCardItem(ShapeType.STAR, dialog.findViewById(R.id.cardShapeStar), dialog.findViewById(R.id.ivShapeStar), dialog.findViewById(R.id.tvShapeStar), 0),
-            ShapeCardItem(ShapeType.HEART, dialog.findViewById(R.id.cardShapeHeart), dialog.findViewById(R.id.ivShapeHeart), dialog.findViewById(R.id.tvShapeHeart), 0),
-            // Lines & Arrows
-            ShapeCardItem(ShapeType.LINE, dialog.findViewById(R.id.cardShapeLine), dialog.findViewById(R.id.ivShapeLine), dialog.findViewById(R.id.tvShapeLine), 1),
-            ShapeCardItem(ShapeType.ARROW, dialog.findViewById(R.id.cardShapeArrow), dialog.findViewById(R.id.ivShapeArrow), dialog.findViewById(R.id.tvShapeArrow), 1),
-            ShapeCardItem(ShapeType.DOUBLE_ARROW, dialog.findViewById(R.id.cardShapeDoubleArrow), dialog.findViewById(R.id.ivShapeDoubleArrow), dialog.findViewById(R.id.tvShapeDoubleArrow), 1),
-            ShapeCardItem(ShapeType.CURVED_ARROW, dialog.findViewById(R.id.cardShapeCurvedArrow), dialog.findViewById(R.id.ivShapeCurvedArrow), dialog.findViewById(R.id.tvShapeCurvedArrow), 1),
-            ShapeCardItem(ShapeType.DASHED_LINE, dialog.findViewById(R.id.cardShapeDashedLine), dialog.findViewById(R.id.ivShapeDashedLine), dialog.findViewById(R.id.tvShapeDashedLine), 1),
-            // 3D Solids
-            ShapeCardItem(ShapeType.CUBE, dialog.findViewById(R.id.cardShapeCube), dialog.findViewById(R.id.ivShapeCube), dialog.findViewById(R.id.tvShapeCube), 2),
-            ShapeCardItem(ShapeType.CYLINDER, dialog.findViewById(R.id.cardShapeCylinder), dialog.findViewById(R.id.ivShapeCylinder), dialog.findViewById(R.id.tvShapeCylinder), 2),
-            ShapeCardItem(ShapeType.CONE, dialog.findViewById(R.id.cardShapeCone), dialog.findViewById(R.id.ivShapeCone), dialog.findViewById(R.id.tvShapeCone), 2),
-            ShapeCardItem(ShapeType.SPHERE, dialog.findViewById(R.id.cardShapeSphere), dialog.findViewById(R.id.ivShapeSphere), dialog.findViewById(R.id.tvShapeSphere), 2),
-            ShapeCardItem(ShapeType.PYRAMID, dialog.findViewById(R.id.cardShapePyramid), dialog.findViewById(R.id.ivShapePyramid), dialog.findViewById(R.id.tvShapePyramid), 2),
-            // Math & Charts
-            ShapeCardItem(ShapeType.COORDINATE_AXES, dialog.findViewById(R.id.cardShapeCoordinateAxes), dialog.findViewById(R.id.ivShapeCoordinateAxes), dialog.findViewById(R.id.tvShapeCoordinateAxes), 3),
-            ShapeCardItem(ShapeType.NUMBER_LINE, dialog.findViewById(R.id.cardShapeNumberLine), dialog.findViewById(R.id.ivShapeNumberLine), dialog.findViewById(R.id.tvShapeNumberLine), 3)
-        )
-
-        fun updateSelectedShapeUI(currentShape: ShapeType) {
-            targetCanvas.toolState.shapeType = currentShape
+        shapeAdapter = com.techno.whiteboard.shapes.ShapePickerAdapter(
+            items = emptyList(),
+            selectedId = selectedItemId
+        ) { item ->
+            selectedItemId = item.id
+            com.techno.whiteboard.shapes.ShapeCatalog.recordShapeUsed(this, item.id)
+            targetCanvas.toolState.shapeType = item.shapeType
             targetCanvas.toolState.toolType = ToolType.SHAPE
             syncUnifiedToolbarState(targetCanvas)
             splitBoardContainer.updateAllZoneToolbarStates()
-
-            for (item in shapeCards) {
-                val isSelected = (item.type == currentShape)
-                item.card.background = if (isSelected) selectedBg() else unselectedBg()
-                item.iv.setColorFilter(if (isSelected) activeGreen else inactiveIcon)
-                item.tv.setTextColor(if (isSelected) activeGreen else inactiveText)
-                item.tv.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            if (activeCategory == com.techno.whiteboard.shapes.ShapeCategory.FREQUENT) {
+                refreshShapeGrid()
             }
         }
+        rvShapeCatalogGrid.adapter = shapeAdapter
 
-        // Set up clicks on every shape card
-        for (item in shapeCards) {
-            item.card.setOnClickListener {
-                updateSelectedShapeUI(item.type)
+        fun selectCategory(cat: com.techno.whiteboard.shapes.ShapeCategory) {
+            activeCategory = cat
+            val tabs = listOf(
+                Triple(tabFrequent, tvTabFrequent, com.techno.whiteboard.shapes.ShapeCategory.FREQUENT),
+                Triple(tab2D, tvTab2D, com.techno.whiteboard.shapes.ShapeCategory.TWO_D),
+                Triple(tabLines, tvTabLines, com.techno.whiteboard.shapes.ShapeCategory.LINES),
+                Triple(tab3D, tvTab3D, com.techno.whiteboard.shapes.ShapeCategory.THREE_D),
+                Triple(tabMath, tvTabMath, com.techno.whiteboard.shapes.ShapeCategory.MATH)
+            )
+            for ((tabView, tv, tabCat) in tabs) {
+                val isSel = (tabCat == cat)
+                tabView.background = if (isSel) selectedBg() else unselectedBg()
+                tv.setTextColor(if (isSel) activeGreen else inactiveIcon)
+                tv.setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
             }
+            refreshShapeGrid()
         }
+
+        tabFrequent.setOnClickListener { selectCategory(com.techno.whiteboard.shapes.ShapeCategory.FREQUENT) }
+        tab2D.setOnClickListener { selectCategory(com.techno.whiteboard.shapes.ShapeCategory.TWO_D) }
+        tabLines.setOnClickListener { selectCategory(com.techno.whiteboard.shapes.ShapeCategory.LINES) }
+        tab3D.setOnClickListener { selectCategory(com.techno.whiteboard.shapes.ShapeCategory.THREE_D) }
+        tabMath.setOnClickListener { selectCategory(com.techno.whiteboard.shapes.ShapeCategory.MATH) }
+
+        etShapeSearch.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                refreshShapeGrid()
+            }
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        })
 
         // Fill Mode Toggle
         val cardFillOutline = dialog.findViewById<View>(R.id.cardFillOutline)
@@ -4882,11 +4860,11 @@ class MainActivity : AppCompatActivity() {
         var initialShape = targetCanvas.toolState.shapeType
         if (initialShape == ShapeType.NONE) {
             initialShape = ShapeType.RECTANGLE
+            targetCanvas.toolState.shapeType = initialShape
         }
-        val matchCard = shapeCards.firstOrNull { it.type == initialShape }
-        val initialCategory = matchCard?.category ?: 0
-        selectCategory(initialCategory)
-        updateSelectedShapeUI(initialShape)
+        selectedItemId = com.techno.whiteboard.shapes.ShapeCatalog.allShapes
+            .firstOrNull { it.shapeType == initialShape }?.id ?: initialShape.name
+        selectCategory(com.techno.whiteboard.shapes.ShapeCategory.FREQUENT)
         updateFillModeUI(targetCanvas.toolState.shapeFilled)
 
         // Find closest size index
