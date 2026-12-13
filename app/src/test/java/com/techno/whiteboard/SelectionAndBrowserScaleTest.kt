@@ -335,4 +335,49 @@ class SelectionAndBrowserScaleTest {
         val settingsRoot = LayoutInflater.from(ctx).inflate(R.layout.dialog_settings, null, false)
         assertNotNull(settingsRoot.findViewById<View>(R.id.swShowTodayDate))
     }
+
+    @Test
+    fun splitModeBrowserAndScoreboardStayStrictlyWithinAssignedZone() {
+        val ctx = themedContext()
+        val root = android.widget.FrameLayout(ctx)
+        val splitBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx).apply {
+            id = R.id.splitBoardContainer
+        }
+        val overlayHost = android.widget.FrameLayout(ctx)
+        root.addView(splitBoard, android.widget.FrameLayout.LayoutParams(1200, 800))
+        root.addView(overlayHost, android.widget.FrameLayout.LayoutParams(1200, 800))
+
+        splitBoard.setSplitMode(com.techno.whiteboard.model.SplitMode.SPLIT_2)
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, 1200, 800)
+
+        val z1Bounds = splitBoard.getZoneBounds(0)
+        val z2Bounds = splitBoard.getZoneBounds(1)
+        assertTrue(z1Bounds.right < z2Bounds.left)
+
+        // Zone 1 Browser cannot cross into Zone 2
+        val b1 = com.techno.whiteboard.search.FloatingBrowserView(ctx).apply {
+            setTargetZone("Zone 1", 0)
+        }
+        overlayHost.addView(b1)
+        val b1Safe = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+            b1, 300f, 360f, restrictToZoneIndex = b1.getResolvedZoneIndex()
+        )
+        assertTrue(b1Safe.minX >= z1Bounds.left)
+        assertTrue(b1Safe.maxX + 300f <= z1Bounds.right)
+
+        // Zone 2 Scoreboard cannot cross into Zone 1
+        val sb2 = com.techno.whiteboard.ui.ZoneScoreboardView(ctx).apply {
+            zoneIndex = 1
+        }
+        overlayHost.addView(sb2)
+        val sb2Safe = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+            sb2, 120f, 34f, restrictToZoneIndex = sb2.zoneIndex
+        )
+        assertTrue(sb2Safe.minX >= z2Bounds.left)
+        assertTrue(sb2Safe.maxX + 120f <= z2Bounds.right)
+    }
 }

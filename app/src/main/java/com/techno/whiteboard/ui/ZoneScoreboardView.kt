@@ -128,7 +128,12 @@ class ZoneScoreboardView @JvmOverloads constructor(
                     val moveDist = Math.hypot((event.rawX - startRawX).toDouble(), (event.rawY - startRawY).toDouble())
                     if (moveDist > 6) {
                         isDragging = true
-                        val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this@ZoneScoreboardView, width.toFloat(), height.toFloat())
+                        val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                            this@ZoneScoreboardView,
+                            width.toFloat(),
+                            height.toFloat(),
+                            restrictToZoneIndex = zoneIndex
+                        )
                         val newX = (event.rawX + dX).coerceIn(bounds.minX, bounds.maxX)
                         val newY = (event.rawY + dY).coerceIn(bounds.minY, bounds.maxY)
                         x = newX

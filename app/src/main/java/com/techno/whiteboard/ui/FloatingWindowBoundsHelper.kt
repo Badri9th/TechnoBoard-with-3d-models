@@ -3,11 +3,17 @@ package com.techno.whiteboard.ui
 import android.view.View
 import com.techno.whiteboard.MainActivity
 import com.techno.whiteboard.R
+import com.techno.whiteboard.model.SplitMode
 
 object FloatingWindowBoundsHelper {
     data class Bounds(val minX: Float, val maxX: Float, val minY: Float, val maxY: Float)
 
-    fun computeSafeBounds(view: View, effectiveW: Float, effectiveH: Float): Bounds {
+    fun computeSafeBounds(
+        view: View,
+        effectiveW: Float,
+        effectiveH: Float,
+        restrictToZoneIndex: Int? = null
+    ): Bounds {
         val dm = view.resources.displayMetrics
         val margin = 6f * dm.density
         val parentView = view.parent as? View
@@ -36,6 +42,9 @@ object FloatingWindowBoundsHelper {
         val activity = view.context as? MainActivity
         val tbSide = activity?.currentToolbarSide ?: "left"
 
+        val splitBoard = root?.findViewById<SplitBoardContainer>(R.id.splitBoardContainer)
+        val isSplitActive = splitBoard != null && splitBoard.splitMode != SplitMode.FULL_SCREEN
+
         if (root != null) {
             // 1. Global Side/Top Vertical Toolbar (FULL SCREEN MODE)
             val globalToolbar = root.findViewById<View>(R.id.llGlobalToolbar)
@@ -46,7 +55,6 @@ object FloatingWindowBoundsHelper {
 
                 if (isDockedLeft) {
                     val tbRight = globalToolbar.x + tbWidth
-                    // Only apply if global toolbar intersects host on screen
                     if (hostLeft < tbRight) {
                         val localTbRight = tbRight - hostLeft
                         minX = (localTbRight + margin).coerceIn(margin, (parentW - requiredW).coerceAtLeast(margin))
@@ -80,17 +88,39 @@ object FloatingWindowBoundsHelper {
                 if (localTbTop > 0 && localTbTop < parentH) {
                     maxY = (localTbTop - requiredH - (8f * dm.density)).coerceAtLeast(minY)
                 }
-            } else {
+            } else if (restrictToZoneIndex == null || !isSplitActive) {
                 // Check if there is an in-zone split toolbar (SEPARATE TOOLBARS SPLIT MODE)
                 val zoneToolbar = parentView?.findViewById<View>(R.id.splitToolbarScroll)
                 if (zoneToolbar != null && zoneToolbar.visibility == View.VISIBLE && zoneToolbar.height > 0 && zoneToolbar.y > 0) {
                     val tbTop = zoneToolbar.y
                     maxY = (tbTop - requiredH - (8f * dm.density)).coerceAtLeast(minY)
                 } else {
-                    // Fallback safe bottom margin
                     val reservedBottom = 54f * dm.density
                     maxY = (parentH - requiredH - reservedBottom).coerceAtLeast(minY)
                 }
+            }
+
+            // 4. Restrict strictly within the assigned Split-Screen Zone (for per-zone Browsers & Scoreboards)
+            if (restrictToZoneIndex != null && isSplitActive && splitBoard != null) {
+                val safeIdx = restrictToZoneIndex.coerceIn(0, (splitBoard.getVisibleZoneCount() - 1).coerceAtLeast(0))
+                val zoneRect = splitBoard.getZoneBounds(safeIdx)
+                val sbLoc = IntArray(2)
+                splitBoard.getLocationOnScreen(sbLoc)
+                val zoneLeft = zoneRect.left + sbLoc[0] - hostLeft
+                val zoneRight = zoneRect.right + sbLoc[0] - hostLeft
+                val zoneTop = zoneRect.top + sbLoc[1] - hostTop
+                val zoneBottom = zoneRect.bottom + sbLoc[1] - hostTop
+                val zonePad = 4f * dm.density
+
+                val zMinX = zoneLeft + zonePad
+                val zMaxX = (zoneRight - requiredW - zonePad).coerceAtLeast(zMinX)
+                minX = maxOf(minX, zMinX)
+                maxX = minOf(maxX, zMaxX).coerceAtLeast(minX)
+
+                val zMinY = zoneTop + zonePad
+                val zMaxY = (zoneBottom - requiredH - zonePad).coerceAtLeast(zMinY)
+                minY = maxOf(minY, zMinY)
+                maxY = minOf(maxY, zMaxY).coerceAtLeast(minY)
             }
         }
 

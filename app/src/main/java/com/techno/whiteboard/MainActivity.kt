@@ -1680,13 +1680,13 @@ class MainActivity : AppCompatActivity() {
         val zoneName = "Zone ${zoneIdx + 1}"
 
         val browser = FloatingBrowserView(this)
-        browser.setTargetZone(zoneName)
+        browser.setTargetZone(zoneName, zoneIdx)
 
         val dm = resources.displayMetrics
         val screenW = dm.widthPixels
         val screenH = dm.heightPixels
 
-        // Dynamic positioning so multiple browsers for each split screen don't overlap!
+        // Dynamic positioning so multiple browsers for each split screen stay strictly inside their zone!
         if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
             val offset = (activeBrowsers.size * 20 * dm.density).toInt()
 
@@ -1719,43 +1719,39 @@ class MainActivity : AppCompatActivity() {
             browser.x = (startX + offset).coerceAtMost(bounds.maxX)
             browser.y = (startY + offset).coerceIn(bounds.minY, bounds.maxY)
         } else {
-            val browserW = when (splitBoardContainer.splitMode) {
-                SplitMode.SPLIT_4 -> (screenW * 0.26f).toInt()
-                SplitMode.SPLIT_3 -> (screenW * 0.28f).toInt()
-                else -> (screenW * 0.32f).toInt()
+            val zoneBounds = splitBoardContainer.getZoneBounds(zoneIdx)
+            val visibleCount = splitBoardContainer.getVisibleZoneCount().coerceAtLeast(1)
+            val zoneAvailW = if (zoneBounds.width() > 0f && zoneBounds.width() < screenW) {
+                zoneBounds.width()
+            } else {
+                screenW.toFloat() / visibleCount
             }
-            val browserH = (screenH * 0.84f).toInt()
+            val rawW = when (splitBoardContainer.splitMode) {
+                SplitMode.SPLIT_4 -> (screenW * 0.23f).toInt()
+                SplitMode.SPLIT_3 -> (screenW * 0.29f).toInt()
+                else -> (screenW * 0.34f).toInt()
+            }
+            val minZoneW = (140 * dm.density).toInt()
+            val maxZoneW = (zoneAvailW - 10f * dm.density).toInt().coerceAtLeast(minZoneW)
+            val browserW = rawW.coerceIn(minZoneW, maxZoneW)
+            val rawH = (screenH * 0.80f).toInt()
+            val maxZoneH = (zoneBounds.height() - 16f * dm.density).toInt().coerceAtLeast((180 * dm.density).toInt())
+            val browserH = rawH.coerceIn((180 * dm.density).toInt(), maxZoneH)
             browser.setCustomDimensions(browserW, browserH)
 
             flFloatingBrowserContainer.addView(browser)
 
-            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(browser, browserW.toFloat(), browserH.toFloat())
-
-            when (zoneIdx) {
-                0 -> {
-                    browser.x = bounds.minX
-                    browser.y = (screenH * 0.12f).coerceIn(bounds.minY, bounds.maxY)
-                }
-                1 -> {
-                    val targetX = if (splitBoardContainer.splitMode == SplitMode.SPLIT_4) screenW * 0.26f else screenW * 0.50f
-                    browser.x = targetX.coerceIn(bounds.minX, bounds.maxX)
-                    browser.y = (screenH * 0.12f).coerceIn(bounds.minY, bounds.maxY)
-                }
-                2 -> {
-                    val targetX = if (splitBoardContainer.splitMode == SplitMode.SPLIT_4) screenW * 0.50f else screenW * 0.58f
-                    browser.x = targetX.coerceIn(bounds.minX, bounds.maxX)
-                    browser.y = (screenH * 0.14f).coerceIn(bounds.minY, bounds.maxY)
-                }
-                3 -> {
-                    browser.x = (screenW * 0.63f).coerceIn(bounds.minX, bounds.maxX)
-                    browser.y = (screenH * 0.14f).coerceIn(bounds.minY, bounds.maxY)
-                }
-                else -> {
-                    val offset = (activeBrowsers.size * 25 * dm.density).toInt()
-                    browser.x = ((screenW * 0.1f) + offset).coerceIn(bounds.minX, bounds.maxX)
-                    browser.y = ((screenH * 0.14f) + offset).coerceIn(bounds.minY, bounds.maxY)
-                }
-            }
+            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+                browser,
+                browserW.toFloat(),
+                browserH.toFloat(),
+                restrictToZoneIndex = zoneIdx
+            )
+            val sameZoneCount = activeBrowsers.count { it.getResolvedZoneIndex(-1) == zoneIdx }
+            val offset = sameZoneCount * 14f * dm.density
+            val centeredX = zoneBounds.left + (zoneAvailW - browserW) / 2f + offset
+            browser.x = centeredX.coerceIn(bounds.minX, bounds.maxX)
+            browser.y = (bounds.minY + offset).coerceIn(bounds.minY, bounds.maxY)
         }
 
         // Configure Maximize Bounds: Covers full canvas avoiding toolbars in single-screen,
@@ -1800,7 +1796,8 @@ class MainActivity : AppCompatActivity() {
 
                 android.graphics.RectF(left, top, right, bottom)
             } else {
-                val zoneBounds = splitBoardContainer.getZoneBounds(zoneIdx)
+                val resolvedZone = browser.getResolvedZoneIndex(zoneIdx).coerceIn(0, (splitBoardContainer.getVisibleZoneCount() - 1).coerceAtLeast(0))
+                val zoneBounds = splitBoardContainer.getZoneBounds(resolvedZone)
                 val splitToolbar = findViewById<View>(R.id.llSplitTopToolbar)
                 val bottomToolbar = findViewById<View>(R.id.llUnifiedBottomToolbar)
 
@@ -2103,13 +2100,35 @@ class MainActivity : AppCompatActivity() {
             activeScoreboardView!!.updateScoresDisplay()
         }
 
-        // Adjust floating browsers so they don't get covered by toolbars when split mode changes
-        for (b in activeBrowsers) {
-            val curW = (if (b.width > 0) b.width else (280 * resources.displayMetrics.density).toInt()).toFloat()
-            val curH = (if (b.height > 0) b.height else (360 * resources.displayMetrics.density).toInt()).toFloat()
-            val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(b, curW, curH)
-            b.x = b.x.coerceIn(bounds.minX, bounds.maxX)
-            b.y = b.y.coerceIn(bounds.minY, bounds.maxY)
+        // Re-clamp floating browsers strictly within their assigned zone bounds after layout updates
+        splitBoardContainer.post {
+            val dm = resources.displayMetrics
+            for (b in activeBrowsers) {
+                if (mode == SplitMode.FULL_SCREEN) {
+                    val curW = (if (b.width > 0) b.width else (280 * dm.density).toInt()).toFloat()
+                    val curH = (if (b.height > 0) b.height else (360 * dm.density).toInt()).toFloat()
+                    val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(b, curW, curH)
+                    b.x = b.x.coerceIn(bounds.minX, bounds.maxX)
+                    b.y = b.y.coerceIn(bounds.minY, bounds.maxY)
+                } else {
+                    val zIdx = b.getResolvedZoneIndex(0).coerceIn(0, (splitBoardContainer.getVisibleZoneCount() - 1).coerceAtLeast(0))
+                    val zb = splitBoardContainer.getZoneBounds(zIdx)
+                    val maxW = (zb.width() - 8f * dm.density).toInt().coerceAtLeast((140 * dm.density).toInt())
+                    val maxH = (zb.height() - 12f * dm.density).toInt().coerceAtLeast((180 * dm.density).toInt())
+                    var curW = if (b.width > 0) b.width else (240 * dm.density).toInt()
+                    var curH = if (b.height > 0) b.height else (300 * dm.density).toInt()
+                    if (curW > maxW || curH > maxH) {
+                        curW = curW.coerceAtMost(maxW)
+                        curH = curH.coerceAtMost(maxH)
+                        b.setCustomDimensions(curW, curH)
+                    }
+                    val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+                        b, curW.toFloat(), curH.toFloat(), restrictToZoneIndex = zIdx
+                    )
+                    b.x = b.x.coerceIn(bounds.minX, bounds.maxX)
+                    b.y = b.y.coerceIn(bounds.minY, bounds.maxY)
+                }
+            }
         }
 
         syncUnifiedToolbarState(splitBoardContainer.getActiveCanvas())

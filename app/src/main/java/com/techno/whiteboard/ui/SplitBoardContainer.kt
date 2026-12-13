@@ -454,12 +454,22 @@ class SplitBoardContainer @JvmOverloads constructor(
                 sb.bringToFront()
                 sb.updateZoneDisplay()
                 post {
+                    val zoneBounds = getZoneBounds(i)
+                    val density = resources.displayMetrics.density
+                    val sbW = (if (sb.width > 0) sb.width.toFloat() else (120 * density))
+                    val sbH = (if (sb.height > 0) sb.height.toFloat() else (34 * density))
+                    val safe = FloatingWindowBoundsHelper.computeSafeBounds(
+                        sb,
+                        sbW,
+                        sbH,
+                        restrictToZoneIndex = i
+                    )
                     if (sb.x == 0f && sb.y == 0f) {
-                        val zoneBounds = getZoneBounds(i)
-                        val density = resources.displayMetrics.density
-                        val sbW = if (sb.width > 0) sb.width else (110 * density).toInt()
-                        sb.x = (zoneBounds.left + (zoneBounds.width() - sbW) / 2f).coerceAtLeast(0f)
-                        sb.y = 48f * density
+                        sb.x = (zoneBounds.left + (zoneBounds.width() - sbW) / 2f).coerceIn(safe.minX, safe.maxX)
+                        sb.y = safe.minY
+                    } else {
+                        sb.x = sb.x.coerceIn(safe.minX, safe.maxX)
+                        sb.y = sb.y.coerceIn(safe.minY, safe.maxY)
                     }
                 }
             } else {
@@ -492,6 +502,7 @@ class SplitBoardContainer @JvmOverloads constructor(
         updateZoneBorderStyles()
         updateToolbarsVisibility()
         setPerZoneScoreboardsVisible(ScoreboardManager.mode == ScoreboardMode.SEPARATE)
+        clampVisibleZoneScoreboards()
         onActiveZoneChanged?.invoke(activeZoneIndex, getActiveCanvas())
         requestLayout()
     }
@@ -530,6 +541,29 @@ class SplitBoardContainer @JvmOverloads constructor(
             }
         }
         onToolbarModeChanged?.invoke(showSeparateToolbars)
+        clampVisibleZoneScoreboards()
+    }
+
+    fun clampVisibleZoneScoreboards() {
+        if (splitMode == SplitMode.FULL_SCREEN) return
+        val count = getVisibleZoneCount()
+        post {
+            val density = resources.displayMetrics.density
+            for (i in 0 until count) {
+                val sb = zoneContainers[i].scoreboard
+                if (sb.visibility != VISIBLE) continue
+                val sbW = (if (sb.width > 0) sb.width.toFloat() else (120 * density))
+                val sbH = (if (sb.height > 0) sb.height.toFloat() else (34 * density))
+                val safe = FloatingWindowBoundsHelper.computeSafeBounds(
+                    sb,
+                    sbW,
+                    sbH,
+                    restrictToZoneIndex = i
+                )
+                sb.x = sb.x.coerceIn(safe.minX, safe.maxX)
+                sb.y = sb.y.coerceIn(safe.minY, safe.maxY)
+            }
+        }
     }
 
     private val zoneAccentColors = intArrayOf(

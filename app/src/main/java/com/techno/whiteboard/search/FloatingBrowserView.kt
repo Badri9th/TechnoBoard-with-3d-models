@@ -98,6 +98,36 @@ class FloatingBrowserView @JvmOverloads constructor(
     private var isDesktopMode: Boolean = false
     private var defaultUserAgent: String? = null
     private var targetZoneLabel: String = ""
+    var targetZoneIndex: Int = -1
+        private set
+
+    fun getResolvedZoneIndex(fallback: Int = 0): Int {
+        if (targetZoneIndex >= 0) return targetZoneIndex
+        return targetZoneLabel.removePrefix("Zone ").trim().toIntOrNull()?.minus(1)
+            ?.takeIf { it >= 0 } ?: fallback
+    }
+
+    private fun resolveZoneIndexForBounds(): Int? {
+        if (targetZoneIndex >= 0) return targetZoneIndex
+        return targetZoneLabel.removePrefix("Zone ").trim().toIntOrNull()?.minus(1)
+            ?.takeIf { it >= 0 }
+    }
+
+    private fun getZoneInnerMaxWidthPx(screenW: Int): Int {
+        val zIdx = resolveZoneIndexForBounds() ?: return (screenW * 0.90f).toInt()
+        val sb = rootView?.findViewById<com.techno.whiteboard.ui.SplitBoardContainer>(R.id.splitBoardContainer)
+        if (sb != null && sb.splitMode != com.techno.whiteboard.model.SplitMode.FULL_SCREEN) {
+            val pad = (8f * resources.displayMetrics.density).toInt()
+            val minAllowed = (140 * resources.displayMetrics.density).toInt()
+            val zb = sb.getZoneBounds(zIdx)
+            if (zb.width() > 0f && zb.width() < screenW) {
+                return (zb.width().toInt() - pad).coerceAtLeast(minAllowed)
+            }
+            val count = sb.getVisibleZoneCount().coerceAtLeast(1)
+            return ((screenW / count) - pad).coerceAtLeast(minAllowed)
+        }
+        return (screenW * 0.90f).toInt()
+    }
 
     // Resize mode state
     private var isResizeModeActive: Boolean = false
@@ -177,12 +207,13 @@ class FloatingBrowserView @JvmOverloads constructor(
         val screenW = dm.widthPixels
         val screenH = dm.heightPixels
 
-        val maxAvailableW = if (isMaximized) screenW else (screenW * 0.90f).toInt()
+        val zoneCapW = getZoneInnerMaxWidthPx(screenW)
+        val maxAvailableW = if (isMaximized) zoneCapW else minOf((screenW * 0.90f).toInt(), zoneCapW)
         val bottomToolbar = rootView?.findViewById<View>(R.id.llUnifiedBottomToolbar)
         val tbBottomTop = if (bottomToolbar != null && bottomToolbar.y > 0) bottomToolbar.y else (screenH - 72f * dm.density)
         val maxAvailableH = if (isMaximized) screenH else (tbBottomTop - 12f * dm.density).toInt().coerceAtLeast((220 * dm.density).toInt())
 
-        val minAllowedW = (220 * dm.density).toInt()
+        val minAllowedW = minOf((220 * dm.density).toInt(), maxAvailableW)
         val minAllowedH = (180 * dm.density).toInt()
 
         // Initialize default size if not yet set (increased height stopping cleanly above bottom toolbar)
@@ -944,7 +975,9 @@ class FloatingBrowserView @JvmOverloads constructor(
                 MotionEvent.ACTION_MOVE -> {
                     val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
                     val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
-                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this, curW, curH)
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
                     x = (event.rawX + dragStartX).coerceIn(bounds.minX, bounds.maxX)
                     y = (event.rawY + dragStartY).coerceIn(bounds.minY, bounds.maxY)
                     true
@@ -976,14 +1009,17 @@ class FloatingBrowserView @JvmOverloads constructor(
                     val deltaX = event.rawX - resizeTouchStartX
                     val deltaY = event.rawY - resizeTouchStartY
                     val dm = resources.displayMetrics
-                    val minW = (280 * dm.density).toInt()
+                    val zoneCapW = getZoneInnerMaxWidthPx(dm.widthPixels)
+                    val minW = minOf((280 * dm.density).toInt(), (zoneCapW * 0.75f).toInt().coerceAtLeast((140 * dm.density).toInt()))
                     val minH = (200 * dm.density).toInt()
 
                     val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
                     val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
-                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this, curW, curH)
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
 
-                    val maxW = (bounds.maxX + curW - x).toInt().coerceAtLeast(minW)
+                    val maxW = (bounds.maxX + curW - x).toInt().coerceIn(minW, zoneCapW)
                     val maxH = (bounds.maxY + curH - y).toInt().coerceAtLeast(minH)
 
                     windowWidth = (resizeInitialW + deltaX.toInt()).coerceIn(minW, maxW)
@@ -1014,7 +1050,9 @@ class FloatingBrowserView @JvmOverloads constructor(
                     val minH = (200 * dm.density).toInt()
                     val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
                     val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
-                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this, curW, curH)
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
                     val maxH = (bounds.maxY + curH - y).toInt().coerceAtLeast(minH)
 
                     windowHeight = (resizeInitialH + deltaY.toInt()).coerceIn(minH, maxH)
@@ -1041,11 +1079,14 @@ class FloatingBrowserView @JvmOverloads constructor(
                 MotionEvent.ACTION_MOVE -> {
                     val deltaX = event.rawX - resizeTouchStartX
                     val dm = resources.displayMetrics
-                    val minW = (280 * dm.density).toInt()
+                    val zoneCapW = getZoneInnerMaxWidthPx(dm.widthPixels)
+                    val minW = minOf((280 * dm.density).toInt(), (zoneCapW * 0.75f).toInt().coerceAtLeast((140 * dm.density).toInt()))
                     val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
                     val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
-                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this, curW, curH)
-                    val maxW = (bounds.maxX + curW - x).toInt().coerceAtLeast(minW)
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
+                    val maxW = (bounds.maxX + curW - x).toInt().coerceIn(minW, zoneCapW)
 
                     windowWidth = (resizeInitialW + deltaX.toInt()).coerceIn(minW, maxW)
                     requestLayout()
@@ -1073,12 +1114,16 @@ class FloatingBrowserView @JvmOverloads constructor(
                 MotionEvent.ACTION_MOVE -> {
                     val deltaX = event.rawX - resizeTouchStartX
                     val dm = resources.displayMetrics
-                    val minW = (280 * dm.density).toInt()
+                    val zoneCapW = getZoneInnerMaxWidthPx(dm.widthPixels)
+                    val minW = minOf((280 * dm.density).toInt(), (zoneCapW * 0.75f).toInt().coerceAtLeast((140 * dm.density).toInt()))
                     val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
                     val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
-                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this, curW, curH)
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
 
-                    val proposedW = (resizeInitialW - deltaX.toInt()).coerceIn(minW, (midLeftInitialX + resizeInitialW - bounds.minX).toInt())
+                    val maxProposedW = minOf(zoneCapW, (midLeftInitialX + resizeInitialW - bounds.minX).toInt()).coerceAtLeast(minW)
+                    val proposedW = (resizeInitialW - deltaX.toInt()).coerceIn(minW, maxProposedW)
                     val newX = (midLeftInitialX + (resizeInitialW - proposedW)).coerceIn(bounds.minX, bounds.maxX)
 
                     windowWidth = proposedW
@@ -1362,8 +1407,13 @@ class FloatingBrowserView @JvmOverloads constructor(
         btnHeaderCancelCrop.visibility = GONE
     }
 
-    fun setTargetZone(label: String) {
+    fun setTargetZone(label: String, zoneIndex: Int = -1) {
         targetZoneLabel = label
+        targetZoneIndex = if (zoneIndex >= 0) {
+            zoneIndex
+        } else {
+            label.removePrefix("Zone ").trim().toIntOrNull()?.minus(1) ?: -1
+        }
         tvBrowserTitle.text = if (isIncognito) "Private Browser" else "Browser"
     }
 
