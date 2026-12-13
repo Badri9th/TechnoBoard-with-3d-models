@@ -1469,6 +1469,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                     toolType = ToolType.SHAPE,
                     penStyle = toolState.penStyle,
                     shapeType = toolState.shapeType,
+                    customShapeId = toolState.customShapeId,
                     startPoint = DrawingPoint(worldPt.x, worldPt.y),
                     endPoint = DrawingPoint(worldPt.x, worldPt.y),
                     isFilled = toolState.shapeFilled,

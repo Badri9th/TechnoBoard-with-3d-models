@@ -327,4 +327,40 @@ class ShapeRecognizerTest {
         curvedPts.add(DrawingPoint(295f, 215f))
         assertEquals(ShapeType.CURVED_ARROW, ShapeRecognizer.recognize(curvedPts, 1.0f)?.shapeType)
     }
+
+    @Test
+    fun customCatalogShapesRenderDistinctPathsFromFallback() {
+        val sp = DrawingPoint(100f, 100f)
+        val ep = DrawingPoint(300f, 300f)
+
+        val circleStroke = DrawingStroke(
+            toolType = ToolType.SHAPE,
+            shapeType = ShapeType.CIRCLE,
+            customShapeId = null,
+            startPoint = sp,
+            endPoint = ep
+        )
+        val circleLen = android.graphics.PathMeasure(circleStroke.getPath(), false).length
+
+        val customIds = listOf("LEAF", "CLOUD", "STAR_8", "ELBOW_CONNECTOR", "VENN_2", "INTEGRAL_SIGN")
+        for (cid in customIds) {
+            val stroke = DrawingStroke(
+                toolType = ToolType.SHAPE,
+                shapeType = ShapeType.CIRCLE,
+                customShapeId = cid,
+                startPoint = sp,
+                endPoint = ep
+            )
+            val path = stroke.getPath()
+            assertTrue("Custom shape $cid should produce non-empty path", !path.isEmpty)
+            val pm = android.graphics.PathMeasure(path, false)
+            assertTrue("Custom shape $cid should have positive contour length", pm.length > 10f)
+            if (cid == "LEAF") {
+                assertTrue(
+                    "LEAF path length (${pm.length}) should differ from fallback CIRCLE ($circleLen)",
+                    kotlin.math.abs(pm.length - circleLen) > 10f
+                )
+            }
+        }
+    }
 }

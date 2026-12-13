@@ -4700,7 +4700,11 @@ class MainActivity : AppCompatActivity() {
 
         var activeCategory = com.techno.whiteboard.shapes.ShapeCategory.FREQUENT
         var selectedItemId = com.techno.whiteboard.shapes.ShapeCatalog.allShapes
-            .firstOrNull { it.shapeType == targetCanvas.toolState.shapeType }?.id
+            .firstOrNull {
+                val cid = targetCanvas.toolState.customShapeId
+                if (cid != null) it.customShapeId == cid
+                else (it.customShapeId == null && it.shapeType == targetCanvas.toolState.shapeType)
+            }?.id
             ?: targetCanvas.toolState.shapeType.name
 
         lateinit var shapeAdapter: com.techno.whiteboard.shapes.ShapePickerAdapter
@@ -4723,6 +4727,7 @@ class MainActivity : AppCompatActivity() {
             selectedItemId = item.id
             com.techno.whiteboard.shapes.ShapeCatalog.recordShapeUsed(this, item.id)
             targetCanvas.toolState.shapeType = item.shapeType
+            targetCanvas.toolState.customShapeId = item.customShapeId
             targetCanvas.toolState.toolType = ToolType.SHAPE
             syncUnifiedToolbarState(targetCanvas)
             splitBoardContainer.updateAllZoneToolbarStates()

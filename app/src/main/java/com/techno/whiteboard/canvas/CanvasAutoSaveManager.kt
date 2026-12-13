@@ -57,6 +57,7 @@ object CanvasAutoSaveManager {
                         put("toolType", st.toolType.name)
                         put("penStyle", st.penStyle.name)
                         put("shapeType", st.shapeType.name)
+                        if (st.customShapeId != null) put("customShapeId", st.customShapeId)
                         put("isFilled", st.isFilled)
                         put("fillColor", st.fillColor)
                         st.startPoint?.let { sp ->
@@ -176,6 +177,7 @@ object CanvasAutoSaveManager {
                             toolType = runCatching { ToolType.valueOf(sObj.optString("toolType")) }.getOrDefault(ToolType.PEN),
                             penStyle = runCatching { PenStyle.valueOf(sObj.optString("penStyle")) }.getOrDefault(PenStyle.NORMAL),
                             shapeType = runCatching { ShapeType.valueOf(sObj.optString("shapeType")) }.getOrDefault(ShapeType.NONE),
+                            customShapeId = sObj.optString("customShapeId", "").takeIf { it.isNotEmpty() },
                             isFilled = sObj.optBoolean("isFilled", false),
                             fillColor = sObj.optInt("fillColor", 0)
                         )

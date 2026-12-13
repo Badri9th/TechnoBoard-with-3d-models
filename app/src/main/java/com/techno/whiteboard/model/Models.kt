@@ -114,6 +114,7 @@ data class DrawingStroke(
     var toolType: ToolType = ToolType.PEN,
     var penStyle: PenStyle = PenStyle.NORMAL,
     var shapeType: ShapeType = ShapeType.NONE,
+    var customShapeId: String? = null,
     var startPoint: DrawingPoint? = null,
     var endPoint: DrawingPoint? = null,
     var isFilled: Boolean = false,
@@ -139,10 +140,13 @@ data class DrawingStroke(
 
         val path = Path()
         if (toolType == ToolType.SHAPE && startPoint != null && endPoint != null) {
-            if (penStyle == PenStyle.WAVY && shapeType == ShapeType.LINE) {
+            if (penStyle == PenStyle.WAVY && shapeType == ShapeType.LINE && customShapeId == null) {
                 buildWavyStrokePath(path, listOf(startPoint!!, endPoint!!))
             } else {
-                buildShapePath(path, startPoint!!, endPoint!!, shapeType)
+                val cid = customShapeId
+                if (cid == null || !com.techno.whiteboard.shapes.CustomShapePathBuilder.buildCustomShapePath(path, startPoint!!, endPoint!!, cid)) {
+                    buildShapePath(path, startPoint!!, endPoint!!, shapeType)
+                }
             }
         } else if (points.isNotEmpty()) {
             if (penStyle == PenStyle.WAVY) {
@@ -704,6 +708,7 @@ data class DrawingStroke(
             toolType = toolType,
             penStyle = penStyle,
             shapeType = shapeType,
+            customShapeId = customShapeId,
             startPoint = newStart,
             endPoint = newEnd,
             isFilled = isFilled,
@@ -726,6 +731,7 @@ data class DrawingStroke(
         toolType = other.toolType
         penStyle = other.penStyle
         shapeType = other.shapeType
+        customShapeId = other.customShapeId
         isFilled = other.isFilled
         fillColor = other.fillColor
         curveSign = other.curveSign
@@ -1458,6 +1464,7 @@ data class UserToolState(
     var laserColor: Int = Color.parseColor("#EF4444"),
     var laserWidth: Float = 14f,
     var shapeType: ShapeType = ShapeType.NONE,
+    var customShapeId: String? = null,
     var shapeFilled: Boolean = false,
     var shapeFillColor: Int = Color.TRANSPARENT,
     var eraserRadius: Float = 35f,
