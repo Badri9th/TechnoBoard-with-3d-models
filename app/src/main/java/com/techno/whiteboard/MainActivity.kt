@@ -349,7 +349,7 @@ class MainActivity : AppCompatActivity() {
         }
         val formatted = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
             .format(java.util.Date())
-        tvDate.text = formatted
+        tvDate.text = "Date: $formatted"
         tvDate.visibility = View.VISIBLE
         val scale = computeZoomUiScale()
         tvDate.post {
