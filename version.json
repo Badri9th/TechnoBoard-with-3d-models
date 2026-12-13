@@ -1,6 +1,6 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-release.apk",
-  "releaseNotes": "Initial release with Stylus Gestures (Circle-to-Select, Scribble-to-Erase, Smooth Ink), Draw-and-Hold Shape Recognition, Offline ML Kit Handwriting-to-Text, 3D Model Viewer, Floating Browser, and Split-Screen Smartboard Zones."
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk",
+  "releaseNotes": "• 200+ Geometric Shapes Catalog: Frequently Used tab plus 50+ shapes each in 2D, Lines, 3D, and Math with accurate canvas geometry.\n• Document & PDF Import: Import PDF, DOCX, XLSX, and PPTX with page selection, 1/2-page view, direct page jump, and zoom-preserving navigation.\n• Online Assets & Excalidraw: Right-side SVG Repo icon search and Excalidraw diagram browser with Recent pack history.\n• Smart Stylus & Handwriting: Layout-preserving Handwriting-to-Text, offline model download progress bar, Circle-to-Select (with rectangle rejection), Scribble-to-Erase, and 100-shape Draw-and-Hold recognition.\n• Floating Browser & Split-Screen: Desktop mode toggle, custom scale input, zoom controls, draggable Split-Screen toolbar, top-right Date display, and automatic canvas state persistence."
 }

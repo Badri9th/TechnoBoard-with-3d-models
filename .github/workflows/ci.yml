@@ -6,7 +6,6 @@ on:
     paths-ignore:
       - '**.md'
       - 'LICENSE'
-      - 'version.json'
   pull_request:
     branches: [ main ]
 
@@ -55,6 +54,30 @@ jobs:
           name: TechnoBoard-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Extract version metadata
+        id: meta
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          gradle_txt = open("app/build.gradle.kts").read()
+          vc = re.search(r"versionCode\s*=\s*(?:overrideVersionCode\s*\?:\s*)?(\d+)", gradle_txt)
+          vn = re.search(r'versionName\s*=\s*(?:overrideVersionName\s*\?:\s*)?"([^"]+)"', gradle_txt)
+          ver_code = vc.group(1) if vc else "1"
+          ver_name = vn.group(1) if vn else "1.0.0"
+          notes = ""
+          if os.path.exists("version.json"):
+              data = json.load(open("version.json", encoding="utf-8"))
+              notes = data.get("releaseNotes", "")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version_code={ver_code}\n")
+              out.write(f"version_name={ver_name}\n")
+              out.write("release_notes<<EOF\n")
+              out.write(notes + "\n")
+              out.write("EOF\n")
+          PY
+
       - name: Prepare Release APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: cp app/build/outputs/apk/debug/app-debug.apk TechnoBoard-latest.apk
@@ -64,10 +87,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: TechnoBoard Latest Build
+          name: TechnoBoard v${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})
           prerelease: false
           make_latest: "true"
           body: |
-            Automated build from `main` (${{ github.sha }}).
+            ## What's New in v${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})
+
+            ${{ steps.meta.outputs.release_notes }}
+
+            ---
+            **Build:** `${{ github.sha }}`
             Download `TechnoBoard-latest.apk` below to install on Android / Smartboard.
           files: TechnoBoard-latest.apk
