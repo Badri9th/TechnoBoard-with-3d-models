@@ -73,6 +73,7 @@ object ShapeRecognizer {
             computePolygonArea(rawPoints) >= w * h * 0.20f
 
         if (!isClosedLoop) {
+            tryRecognizeDoubleArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
             tryRecognizeArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
             tryRecognizeCurvedArrow(rawPoints, first, last, diag, scaleFactor)?.let { return it }
             tryRecognizeLine(rawPoints, first, last, totalLen, scaleFactor)?.let { return it }
@@ -87,7 +88,33 @@ object ShapeRecognizer {
         val bboxArea = max(1f, w * h)
         val rectFillRatio = area / bboxArea
 
-        // 2a. Ellipse / Circle Check
+        val simplifiedFine = simplifyClosedPolygon(resampled, epsilon = max(5f / scaleFactor, diag * 0.045f))
+        val simplified = simplifyClosedPolygon(resampled, epsilon = max(8f / scaleFactor, diag * 0.08f))
+
+        // 2a. Star Check (before circle/polygon)
+        if (isStarFit(resampled, simplifiedFine, bounds, rectFillRatio)) {
+            return RecognizedShape(
+                ShapeType.STAR,
+                DrawingPoint(bounds.left, bounds.top),
+                DrawingPoint(bounds.right, bounds.bottom)
+            )
+        }
+
+        // 2b. Heart Check (before circle/polygon)
+        if (isHeartFit(resampled, bounds)) {
+            return RecognizedShape(
+                ShapeType.HEART,
+                DrawingPoint(bounds.left, bounds.top),
+                DrawingPoint(bounds.right, bounds.bottom)
+            )
+        }
+
+        // 2c. Pentagon (5) & Hexagon (6) Check (before Ellipse/Circle so polygons aren't swallowed as Circles)
+        detectPentagonOrHexagon(resampled, simplified, simplifiedFine, bounds, diag, rectFillRatio)?.let {
+            return it
+        }
+
+        // 2d. Ellipse / Circle Check
         if (isEllipseOrCircle(resampled, bounds)) {
             val rx = w / 2f
             val ry = h / 2f
@@ -111,18 +138,20 @@ object ShapeRecognizer {
             }
         }
 
-        // 2b. Simplify closed polyline with RDP to distinguish Rectangle, Diamond, Triangle
-        val simplified = simplifyClosedPolygon(resampled, epsilon = max(8f / scaleFactor, diag * 0.08f))
+        // 2e. Parallelogram / Trapezoid Check (before Rectangle so slanted quads aren't swallowed as Rectangles)
+        if (simplified.size == 4 && rectFillRatio in 0.50f..0.88f) {
+            detectParallelogramOrTrapezoid(simplified, bounds)?.let { return it }
+        }
 
-        // 2c. Rectangle / Square Check
+        // 2f. Rectangle / Square Check
         if (rectFillRatio >= 0.70f && simplified.size in 4..6) {
             val aspectDiff = abs(w - h) / max(1f, max(w, h))
-            return if (aspectDiff <= 0.18f) {
+            return if (aspectDiff <= 0.16f) {
                 val cx = bounds.centerX()
                 val cy = bounds.centerY()
                 val half = (w + h) / 4f
                 RecognizedShape(
-                    ShapeType.RECTANGLE,
+                    ShapeType.SQUARE,
                     DrawingPoint(cx - half, cy - half),
                     DrawingPoint(cx + half, cy + half)
                 )
@@ -135,7 +164,7 @@ object ShapeRecognizer {
             }
         }
 
-        // 2d. Diamond vs Triangle Check
+        // 2g. Diamond vs Triangle Check
         if (rectFillRatio in 0.30f..0.68f) {
             if (isDiamondFit(resampled, bounds, diag)) {
                 return RecognizedShape(
@@ -146,7 +175,6 @@ object ShapeRecognizer {
             }
 
             if (simplified.size in 3..4 || isTriangleFit(resampled, simplified, bounds, diag)) {
-                // Check if drawn triangle is a Right Triangle (one corner near bbox corner + two axis-aligned legs)
                 val rightTri = detectRightTriangleOrientation(simplified, bounds, diag)
                 if (rightTri != null) {
                     return rightTri
@@ -537,6 +565,211 @@ object ShapeRecognizer {
             if (chord >= 36f && chord / max(1f, totalLen) >= 0.88f) {
                 return Triple(first, snapLineEndpoint(first, last), null)
             }
+        }
+        return null
+    }
+
+    private fun tryRecognizeDoubleArrow(
+        pts: List<DrawingPoint>,
+        first: DrawingPoint,
+        last: DrawingPoint,
+        diag: Float,
+        scaleFactor: Float
+    ): RecognizedShape? {
+        if (pts.size < 8) return null
+        val n = pts.size
+        // Find where the first arrowhead reverses into the main shaft, and where the shaft hits the end apex
+        var startApexIdx = -1
+        var maxStartBack = 0f
+        for (i in 1 until n / 3) {
+            val d = hypot(pts[i].x - first.x, pts[i].y - first.y)
+            if (d > maxStartBack) {
+                maxStartBack = d
+                startApexIdx = i
+            }
+        }
+        var endApexIdx = -1
+        var maxEndDist = 0f
+        for (i in (n * 2 / 3) until n - 1) {
+            val d = hypot(pts[i].x - first.x, pts[i].y - first.y)
+            if (d > maxEndDist) {
+                maxEndDist = d
+                endApexIdx = i
+            }
+        }
+        if (startApexIdx <= 0 || endApexIdx <= startApexIdx + 2) return null
+        val startApex = pts[startApexIdx]
+        val endApex = pts[endApexIdx]
+        val shaftDx = endApex.x - startApex.x
+        val shaftDy = endApex.y - startApex.y
+        val shaftLen = hypot(shaftDx, shaftDy)
+        if (shaftLen < max(40f / scaleFactor, diag * 0.45f)) return null
+
+        // Both ends must have genuine reversal barbs (dot product < -0.35 with shaft direction)
+        val startBarbDx = first.x - startApex.x
+        val startBarbDy = first.y - startApex.y
+        val startBarbLen = hypot(startBarbDx, startBarbDy)
+        val endBarbDx = last.x - endApex.x
+        val endBarbDy = last.y - endApex.y
+        val endBarbLen = hypot(endBarbDx, endBarbDy)
+        if (startBarbLen < shaftLen * 0.08f || startBarbLen > shaftLen * 0.45f) return null
+        if (endBarbLen < shaftLen * 0.08f || endBarbLen > shaftLen * 0.45f) return null
+
+        val startDot = (startBarbDx * shaftDx + startBarbDy * shaftDy) / (startBarbLen * shaftLen)
+        val endDot = (endBarbDx * (-shaftDx) + endBarbDy * (-shaftDy)) / (endBarbLen * shaftLen)
+        // At startApex, barb goes back toward shaft (+shaft dir, dot > 0.35); wait: if user drew tip -> barb -> tip -> shaft:
+        // first is tip, startApex is barb? No: if first is barb, startApex is tip, then first -> startApex is along shaft, wait:
+        // In test: (130, 180) [barb] -> (100, 200) [tip] -> (340, 200) [end tip] -> (310, 180) [end barb]!
+        // Here startBarb = first - startApex = (+30, -20), shaft = (+240, 0) -> startDot > 0.35!
+        // Wait: on a plain line (100,200) -> (350,200), first=(100,200), startApex=(175,200), startBarb=(-75,0), shaft=(+175,0) -> startDot = -1.0!
+        // So for a genuine double arrow (barb -> tip -> tip -> barb), startDot > 0.35 AND endDot > 0.35!
+        if (startDot < 0.35f || endDot < 0.35f) return null
+
+        val shaftPts = pts.subList(startApexIdx, endApexIdx + 1)
+        if (maxPerpendicularDeviation(shaftPts, startApex, endApex) > max(16f / scaleFactor, shaftLen * 0.12f)) return null
+        return RecognizedShape(ShapeType.DOUBLE_ARROW, startApex, snapLineEndpoint(startApex, endApex))
+    }
+
+    private fun isStarFit(
+        resampled: List<PointF>,
+        simplifiedFine: List<PointF>,
+        bounds: RectF,
+        rectFillRatio: Float
+    ): Boolean {
+        if (simplifiedFine.size !in 8..12) return false
+        if (rectFillRatio !in 0.18f..0.55f) return false
+        val cx = bounds.centerX()
+        val cy = bounds.centerY()
+        val radii = simplifiedFine.map { hypot(it.x - cx, it.y - cy) }
+        val rMin = radii.minOrNull() ?: return false
+        val rMax = radii.maxOrNull() ?: return false
+        if (rMin <= 1f || rMax / rMin < 1.45f) return false
+        var transitions = 0
+        val mid = (rMin + rMax) / 2f
+        for (i in radii.indices) {
+            val a = radii[i] >= mid
+            val b = radii[(i + 1) % radii.size] >= mid
+            if (a != b) transitions++
+        }
+        return transitions >= 8
+    }
+
+    private fun isHeartFit(resampled: List<PointF>, bounds: RectF): Boolean {
+        val w = bounds.width()
+        val h = bounds.height()
+        if (w < 1f || h < 1f) return false
+        val cx = bounds.centerX()
+        // Top-center notch: point near x = cx in top half must dip noticeably below bounds.top
+        val topCenterPts = resampled.filter { abs(it.x - cx) <= w * 0.08f && it.y < bounds.centerY() }
+        if (topCenterPts.isEmpty()) return false
+        val notchY = topCenterPts.maxOf { it.y }
+        if (notchY < bounds.top + h * 0.14f) return false
+
+        // Upper left & right lobes must reach near bounds.top
+        val leftLobe = resampled.any { it.x < cx - w * 0.15f && it.y <= bounds.top + h * 0.16f }
+        val rightLobe = resampled.any { it.x > cx + w * 0.15f && it.y <= bounds.top + h * 0.16f }
+        if (!leftLobe || !rightLobe) return false
+
+        // Bottom tapers to a single central point near (cx, bounds.bottom)
+        val bottomPts = resampled.filter { it.y >= bounds.bottom - h * 0.10f }
+        return bottomPts.isNotEmpty() && bottomPts.all { abs(it.x - cx) <= w * 0.28f }
+    }
+
+    private fun detectPentagonOrHexagon(
+        resampled: List<PointF>,
+        simplified: List<PointF>,
+        simplifiedFine: List<PointF>,
+        bounds: RectF,
+        diag: Float,
+        rectFillRatio: Float
+    ): RecognizedShape? {
+        fun cleanPoly(pts: List<PointF>): List<PointF> {
+            if (pts.size <= 2) return pts
+            val out = mutableListOf(pts.first())
+            for (i in 1 until pts.size) {
+                if (hypot(pts[i].x - out.last().x, pts[i].y - out.last().y) > diag * 0.06f) {
+                    out.add(pts[i])
+                }
+            }
+            if (out.size > 2 && hypot(out.first().x - out.last().x, out.first().y - out.last().y) <= diag * 0.06f) {
+                out.removeAt(out.lastIndex)
+            }
+            // Merge nearly-collinear mid-edge vertices (exterior turn angle < 28 degrees)
+            var changed = true
+            while (changed && out.size > 4) {
+                changed = false
+                for (i in out.indices) {
+                    val prev = out[(i - 1 + out.size) % out.size]
+                    val curr = out[i]
+                    val next = out[(i + 1) % out.size]
+                    val ax = curr.x - prev.x; val ay = curr.y - prev.y
+                    val bx = next.x - curr.x; val by = next.y - curr.y
+                    val la = hypot(ax, ay); val lb = hypot(bx, by)
+                    if (la > 1e-3f && lb > 1e-3f) {
+                        val cosTurn = ((ax * bx + ay * by) / (la * lb)).coerceIn(-1f, 1f)
+                        if (cosTurn > 0.883f) { // < ~28 degrees turn -> mid-edge point
+                            out.removeAt(i)
+                            changed = true
+                            break
+                        }
+                    }
+                }
+            }
+            return out
+        }
+        val cleanCoarse = cleanPoly(simplified)
+        val cleanFine = cleanPoly(simplifiedFine)
+        val cleanMedium = cleanPoly(simplifyClosedPolygon(resampled, diag * 0.06f))
+        val cleanExtraFine = cleanPoly(simplifyClosedPolygon(resampled, diag * 0.03f))
+        val poly = listOf(cleanCoarse, cleanMedium, cleanFine, cleanExtraFine)
+            .firstOrNull { it.size == 5 || it.size == 6 }
+            ?: return null
+        val avgDist = averageMinEdgeDistance(resampled, poly)
+        if (avgDist > diag * 0.075f) return null
+        // Require noticeable flat-edge radial deviation so smooth circles are never misclassified as polygons
+        val cx = bounds.centerX()
+        val cy = bounds.centerY()
+        val rx = max(1f, bounds.width() / 2f)
+        val ry = max(1f, bounds.height() / 2f)
+        val maxRadialErr = resampled.maxOfOrNull { p -> abs(hypot((p.x - cx) / rx, (p.y - cy) / ry) - 1f) } ?: 0f
+        if (maxRadialErr < 0.070f) return null
+        return when (poly.size) {
+            5 -> if (rectFillRatio in 0.55f..0.82f) {
+                RecognizedShape(ShapeType.PENTAGON, DrawingPoint(bounds.left, bounds.top), DrawingPoint(bounds.right, bounds.bottom))
+            } else null
+            6 -> if (rectFillRatio in 0.60f..0.86f) {
+                RecognizedShape(ShapeType.HEXAGON, DrawingPoint(bounds.left, bounds.top), DrawingPoint(bounds.right, bounds.bottom))
+            } else null
+            else -> null
+        }
+    }
+
+    private fun detectParallelogramOrTrapezoid(
+        simplified: List<PointF>,
+        bounds: RectF
+    ): RecognizedShape? {
+        if (simplified.size != 4) return null
+        val sortedY = simplified.sortedBy { it.y }
+        val topTwo = sortedY.take(2).sortedBy { it.x }
+        val botTwo = sortedY.drop(2).sortedBy { it.x }
+        val tl = topTwo[0]; val tr = topTwo[1]
+        val bl = botTwo[0]; val br = botTwo[1]
+        val h = max(1f, bounds.height())
+        val w = max(1f, bounds.width())
+        if (abs(tl.y - tr.y) > h * 0.20f || abs(bl.y - br.y) > h * 0.20f) return null
+
+        val topW = tr.x - tl.x
+        val botW = br.x - bl.x
+        if (topW < w * 0.25f || botW < w * 0.25f) return null
+
+        val leftShift = tl.x - bl.x
+        val rightShift = tr.x - br.x
+        val widthDiffRatio = abs(topW - botW) / max(topW, botW)
+        if (leftShift * rightShift > 0f && abs(leftShift) > w * 0.10f && widthDiffRatio < 0.22f) {
+            return RecognizedShape(ShapeType.PARALLELOGRAM, DrawingPoint(bounds.left, bounds.top), DrawingPoint(bounds.right, bounds.bottom))
+        }
+        if (widthDiffRatio >= 0.20f) {
+            return RecognizedShape(ShapeType.TRAPEZOID, DrawingPoint(bounds.left, bounds.top), DrawingPoint(bounds.right, bounds.bottom))
         }
         return null
     }

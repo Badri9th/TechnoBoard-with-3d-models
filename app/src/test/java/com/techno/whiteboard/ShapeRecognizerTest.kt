@@ -242,4 +242,89 @@ class ShapeRecognizerTest {
         assertEquals(1, canvas.strokes.size)
         assertEquals(ShapeType.DOUBLE_ARROW, canvas.strokes[0].shapeType)
     }
+
+    private fun tracePolygon(vertices: List<Pair<Float, Float>>, stepsPerEdge: Int = 8): List<DrawingPoint> {
+        val pts = mutableListOf<DrawingPoint>()
+        for (i in 0 until vertices.size - 1) {
+            val (x1, y1) = vertices[i]
+            val (x2, y2) = vertices[i + 1]
+            val startStep = if (i == 0) 0 else 1
+            for (s in startStep..stepsPerEdge) {
+                val t = s / stepsPerEdge.toFloat()
+                pts.add(DrawingPoint(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t))
+            }
+        }
+        return pts
+    }
+
+    @Test
+    fun recognizesAllSupportedShapesIndividually() {
+        // 1. SQUARE
+        val squarePts = tracePolygon(listOf(100f to 100f, 260f to 100f, 260f to 260f, 100f to 260f, 100f to 100f))
+        assertEquals(ShapeType.SQUARE, ShapeRecognizer.recognize(squarePts, 1.0f)?.shapeType)
+
+        // 2. RIGHT_TRIANGLE
+        val rightTriPts = tracePolygon(listOf(100f to 100f, 100f to 280f, 280f to 280f, 100f to 100f))
+        assertEquals(ShapeType.RIGHT_TRIANGLE, ShapeRecognizer.recognize(rightTriPts, 1.0f)?.shapeType)
+
+        // 3. PENTAGON
+        val pentVerts = (0..5).map { i ->
+            val a = -PI / 2.0 + 2.0 * PI * (i % 5) / 5.0
+            (250 + 110 * cos(a)).toFloat() to (250 + 110 * sin(a)).toFloat()
+        }
+        assertEquals(ShapeType.PENTAGON, ShapeRecognizer.recognize(tracePolygon(pentVerts), 1.0f)?.shapeType)
+
+        // 4. HEXAGON
+        val hexVerts = (0..6).map { i ->
+            val a = -PI / 2.0 + 2.0 * PI * (i % 6) / 6.0
+            (250 + 110 * cos(a)).toFloat() to (250 + 110 * sin(a)).toFloat()
+        }
+        val hexPts = tracePolygon(hexVerts)
+        assertEquals(ShapeType.HEXAGON, ShapeRecognizer.recognize(hexPts, 1.0f)?.shapeType)
+
+        // 5. STAR (5-point)
+        val starVerts = (0..10).map { i ->
+            val idx = i % 10
+            val r = if (idx % 2 == 0) 120.0 else 48.0
+            val a = -PI / 2.0 + PI * idx / 5.0
+            (250 + r * cos(a)).toFloat() to (250 + r * sin(a)).toFloat()
+        }
+        assertEquals(ShapeType.STAR, ShapeRecognizer.recognize(tracePolygon(starVerts, stepsPerEdge = 4), 1.0f)?.shapeType)
+
+        // 6. HEART
+        val heartPts = (0..40).map { i ->
+            val t = 2.0 * PI * i / 40.0
+            val hx = 16.0 * sin(t) * sin(t) * sin(t)
+            val hy = -(13.0 * cos(t) - 5.0 * cos(2 * t) - 2.0 * cos(3 * t) - cos(4 * t))
+            DrawingPoint((250 + hx * 7.0).toFloat(), (250 + hy * 7.0).toFloat())
+        }
+        assertEquals(ShapeType.HEART, ShapeRecognizer.recognize(heartPts, 1.0f)?.shapeType)
+
+        // 7. PARALLELOGRAM
+        val paraPts = tracePolygon(listOf(150f to 100f, 350f to 100f, 290f to 240f, 90f to 240f, 150f to 100f))
+        assertEquals(ShapeType.PARALLELOGRAM, ShapeRecognizer.recognize(paraPts, 1.0f)?.shapeType)
+
+        // 8. TRAPEZOID
+        val trapPts = tracePolygon(listOf(160f to 100f, 280f to 100f, 350f to 240f, 90f to 240f, 160f to 100f))
+        assertEquals(ShapeType.TRAPEZOID, ShapeRecognizer.recognize(trapPts, 1.0f)?.shapeType)
+
+        // 9. DOUBLE_ARROW (single-stroke)
+        val dblArrowPts = mutableListOf<DrawingPoint>()
+        dblArrowPts.add(DrawingPoint(130f, 180f))
+        dblArrowPts.add(DrawingPoint(100f, 200f))
+        for (i in 0..10) dblArrowPts.add(DrawingPoint(100f + i * 24f, 200f))
+        dblArrowPts.add(DrawingPoint(310f, 180f))
+        assertEquals(ShapeType.DOUBLE_ARROW, ShapeRecognizer.recognize(dblArrowPts, 1.0f)?.shapeType)
+
+        // 10. CURVED_ARROW
+        val curvedPts = mutableListOf<DrawingPoint>()
+        for (i in 0..12) {
+            val t = i / 12f
+            val x = 100f + t * 220f
+            val y = 240f - 80f * sin(PI * t).toFloat()
+            curvedPts.add(DrawingPoint(x, y))
+        }
+        curvedPts.add(DrawingPoint(295f, 215f))
+        assertEquals(ShapeType.CURVED_ARROW, ShapeRecognizer.recognize(curvedPts, 1.0f)?.shapeType)
+    }
 }
