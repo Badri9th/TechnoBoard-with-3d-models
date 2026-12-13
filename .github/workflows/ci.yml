@@ -80,13 +80,15 @@ jobs:
 
       - name: Prepare Release APK
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: cp app/build/outputs/apk/debug/app-debug.apk TechnoBoard-latest.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk TechnoBoard-latest.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "TechnoBoard-v${{ steps.meta.outputs.version_name }}.apk"
 
-      - name: Publish Latest APK to GitHub Releases
+      - name: Publish Versioned APK to GitHub Releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
+          tag_name: v${{ steps.meta.outputs.version_name }}
           name: TechnoBoard v${{ steps.meta.outputs.version_name }} (Build ${{ steps.meta.outputs.version_code }})
           prerelease: false
           make_latest: "true"
@@ -97,5 +99,7 @@ jobs:
 
             ---
             **Build:** `${{ github.sha }}`
-            Download `TechnoBoard-latest.apk` below to install on Android / Smartboard.
-          files: TechnoBoard-latest.apk
+            Download `TechnoBoard-v${{ steps.meta.outputs.version_name }}.apk` (or `TechnoBoard-latest.apk`) below to install on Android / Smartboard.
+          files: |
+            TechnoBoard-latest.apk
+            TechnoBoard-v${{ steps.meta.outputs.version_name }}.apk
