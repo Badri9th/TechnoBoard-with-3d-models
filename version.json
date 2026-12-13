@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
+  "versionCode": 3,
+  "versionName": "1.1.1",
   "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk",
-  "releaseNotes": "• 200+ Geometric Shapes Catalog: Frequently Used tab plus 50+ shapes each in 2D, Lines, 3D, and Math with accurate canvas geometry.\n• Document & PDF Import: Import PDF, DOCX, XLSX, and PPTX with page selection, 1/2-page view, direct page jump, and zoom-preserving navigation.\n• Online Assets & Excalidraw: Right-side SVG Repo icon search and Excalidraw diagram browser with Recent pack history.\n• Smart Stylus & Handwriting: Layout-preserving Handwriting-to-Text, offline model download progress bar, Circle-to-Select (with rectangle rejection), Scribble-to-Erase, and 100-shape Draw-and-Hold recognition.\n• Floating Browser & Split-Screen: Desktop mode toggle, custom scale input, zoom controls, draggable Split-Screen toolbar, top-right Date display, and automatic canvas state persistence."
+  "releaseNotes": "• Redesigned Split-Screen Top Toolbar & Unified Dropdowns: Sleek floating command bar with color-coded Active Zone pill, modern glass dropdown menus across Split Layout, Active Zone, Toolbars, Floating Browser, Scoreboard, and Clear Board, and top-center default placement.\n• Strict Split-Zone Confinement: Per-zone Floating Browsers and Scoreboards stay confined within their assigned zone bounds during opening, dragging, resizing, and split-mode switches.\n• Unified Release Signing: Persistent release signing key across local and GitHub CI builds for conflict-free in-app OTA updates."
 }

@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -31,8 +31,8 @@ android {
         applicationId = "com.techno.whiteboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = overrideVersionCode ?: 2
-        versionName = overrideVersionName ?: "1.1.0"
+        versionCode = overrideVersionCode ?: 3
+        versionName = overrideVersionName ?: "1.1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
