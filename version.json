@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.1.1",
+  "versionCode": 4,
+  "versionName": "1.1.2",
   "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk",
-  "releaseNotes": "• Redesigned Split-Screen Top Toolbar & Unified Dropdowns: Sleek floating command bar with color-coded Active Zone pill, modern glass dropdown menus across Split Layout, Active Zone, Toolbars, Floating Browser, Scoreboard, and Clear Board, and top-center default placement.\n• Strict Split-Zone Confinement: Per-zone Floating Browsers and Scoreboards stay confined within their assigned zone bounds during opening, dragging, resizing, and split-mode switches.\n• Unified Release Signing: Persistent release signing key across local and GitHub CI builds for conflict-free in-app OTA updates."
+  "releaseNotes": "• Document Lock & Unlock: Imported PDF, Word, Excel, and PowerPoint pages stay locked on canvas by default, with a Lock/Unlock toggle in the selection menu.\n• Isolated Single-Canvas & Split-Screen Boards: Single-Canvas drawings stay completely separate from Split-Screen zones and persist independently.\n• Unified Bottom Toolbar Sync: Selected tools (Pen, Highlighter, Eraser, Shapes, Color) in Unified Split mode now apply across all split zones.\n• Redesigned Classroom Scoreboard & Trophy: Compact Unified & Per-Zone scoreboards, customizable student/group names, automatic leader crown, +1/+5 point animations, Winner & Rankings dialog, smooth dragging, uniform per-zone border colors, and streamlined Split Top Toolbar."
 }
