@@ -757,11 +757,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         val btnScoreboard = findViewById<ImageButton>(R.id.btnGlobalScoreboard)
-        btnScoreboard.setOnClickListener {
-            if (ScoreboardManager.mode == ScoreboardMode.SEPARATE) {
-                closeAllScoreboards()
+        btnScoreboard.setOnClickListener { v ->
+            if (ScoreboardManager.mode == ScoreboardMode.OFF) {
+                showUnifiedScoreboard()
             } else {
-                showSeparateScoreboards()
+                showScoreboardMenu(v)
             }
         }
         btnScoreboard.setOnLongClickListener { v ->
@@ -818,7 +818,15 @@ class MainActivity : AppCompatActivity() {
 
         val btnSplitScoreboard = findViewById<ImageButton>(R.id.btnSplitScoreboard)
         btnSplitScoreboard.setOnClickListener { v ->
+            if (ScoreboardManager.mode == ScoreboardMode.OFF) {
+                showSeparateScoreboards()
+            } else {
+                showScoreboardMenu(v)
+            }
+        }
+        btnSplitScoreboard.setOnLongClickListener { v ->
             showScoreboardMenu(v)
+            true
         }
 
         splitBoardContainer.onScoreboardModeChangeRequested = { mode ->
@@ -1915,24 +1923,30 @@ class MainActivity : AppCompatActivity() {
         val isFromFullSidebar = (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN)
         val options = mutableListOf(
             com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Unified Scoreboard",
-                subtitle = "Single floating score panel",
-                iconRes = R.drawable.ic_trophy,
-                iconTint = Color.parseColor("#38BDF8"),
-                isSelected = (currentMode == ScoreboardMode.UNIFIED)
-            ) { showUnifiedScoreboard() },
-            com.techno.whiteboard.ui.TopDropdownOption(
                 title = "Per-Zone Boards",
-                subtitle = "Dedicated badge in each zone",
+                subtitle = "Score badge on each split zone",
                 iconRes = R.drawable.ic_split,
                 iconTint = Color.parseColor("#F59E0B"),
                 isSelected = (currentMode == ScoreboardMode.SEPARATE)
             ) { showSeparateScoreboards() },
             com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Unified Scoreboard",
+                subtitle = "Single floating group scoreboard",
+                iconRes = R.drawable.ic_trophy,
+                iconTint = Color.parseColor("#38BDF8"),
+                isSelected = (currentMode == ScoreboardMode.UNIFIED)
+            ) { showUnifiedScoreboard() },
+            com.techno.whiteboard.ui.TopDropdownOption(
+                title = "Winner & Rankings",
+                subtitle = "View 1st / 2nd / 3rd standings",
+                iconRes = R.drawable.ic_trophy,
+                iconTint = Color.parseColor("#FBBF24")
+            ) { showScoreboardResultsDialog() },
+            com.techno.whiteboard.ui.TopDropdownOption(
                 title = "Reset All Scores",
-                subtitle = "Zero out every team score",
+                subtitle = "Zero out every group score",
                 iconRes = R.drawable.ic_reset,
-                iconTint = Color.parseColor("#FACC15")
+                iconTint = Color.parseColor("#94A3B8")
             ) { ScoreboardManager.resetAllScores() }
         )
         if (currentMode != ScoreboardMode.OFF) {
@@ -1948,11 +1962,104 @@ class MainActivity : AppCompatActivity() {
         com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
             context = this,
             anchor = anchor,
-            headerTitle = "Scoreboard",
-            widthDp = 224,
+            headerTitle = "Class Scoreboard",
+            widthDp = 236,
             sidewaysFromLeft = if (isFromFullSidebar) (topToolbarSide == "left") else null,
             options = options
         )
+    }
+
+    private fun updateScoreboardTrophyIcons(active: Boolean) {
+        val tint = if (active) Color.parseColor("#FBBF24") else Color.parseColor("#F59E0B")
+        findViewById<ImageButton>(R.id.btnGlobalScoreboard)?.setColorFilter(tint)
+        findViewById<ImageButton>(R.id.btnSplitScoreboard)?.setColorFilter(tint)
+    }
+
+    fun showScoreboardResultsDialog() {
+        val zoneCount = splitBoardContainer.getVisibleZoneCount().coerceAtLeast(2)
+        val ranked = ScoreboardManager.getRankedZones(zoneCount)
+        val topScore = ranked.firstOrNull()?.let { ScoreboardManager.getScore(it) } ?: 0
+        val winners = ranked.filter { ScoreboardManager.getScore(it) == topScore }
+
+        val headline = when {
+            topScore <= 0 -> "No points scored yet"
+            winners.size == 1 -> "${ScoreboardManager.getGroupName(winners[0])} Wins!"
+            else -> "Tie: " + winners.joinToString(" & ") { ScoreboardManager.getGroupName(it) }
+        }
+
+        val density = resources.displayMetrics.density
+        val pad = (18 * density).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(pad, (16 * density).toInt(), pad, (12 * density).toInt())
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#0F172A"))
+                cornerRadius = 16f * density
+                setStroke((1.5f * density).toInt(), Color.parseColor("#334155"))
+            }
+        }
+
+        val titleView = android.widget.TextView(this).apply {
+            text = headline
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#FBBF24"))
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, 0, 0, (12 * density).toInt())
+        }
+        container.addView(titleView)
+
+        ranked.forEachIndexed { rankIdx, zoneIdx ->
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding((10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt())
+                val lp = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (6 * density).toInt() }
+                layoutParams = lp
+                background = GradientDrawable().apply {
+                    setColor(if (rankIdx == 0 && topScore > 0) Color.parseColor("#1E293B") else Color.parseColor("#111827"))
+                    cornerRadius = 10f * density
+                    setStroke(1, ScoreboardManager.zoneColors.getOrElse(zoneIdx) { Color.GRAY })
+                }
+            }
+            val rankTv = android.widget.TextView(this).apply {
+                text = "#${rankIdx + 1}"
+                textSize = 13f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(if (rankIdx == 0 && topScore > 0) Color.parseColor("#FBBF24") else Color.parseColor("#94A3B8"))
+                minWidth = (30 * density).toInt()
+            }
+            val nameTv = android.widget.TextView(this).apply {
+                text = ScoreboardManager.getGroupName(zoneIdx)
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val scoreTv = android.widget.TextView(this).apply {
+                text = "${ScoreboardManager.getScore(zoneIdx)} pts"
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(ScoreboardManager.zoneColors.getOrElse(zoneIdx) { Color.WHITE })
+            }
+            row.addView(rankTv)
+            row.addView(nameTv)
+            row.addView(scoreTv)
+            container.addView(row)
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setView(container)
+            .setPositiveButton("New Round (Reset)") { _, _ ->
+                ScoreboardManager.resetAllScores()
+            }
+            .setNegativeButton("Close", null)
+            .create()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.show()
     }
 
     fun showUnifiedScoreboard() {
@@ -1965,6 +2072,7 @@ class MainActivity : AppCompatActivity() {
         // Turn off per-zone scoreboards
         splitBoardContainer.setPerZoneScoreboardsVisible(false)
         ScoreboardManager.setScoreboardMode(ScoreboardMode.UNIFIED)
+        updateScoreboardTrophyIcons(true)
 
         val visibleZones = splitBoardContainer.getVisibleZoneCount().coerceAtLeast(2)
 
@@ -1990,6 +2098,10 @@ class MainActivity : AppCompatActivity() {
 
         scoreboard.onSwitchToSeparateRequested = {
             showSeparateScoreboards()
+        }
+
+        scoreboard.onShowResultsRequested = {
+            showScoreboardResultsDialog()
         }
 
         scoreboard.onCloseRequested = {
@@ -2021,6 +2133,7 @@ class MainActivity : AppCompatActivity() {
 
         ScoreboardManager.setScoreboardMode(ScoreboardMode.SEPARATE)
         splitBoardContainer.setPerZoneScoreboardsVisible(true)
+        updateScoreboardTrophyIcons(true)
     }
 
     fun closeAllScoreboards() {
@@ -2030,6 +2143,7 @@ class MainActivity : AppCompatActivity() {
             activeScoreboardView = null
         }
         splitBoardContainer.setPerZoneScoreboardsVisible(false)
+        updateScoreboardTrophyIcons(false)
     }
 
     private fun toggleSeparateToolbars() {

@@ -477,4 +477,32 @@ class SelectionAndBrowserScaleTest {
         splitBoard.syncToolStateToAllSplitZones(z0)
         assertEquals(ToolType.ERASER_STROKE, z1.toolState.toolType)
     }
+
+    @Test
+    fun scoreboardSupportsCustomGroupNamesLeaderCrownAndRankings() {
+        val ctx = themedContext()
+        com.techno.whiteboard.model.ScoreboardManager.resetAllScores()
+        com.techno.whiteboard.model.ScoreboardManager.setGroupName(0, "Team Red")
+        com.techno.whiteboard.model.ScoreboardManager.setGroupName(1, "Team Blue")
+
+        assertEquals(false, com.techno.whiteboard.model.ScoreboardManager.isLeader(0, 2))
+        com.techno.whiteboard.model.ScoreboardManager.incrementScore(1, 3)
+        assertEquals(true, com.techno.whiteboard.model.ScoreboardManager.isLeader(1, 2))
+        assertEquals(false, com.techno.whiteboard.model.ScoreboardManager.isLeader(0, 2))
+        assertEquals(listOf(1, 0), com.techno.whiteboard.model.ScoreboardManager.getRankedZones(2))
+
+        val zoneSb = com.techno.whiteboard.ui.ZoneScoreboardView(ctx).apply { zoneIndex = 1 }
+        assertEquals("Team Blue", zoneSb.findViewById<TextView>(R.id.tvZoneBadge).text.toString())
+        assertEquals("3", zoneSb.findViewById<TextView>(R.id.tvZoneScore).text.toString())
+        assertEquals(View.VISIBLE, zoneSb.findViewById<View>(R.id.ivZoneLeader).visibility)
+
+        val unifiedSb = com.techno.whiteboard.ui.FloatingScoreboardView(ctx).apply { visibleZoneCount = 2 }
+        assertEquals("Team Red", unifiedSb.findViewById<TextView>(R.id.tvUnifiedBadgeZ1).text.toString())
+        assertEquals(View.GONE, unifiedSb.findViewById<View>(R.id.ivUnifiedLeaderZ1).visibility)
+        assertEquals(View.VISIBLE, unifiedSb.findViewById<View>(R.id.ivUnifiedLeaderZ2).visibility)
+
+        com.techno.whiteboard.model.ScoreboardManager.resetAllScores()
+        com.techno.whiteboard.model.ScoreboardManager.setGroupName(0, "Group 1")
+        com.techno.whiteboard.model.ScoreboardManager.setGroupName(1, "Group 2")
+    }
 }
