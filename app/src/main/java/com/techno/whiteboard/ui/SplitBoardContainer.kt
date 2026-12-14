@@ -37,9 +37,13 @@ class SplitBoardContainer @JvmOverloads constructor(
     var showSeparateToolbars: Boolean = false
         private set
 
-    // Up to 4 zones
+    // Dedicated single-canvas board (isolated from split-screen zones 0..3)
+    private lateinit var fullScreenHolder: ZoneHolder
+    // Up to 4 split-screen zones
     private val zoneContainers = mutableListOf<ZoneHolder>()
     private val dividerViews = mutableListOf<View>()
+
+    private fun allHolders(): List<ZoneHolder> = zoneContainers + fullScreenHolder
 
     // Callbacks
     var onSearchRequested: ((WhiteboardCanvasView) -> Unit)? = null
@@ -379,48 +383,14 @@ class SplitBoardContainer @JvmOverloads constructor(
     }
 
     init {
-        // Initialize 4 zones ready to be displayed
+        fullScreenHolder = createZoneHolder(zoneIndex = 0, isFullScreenBoard = true)
+        addView(fullScreenHolder.container)
+
+        // Initialize 4 split-screen zones ready to be displayed
         for (i in 0..3) {
-            val frame = FrameLayout(context)
-            val canvas = WhiteboardCanvasView(context).apply {
-                isPalmToEraseEnabled = this@SplitBoardContainer.isPalmToEraseActive
-            }
-            val toolbar = LayoutInflater.from(context).inflate(R.layout.layout_split_toolbar, frame, false)
-            val scoreboard = ZoneScoreboardView(context).apply {
-                zoneIndex = i
-                visibility = GONE
-                val density = resources.displayMetrics.density
-                val lp = LayoutParams(
-                    LayoutParams.WRAP_CONTENT,
-                    LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                ).apply {
-                    topMargin = (48 * density).toInt()
-                }
-                layoutParams = lp
-                elevation = 15f * density
-
-                onSwitchToUnifiedRequested = {
-                    onScoreboardModeChangeRequested?.invoke(ScoreboardMode.UNIFIED)
-                }
-                onCloseRequested = {
-                    onScoreboardModeChangeRequested?.invoke(ScoreboardMode.OFF)
-                }
-            }
-
-            canvas.onTouchDownListener = {
-                setActiveZone(i)
-                zoneContainers.getOrNull(i)?.customizerManager?.hide()
-            }
-
-            frame.addView(canvas, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            frame.addView(toolbar)
-            frame.addView(scoreboard)
-
-            val holder = ZoneHolder(frame, canvas, toolbar, scoreboard, i)
-            holder.setupListeners()
+            val holder = createZoneHolder(zoneIndex = i, isFullScreenBoard = false)
             zoneContainers.add(holder)
-            addView(frame)
+            addView(holder.container)
         }
 
         // Initialize 3 dividers with prominent styling and spacing
@@ -435,6 +405,54 @@ class SplitBoardContainer @JvmOverloads constructor(
         }
 
         setSplitMode(SplitMode.FULL_SCREEN)
+    }
+
+    private fun createZoneHolder(zoneIndex: Int, isFullScreenBoard: Boolean): ZoneHolder {
+        val frame = FrameLayout(context)
+        val canvas = WhiteboardCanvasView(context).apply {
+            isPalmToEraseEnabled = this@SplitBoardContainer.isPalmToEraseActive
+        }
+        val toolbar = LayoutInflater.from(context).inflate(R.layout.layout_split_toolbar, frame, false).apply {
+            if (isFullScreenBoard) visibility = GONE
+        }
+        val scoreboard = ZoneScoreboardView(context).apply {
+            this.zoneIndex = zoneIndex
+            visibility = GONE
+            val density = resources.displayMetrics.density
+            val lp = LayoutParams(
+                LayoutParams.WRAP_CONTENT,
+                LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = (48 * density).toInt()
+            }
+            layoutParams = lp
+            elevation = 15f * density
+
+            onSwitchToUnifiedRequested = {
+                onScoreboardModeChangeRequested?.invoke(ScoreboardMode.UNIFIED)
+            }
+            onCloseRequested = {
+                onScoreboardModeChangeRequested?.invoke(ScoreboardMode.OFF)
+            }
+        }
+
+        canvas.onTouchDownListener = {
+            if (isFullScreenBoard) {
+                fullScreenHolder.customizerManager.hide()
+            } else {
+                setActiveZone(zoneIndex)
+                zoneContainers.getOrNull(zoneIndex)?.customizerManager?.hide()
+            }
+        }
+
+        frame.addView(canvas, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        frame.addView(toolbar)
+        frame.addView(scoreboard)
+
+        val holder = ZoneHolder(frame, canvas, toolbar, scoreboard, zoneIndex)
+        holder.setupListeners()
+        return holder
     }
 
     fun setPerZoneScoreboardsVisible(visible: Boolean) {
@@ -495,7 +513,7 @@ class SplitBoardContainer @JvmOverloads constructor(
         if (activeZoneIndex >= getVisibleZoneCount()) {
             activeZoneIndex = 0
         }
-        for (holder in zoneContainers) {
+        for (holder in allHolders()) {
             holder.customizerManager.hide()
             holder.adaptForSplitMode(mode)
         }
@@ -528,14 +546,11 @@ class SplitBoardContainer @JvmOverloads constructor(
     }
 
     fun updateToolbarsVisibility() {
+        fullScreenHolder.toolbar.visibility = GONE
         val count = getVisibleZoneCount()
         for (i in zoneContainers.indices) {
-            if (i < count) {
-                if (splitMode == SplitMode.FULL_SCREEN) {
-                    zoneContainers[i].toolbar.visibility = GONE
-                } else {
-                    zoneContainers[i].toolbar.visibility = if (showSeparateToolbars) VISIBLE else GONE
-                }
+            if (i < count && splitMode != SplitMode.FULL_SCREEN) {
+                zoneContainers[i].toolbar.visibility = if (showSeparateToolbars) VISIBLE else GONE
             } else {
                 zoneContainers[i].toolbar.visibility = GONE
             }
@@ -621,25 +636,25 @@ class SplitBoardContainer @JvmOverloads constructor(
     }
 
     fun updateAllZoneToolbarStates() {
-        for (holder in zoneContainers) {
+        for (holder in allHolders()) {
             holder.updateButtonStates()
         }
     }
 
     fun setGlobalTemplate(template: TemplateType) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.templateType = template
         }
     }
 
     fun setGlobalBackgroundColor(color: Int) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.canvasBackgroundColor = color
         }
     }
 
     fun setGlobalPattern(pattern: PatternType) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.patternType = pattern
         }
     }
@@ -655,14 +670,14 @@ class SplitBoardContainer @JvmOverloads constructor(
     private var isPalmToEraseActive: Boolean = true
 
     fun setDualTipStylusEnabled(enabled: Boolean) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.isDualTipStylusEnabled = enabled
         }
     }
 
     fun setPalmToEraseEnabled(enabled: Boolean) {
         isPalmToEraseActive = enabled
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.isPalmToEraseEnabled = enabled
         }
     }
@@ -677,7 +692,7 @@ class SplitBoardContainer @JvmOverloads constructor(
         autoConvertText: Boolean,
         threeFingerGestures: Boolean = true
     ) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.isCircleToSelectEnabled = circleToSelect
             zone.canvas.isScribbleToEraseEnabled = scribbleToErase
             zone.canvas.isTwoFingerTapUndoEnabled = twoFingerUndo
@@ -692,7 +707,7 @@ class SplitBoardContainer @JvmOverloads constructor(
     fun setOnEditTextRequestedListener(
         listener: (com.techno.whiteboard.model.WhiteboardText, WhiteboardCanvasView) -> Unit
     ) {
-        for (zone in zoneContainers) {
+        for (zone in allHolders()) {
             zone.canvas.onEditTextRequested = { textItem ->
                 listener(textItem, zone.canvas)
             }
@@ -703,7 +718,7 @@ class SplitBoardContainer @JvmOverloads constructor(
 
     fun setToolbarsScale(scale: Float) {
         currentToolbarScale = scale
-        for (holder in zoneContainers) {
+        for (holder in allHolders()) {
             holder.toolbar.post {
                 holder.toolbar.pivotX = holder.toolbar.width / 2f
                 holder.toolbar.pivotY = holder.toolbar.height.toFloat()
@@ -714,14 +729,29 @@ class SplitBoardContainer @JvmOverloads constructor(
     }
 
     fun getActiveCanvas(): WhiteboardCanvasView {
+        if (splitMode == SplitMode.FULL_SCREEN) {
+            return fullScreenHolder.canvas
+        }
         return zoneContainers[activeZoneIndex.coerceIn(0, 3)].canvas
     }
 
     fun getCanvasForZone(index: Int): WhiteboardCanvasView {
+        if (splitMode == SplitMode.FULL_SCREEN && index == 0) {
+            return fullScreenHolder.canvas
+        }
+        return zoneContainers[index.coerceIn(0, 3)].canvas
+    }
+
+    fun getFullScreenCanvas(): WhiteboardCanvasView = fullScreenHolder.canvas
+
+    fun getSplitZoneCanvas(index: Int): WhiteboardCanvasView {
         return zoneContainers[index.coerceIn(0, 3)].canvas
     }
 
     fun getZoneBounds(index: Int): android.graphics.RectF {
+        if (splitMode == SplitMode.FULL_SCREEN) {
+            return android.graphics.RectF(0f, 0f, width.toFloat(), height.toFloat())
+        }
         val safeIdx = index.coerceIn(0, 3)
         if (safeIdx < zoneContainers.size) {
             val holder = zoneContainers[safeIdx]
@@ -749,6 +779,13 @@ class SplitBoardContainer @JvmOverloads constructor(
 
         val density = resources.displayMetrics.density
         val divW = (8 * density).toInt()
+
+        if (splitMode == SplitMode.FULL_SCREEN) {
+            val fullWidthSpec = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+            val fullHeightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
+            fullScreenHolder.container.measure(fullWidthSpec, fullHeightSpec)
+            return
+        }
 
         val count = getVisibleZoneCount()
         val zoneW = if (count > 1) {
@@ -785,17 +822,15 @@ class SplitBoardContainer @JvmOverloads constructor(
 
         when (splitMode) {
             SplitMode.FULL_SCREEN -> {
-                for (i in zoneContainers.indices) {
-                    if (i == 0) {
-                        zoneContainers[i].container.visibility = VISIBLE
-                        zoneContainers[i].container.layout(0, 0, w, h)
-                    } else {
-                        zoneContainers[i].container.visibility = GONE
-                    }
+                fullScreenHolder.container.visibility = VISIBLE
+                fullScreenHolder.container.layout(0, 0, w, h)
+                for (holder in zoneContainers) {
+                    holder.container.visibility = GONE
                 }
             }
 
             SplitMode.SPLIT_2 -> {
+                fullScreenHolder.container.visibility = GONE
                 val totalDivW = divW
                 val zoneW = (w - totalDivW) / 2
 

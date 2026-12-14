@@ -380,4 +380,60 @@ class SelectionAndBrowserScaleTest {
         assertTrue(sb2Safe.minX >= z2Bounds.left)
         assertTrue(sb2Safe.maxX + 120f <= z2Bounds.right)
     }
+
+    @Test
+    fun singleCanvasContentIsIsolatedFromSplitScreenZones() {
+        val ctx = themedContext()
+        val splitBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        splitBoard.measure(
+            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY)
+        )
+        splitBoard.layout(0, 0, 1200, 800)
+
+        // Draw on Single Canvas (FULL_SCREEN)
+        val fullCanvas = splitBoard.getActiveCanvas()
+        assertEquals(splitBoard.getFullScreenCanvas(), fullCanvas)
+        fullCanvas.strokes.add(
+            com.techno.whiteboard.model.DrawingStroke(id = "single-1", color = 0xFFFFFFFF.toInt())
+        )
+        assertEquals(1, fullCanvas.strokes.size)
+
+        // Switch to SPLIT_2 -> Zone 1 must NOT show Single Canvas content
+        splitBoard.setSplitMode(com.techno.whiteboard.model.SplitMode.SPLIT_2)
+        val splitZone0 = splitBoard.getActiveCanvas()
+        assertEquals(splitBoard.getSplitZoneCanvas(0), splitZone0)
+        assertEquals(0, splitZone0.strokes.size)
+
+        // Draw in Split Zone 1, then switch back to Single Canvas
+        splitZone0.strokes.add(
+            com.techno.whiteboard.model.DrawingStroke(id = "split-1", color = 0xFF00FF00.toInt())
+        )
+        splitBoard.setSplitMode(com.techno.whiteboard.model.SplitMode.FULL_SCREEN)
+        assertEquals(1, splitBoard.getActiveCanvas().strokes.size)
+        assertEquals("single-1", splitBoard.getActiveCanvas().strokes[0].id)
+    }
+
+    @Test
+    fun autoSavePreservesFullScreenAndSplitZoneBoardsIndependently() {
+        val ctx = themedContext()
+        val splitBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        splitBoard.getFullScreenCanvas().strokes.add(
+            com.techno.whiteboard.model.DrawingStroke(id = "fs-saved", color = 0xFFFFFFFF.toInt())
+        )
+        splitBoard.getSplitZoneCanvas(0).strokes.add(
+            com.techno.whiteboard.model.DrawingStroke(id = "z0-saved", color = 0xFFFF0000.toInt())
+        )
+        splitBoard.setSplitMode(com.techno.whiteboard.model.SplitMode.SPLIT_2)
+
+        com.techno.whiteboard.canvas.CanvasAutoSaveManager.save(ctx, splitBoard)
+
+        val restoredBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        assertTrue(com.techno.whiteboard.canvas.CanvasAutoSaveManager.restore(ctx, restoredBoard))
+        assertEquals(com.techno.whiteboard.model.SplitMode.SPLIT_2, restoredBoard.splitMode)
+        assertEquals(1, restoredBoard.getFullScreenCanvas().strokes.size)
+        assertEquals("fs-saved", restoredBoard.getFullScreenCanvas().strokes[0].id)
+        assertEquals(1, restoredBoard.getSplitZoneCanvas(0).strokes.size)
+        assertEquals("z0-saved", restoredBoard.getSplitZoneCanvas(0).strokes[0].id)
+    }
 }
