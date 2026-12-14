@@ -1522,4 +1522,23 @@ data class UserToolState(
     var eraserRadius: Float = 35f,
     var eraserMode: EraserMode = EraserMode.PIXEL,
     var eraserEraseImages: Boolean = false
-)
+) {
+    fun copyFrom(other: UserToolState) {
+        toolType = other.toolType
+        penStyle = other.penStyle
+        color = other.color
+        strokeWidth = other.strokeWidth
+        highlighterColor = other.highlighterColor
+        highlighterWidth = other.highlighterWidth
+        highlighterStyle = other.highlighterStyle
+        laserColor = other.laserColor
+        laserWidth = other.laserWidth
+        shapeType = other.shapeType
+        customShapeId = other.customShapeId
+        shapeFilled = other.shapeFilled
+        shapeFillColor = other.shapeFillColor
+        eraserRadius = other.eraserRadius
+        eraserMode = other.eraserMode
+        eraserEraseImages = other.eraserEraseImages
+    }
+}

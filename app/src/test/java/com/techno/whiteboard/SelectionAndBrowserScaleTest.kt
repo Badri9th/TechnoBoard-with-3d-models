@@ -436,4 +436,45 @@ class SelectionAndBrowserScaleTest {
         assertEquals(1, restoredBoard.getSplitZoneCanvas(0).strokes.size)
         assertEquals("z0-saved", restoredBoard.getSplitZoneCanvas(0).strokes[0].id)
     }
+
+    @Test
+    fun unifiedToolbarSyncsSelectedToolAcrossAllSplitZones() {
+        val ctx = themedContext()
+        val splitBoard = com.techno.whiteboard.ui.SplitBoardContainer(ctx)
+        splitBoard.setSplitMode(com.techno.whiteboard.model.SplitMode.SPLIT_2)
+        splitBoard.setSeparateToolbarsEnabled(false)
+        splitBoard.measure(
+            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY)
+        )
+        splitBoard.layout(0, 0, 1200, 800)
+
+        // Select Eraser on active Zone 0 and sync unified toolbar state
+        val z0 = splitBoard.getSplitZoneCanvas(0)
+        val z1 = splitBoard.getSplitZoneCanvas(1)
+        z0.toolState.toolType = ToolType.ERASER_STROKE
+        z0.toolState.eraserRadius = 48f
+        splitBoard.syncToolStateToAllSplitZones(z0)
+
+        assertEquals(ToolType.ERASER_STROKE, z1.toolState.toolType)
+        assertEquals(48f, z1.toolState.eraserRadius, 0.01f)
+
+        // Touching Zone 1 while Zone 0 changed tool must also pick up Zone 0's tool
+        z0.toolState.toolType = ToolType.HIGHLIGHTER
+        val t0 = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t0, t0, MotionEvent.ACTION_DOWN, 100f, 100f, 0)
+        val up = MotionEvent.obtain(t0, t0 + 20, MotionEvent.ACTION_UP, 100f, 100f, 0)
+        z1.dispatchTouchEvent(down)
+        z1.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+        assertEquals(ToolType.HIGHLIGHTER, z1.toolState.toolType)
+
+        // In Separate Toolbars mode, zones keep independent tools
+        splitBoard.setSeparateToolbarsEnabled(true)
+        z0.toolState.toolType = ToolType.PEN
+        z1.toolState.toolType = ToolType.ERASER_STROKE
+        splitBoard.syncToolStateToAllSplitZones(z0)
+        assertEquals(ToolType.ERASER_STROKE, z1.toolState.toolType)
+    }
 }

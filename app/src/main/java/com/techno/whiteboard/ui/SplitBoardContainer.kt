@@ -441,6 +441,12 @@ class SplitBoardContainer @JvmOverloads constructor(
             if (isFullScreenBoard) {
                 fullScreenHolder.customizerManager.hide()
             } else {
+                if (!showSeparateToolbars) {
+                    val activeTool = getActiveCanvas().toolState
+                    if (canvas.toolState !== activeTool) {
+                        canvas.toolState.copyFrom(activeTool)
+                    }
+                }
                 setActiveZone(zoneIndex)
                 zoneContainers.getOrNull(zoneIndex)?.customizerManager?.hide()
             }
@@ -519,6 +525,7 @@ class SplitBoardContainer @JvmOverloads constructor(
         }
         updateZoneBorderStyles()
         updateToolbarsVisibility()
+        syncToolStateToAllSplitZones()
         setPerZoneScoreboardsVisible(ScoreboardManager.mode == ScoreboardMode.SEPARATE)
         clampVisibleZoneScoreboards()
         onActiveZoneChanged?.invoke(activeZoneIndex, getActiveCanvas())
@@ -541,8 +548,19 @@ class SplitBoardContainer @JvmOverloads constructor(
             for (holder in zoneContainers) {
                 holder.customizerManager.hide()
             }
+            syncToolStateToAllSplitZones()
         }
         updateToolbarsVisibility()
+    }
+
+    fun syncToolStateToAllSplitZones(source: WhiteboardCanvasView = getActiveCanvas()) {
+        if (splitMode == SplitMode.FULL_SCREEN || showSeparateToolbars) return
+        for (holder in zoneContainers) {
+            if (holder.canvas !== source) {
+                holder.canvas.toolState.copyFrom(source.toolState)
+            }
+        }
+        updateAllZoneToolbarStates()
     }
 
     fun updateToolbarsVisibility() {

@@ -2165,6 +2165,7 @@ class MainActivity : AppCompatActivity() {
             setStroke(2, dotStroke)
         }
         viewUnifiedColorDot.background = bg
+        splitBoardContainer.syncToolStateToAllSplitZones(canvas)
         splitBoardContainer.updateAllZoneToolbarStates()
     }
 
