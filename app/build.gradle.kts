@@ -12,13 +12,13 @@ if (keystorePropsFile.exists()) {
 }
 
 val releaseKeystorePath: String? =
-    System.getenv("RELEASE_KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile")
+    (System.getenv("RELEASE_KEYSTORE_PATH") ?: keystoreProps.getProperty("storeFile"))?.trim()
 val releaseStorePassword: String? =
-    System.getenv("RELEASE_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword")
+    (System.getenv("RELEASE_STORE_PASSWORD") ?: keystoreProps.getProperty("storePassword"))?.trim()
 val releaseKeyAlias: String? =
-    System.getenv("RELEASE_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias")
+    (System.getenv("RELEASE_KEY_ALIAS") ?: keystoreProps.getProperty("keyAlias"))?.trim()
 val releaseKeyPassword: String? =
-    System.getenv("RELEASE_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword")
+    (System.getenv("RELEASE_KEY_PASSWORD") ?: keystoreProps.getProperty("keyPassword"))?.trim()
 
 val overrideVersionCode = System.getenv("RELEASE_VERSION_CODE")?.toIntOrNull()
 val overrideVersionName = System.getenv("RELEASE_VERSION_NAME")?.takeIf { it.isNotBlank() }
