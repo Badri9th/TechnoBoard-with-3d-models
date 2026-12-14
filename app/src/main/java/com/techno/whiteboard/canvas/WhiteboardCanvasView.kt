@@ -298,6 +298,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_rotate)?.mutate()
     }
 
+    private val lockIconDrawable by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_lock)?.mutate()
+    }
+
+    private val unlockIconDrawable by lazy {
+        androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_unlock)?.mutate()
+    }
+
     private val imageBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 3f
@@ -1237,6 +1245,14 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             val handle = selectedImage!!.getHandleHit(worldPt.x, worldPt.y, scaleFactor)
             if (handle != ImageHandleType.NONE) {
                 when (handle) {
+                    ImageHandleType.ACTION_LOCK_TOGGLE -> {
+                        val img = selectedImage!!
+                        img.isLocked = !img.isLocked
+                        imageTouchMode = ImageTouchMode.NONE
+                        activeHandleType = ImageHandleType.NONE
+                        invalidate()
+                        return
+                    }
                     ImageHandleType.ACTION_DRAW -> {
                         val img = selectedImage!!
                         drawingTargetImage = if (drawingTargetImage == img) null else img
@@ -1349,7 +1365,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         if (activeDrawImg == null && hitImg != null && selectedImage == hitImg) {
             selectImageAndBringToFront(hitImg)
             textTouchMode = ImageTouchMode.NONE
-            imageTouchMode = ImageTouchMode.DRAG_MOVE
+            imageTouchMode = if (hitImg.isLocked) ImageTouchMode.NONE else ImageTouchMode.DRAG_MOVE
             activeHandleType = ImageHandleType.NONE
             imageDragStartWorld = PointF(worldPt.x, worldPt.y)
             initialImagePos = PointF(hitImg.x, hitImg.y)
@@ -1375,7 +1391,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
             return
         }
         if (activeDrawImg == null && selectedImage != null && selectedImage!!.contains(worldPt.x, worldPt.y)) {
-            imageTouchMode = ImageTouchMode.DRAG_MOVE
+            imageTouchMode = if (selectedImage!!.isLocked) ImageTouchMode.NONE else ImageTouchMode.DRAG_MOVE
             activeHandleType = ImageHandleType.NONE
             imageDragStartWorld = PointF(worldPt.x, worldPt.y)
             initialImagePos = PointF(selectedImage!!.x, selectedImage!!.y)
@@ -2041,7 +2057,7 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         cancelImageSelectHold()
 
         selectImageAndBringToFront(img)
-        imageTouchMode = ImageTouchMode.DRAG_MOVE
+        imageTouchMode = if (img.isLocked) ImageTouchMode.NONE else ImageTouchMode.DRAG_MOVE
         activeHandleType = ImageHandleType.NONE
         imageDragStartWorld = PointF(worldPt.x, worldPt.y)
         initialImagePos = PointF(img.x, img.y)
@@ -2590,7 +2606,8 @@ class WhiteboardCanvasView @JvmOverloads constructor(
 
         if (selectionLassoPoints.size >= 3 && lassoSpan >= 14f / scaleFactor) {
             val polygon = selectionLassoPoints.toList()
-            val (selectedStrokes, selectedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            val (selectedStrokes, rawSelectedImages) = StylusGestureDetector.findEnclosedContent(polygon, strokes, images)
+            val selectedImages = rawSelectedImages.filter { !it.isLocked }.toMutableList()
             val selectedTexts = StylusGestureDetector.findEnclosedTexts(polygon, texts)
 
             if (selectedStrokes.isEmpty() && selectedTexts.isEmpty() && selectedImages.size == 1) {
@@ -2911,13 +2928,21 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 if (img.isSelected) {
                     canvas.save()
                     if (img.rotation != 0f) canvas.rotate(img.rotation, img.x, img.y)
-                    drawSelectionBoxHandles(canvas, img.getDstRect())
+                    if (img.isLocked) {
+                        selectionDashedBorderPaint.strokeWidth = 2.5f / scaleFactor
+                        selectionDashedBorderPaint.pathEffect = DashPathEffect(floatArrayOf(9f / scaleFactor, 6f / scaleFactor), 0f)
+                        canvas.drawRect(img.getDstRect(), selectionDashedBorderPaint)
+                    } else {
+                        drawSelectionBoxHandles(canvas, img.getDstRect())
+                    }
                     canvas.restore()
                     drawActionMenuCard(
                         canvas = canvas,
                         cardRect = img.getActionMenuCardRect(scaleFactor),
                         isDrawImageCard = true,
-                        isInDrawMode = (drawingTargetImage == img)
+                        isInDrawMode = (drawingTargetImage == img),
+                        hasLockRow = img.isDocumentPage,
+                        isLocked = img.isLocked
                     )
                 }
             }
@@ -2991,10 +3016,16 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         cardRect: RectF,
         thirdActionLabel: String? = null,
         isDrawImageCard: Boolean = false,
-        isInDrawMode: Boolean = false
+        isInDrawMode: Boolean = false,
+        hasLockRow: Boolean = false,
+        isLocked: Boolean = false
     ) {
-        // 4. Upright Floating Action Menu Card (2 or 3 rows)
-        val rows = if (isDrawImageCard || thirdActionLabel != null) 3 else 2
+        // 4. Upright Floating Action Menu Card (2, 3, or 4 rows)
+        val rows = when {
+            isDrawImageCard && hasLockRow -> 4
+            isDrawImageCard || thirdActionLabel != null -> 3
+            else -> 2
+        }
         val cardRadius = 12f / scaleFactor
         val shadowRect = RectF(cardRect.left, cardRect.top + 2f / scaleFactor, cardRect.right, cardRect.bottom + 3f / scaleFactor)
         canvas.drawRoundRect(shadowRect, cardRadius, cardRadius, actionCardShadowPaint)
@@ -3014,42 +3045,62 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         val textStartX = cardRect.left + 34f / scaleFactor
 
         if (isDrawImageCard) {
-            // Row 1: Draw (or X Exit when in draw mode)
-            val row1CenterY = cardRect.top + rowH * 0.5f
+            var rowOffset = 0
+            if (hasLockRow) {
+                // Row 1 (above Draw): Lock / Unlock toggle (only shown on imported documents)
+                val rowLockCenterY = cardRect.top + rowH * 0.5f
+                val lockTint = if (isLocked) Color.parseColor("#F59E0B") else Color.parseColor("#0284C7")
+                val lockDrawable = if (isLocked) lockIconDrawable else unlockIconDrawable
+                lockDrawable?.let { d ->
+                    d.setBounds((iconCenterX - iconRadius).toInt(), (rowLockCenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (rowLockCenterY + iconRadius).toInt())
+                    d.setTint(lockTint)
+                    d.draw(canvas)
+                }
+                actionCardAccentTextPaint.color = lockTint
+                actionCardAccentTextPaint.textAlign = Paint.Align.LEFT
+                actionCardAccentTextPaint.textSize = 12.5f / scaleFactor
+                val lockLabel = if (isLocked) "Locked" else "Unlocked"
+                canvas.drawText(lockLabel, textStartX, rowLockCenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+                actionCardAccentTextPaint.color = Color.parseColor("#0284C7")
+                rowOffset = 1
+            }
+
+            // Draw (or X Exit when in draw mode)
+            val drawRowCenterY = cardRect.top + rowH * (rowOffset + 0.5f)
             if (isInDrawMode) {
                 actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
                 actionCardDeleteTextPaint.textAlign = Paint.Align.CENTER
-                canvas.drawText("✕", iconCenterX, row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+                canvas.drawText("✕", iconCenterX, drawRowCenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
                 actionCardDeleteTextPaint.textAlign = Paint.Align.LEFT
-                canvas.drawText("Exit", textStartX, row1CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+                canvas.drawText("Exit", textStartX, drawRowCenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
             } else {
                 actionCardAccentTextPaint.textSize = 12f / scaleFactor
                 actionCardAccentTextPaint.textAlign = Paint.Align.CENTER
-                canvas.drawText("✎", iconCenterX, row1CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+                canvas.drawText("✎", iconCenterX, drawRowCenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
                 actionCardAccentTextPaint.textAlign = Paint.Align.LEFT
                 actionCardAccentTextPaint.textSize = 12.5f / scaleFactor
-                canvas.drawText("Draw", textStartX, row1CenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
+                canvas.drawText("Draw", textStartX, drawRowCenterY - (actionCardAccentTextPaint.descent() + actionCardAccentTextPaint.ascent()) / 2f, actionCardAccentTextPaint)
             }
 
-            // Row 2: Copy
-            val row2CenterY = cardRect.top + rowH * 1.5f
+            // Copy
+            val copyRowCenterY = cardRect.top + rowH * (rowOffset + 1.5f)
             duplicateIconDrawable?.let { d ->
-                d.setBounds((iconCenterX - iconRadius).toInt(), (row2CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row2CenterY + iconRadius).toInt())
+                d.setBounds((iconCenterX - iconRadius).toInt(), (copyRowCenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (copyRowCenterY + iconRadius).toInt())
                 d.setTint(Color.parseColor("#475569"))
                 d.draw(canvas)
             }
             actionCardCopyTextPaint.textSize = 12.5f / scaleFactor
-            canvas.drawText("Copy", textStartX, row2CenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f, actionCardCopyTextPaint)
+            canvas.drawText("Copy", textStartX, copyRowCenterY - (actionCardCopyTextPaint.descent() + actionCardCopyTextPaint.ascent()) / 2f, actionCardCopyTextPaint)
 
-            // Row 3: Delete
-            val row3CenterY = cardRect.top + rowH * 2.5f
+            // Delete
+            val deleteRowCenterY = cardRect.top + rowH * (rowOffset + 2.5f)
             deleteIconDrawable?.let { d ->
-                d.setBounds((iconCenterX - iconRadius).toInt(), (row3CenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (row3CenterY + iconRadius).toInt())
+                d.setBounds((iconCenterX - iconRadius).toInt(), (deleteRowCenterY - iconRadius).toInt(), (iconCenterX + iconRadius).toInt(), (deleteRowCenterY + iconRadius).toInt())
                 d.setTint(Color.parseColor("#EF4444"))
                 d.draw(canvas)
             }
             actionCardDeleteTextPaint.textSize = 12.5f / scaleFactor
-            canvas.drawText("Delete", textStartX, row3CenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
+            canvas.drawText("Delete", textStartX, deleteRowCenterY - (actionCardDeleteTextPaint.descent() + actionCardDeleteTextPaint.ascent()) / 2f, actionCardDeleteTextPaint)
             return
         }
 
@@ -3912,7 +3963,9 @@ class WhiteboardCanvasView @JvmOverloads constructor(
                 y = positions[i].y,
                 width = widths[i],
                 height = heights[i],
-                isSelected = (i == 0)
+                isSelected = (i == 0),
+                isDocumentPage = true,
+                isLocked = true
             )
             images.add(img)
             added.add(img)

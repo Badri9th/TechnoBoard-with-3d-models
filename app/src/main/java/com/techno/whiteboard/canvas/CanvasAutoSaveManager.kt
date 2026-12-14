@@ -128,6 +128,8 @@ object CanvasAutoSaveManager {
                         put("cropTop", img.srcCropRect.top.toDouble())
                         put("cropRight", img.srcCropRect.right.toDouble())
                         put("cropBottom", img.srcCropRect.bottom.toDouble())
+                        put("isDocumentPage", img.isDocumentPage)
+                        put("isLocked", img.isLocked)
                     })
                 }
                 zoneObj.put("images", imagesArr)
@@ -241,7 +243,9 @@ object CanvasAutoSaveManager {
                                         width = iObj.optDouble("width").toFloat(),
                                         height = iObj.optDouble("height").toFloat(),
                                         rotation = iObj.optDouble("rotation", 0.0).toFloat(),
-                                        srcCropRect = crop
+                                        srcCropRect = crop,
+                                        isDocumentPage = iObj.optBoolean("isDocumentPage", false),
+                                        isLocked = iObj.optBoolean("isLocked", false)
                                     )
                                 )
                             }

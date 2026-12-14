@@ -759,6 +759,7 @@ enum class ImageHandleType {
     ACTION_DELETE,
     ACTION_COPY,
     ACTION_DRAW,
+    ACTION_LOCK_TOGGLE,
     ACTION_EDIT,
     ACTION_TO_TEXT;
 
@@ -827,18 +828,31 @@ internal object BoxHandleGeometry {
         scaleFactor: Float,
         thirdAction: ImageHandleType = ImageHandleType.NONE,
         cardWidthDp: Float = 105f,
-        isDrawCopyDeleteOrder: Boolean = false
+        isDrawCopyDeleteOrder: Boolean = false,
+        hasLockRow: Boolean = false,
+        isLocked: Boolean = false
     ): ImageHandleType {
         val safeScale = scaleFactor.coerceAtLeast(0.1f)
 
         // 1. Upright Floating Action Card (tested in world coords so it never rotates)
-        val rows = if (isDrawCopyDeleteOrder || thirdAction != ImageHandleType.NONE) 3 else 2
+        val rows = when {
+            isDrawCopyDeleteOrder && hasLockRow -> 4
+            isDrawCopyDeleteOrder || thirdAction != ImageHandleType.NONE -> 3
+            else -> 2
+        }
         val cardRect = uprightActionMenuCardRect(x, y, width, height, rotation, safeScale, rows, cardWidthDp)
         val pad = 6f / safeScale
         val paddedCard = RectF(cardRect.left - pad, cardRect.top - pad, cardRect.right + pad, cardRect.bottom + pad)
         if (paddedCard.contains(worldX, worldY)) {
             val rowH = cardRect.height() / rows
-            return if (isDrawCopyDeleteOrder) {
+            return if (isDrawCopyDeleteOrder && hasLockRow) {
+                when {
+                    worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_LOCK_TOGGLE
+                    worldY <= cardRect.top + rowH * 2f -> ImageHandleType.ACTION_DRAW
+                    worldY <= cardRect.top + rowH * 3f -> ImageHandleType.ACTION_COPY
+                    else -> ImageHandleType.ACTION_DELETE
+                }
+            } else if (isDrawCopyDeleteOrder) {
                 when {
                     worldY <= cardRect.top + rowH -> ImageHandleType.ACTION_DRAW
                     worldY <= cardRect.top + rowH * 2f -> ImageHandleType.ACTION_COPY
@@ -852,6 +866,8 @@ internal object BoxHandleGeometry {
                 }
             }
         }
+
+        if (isLocked) return ImageHandleType.NONE
 
         val local = WhiteboardImage.unrotatePoint(worldX, worldY, x, y, -rotation)
         val dst = dstRect(x, y, width, height)
@@ -905,7 +921,9 @@ data class WhiteboardImage(
     var height: Float,
     var rotation: Float = 0f,
     var isSelected: Boolean = false,
-    var srcCropRect: RectF = RectF(0f, 0f, 1f, 1f)
+    var srcCropRect: RectF = RectF(0f, 0f, 1f, 1f),
+    var isDocumentPage: Boolean = false,
+    var isLocked: Boolean = false
 ) {
     companion object {
         fun unrotatePoint(px: Float, py: Float, cx: Float, cy: Float, angleDeg: Float): PointF {
@@ -1018,22 +1036,39 @@ data class WhiteboardImage(
     fun getBounds(): RectF = getDstRect()
 
     fun getActionMenuCardRect(scaleFactor: Float): RectF =
-        BoxHandleGeometry.uprightActionMenuCardRect(x, y, width, height, rotation, scaleFactor, rowCount = 3)
+        BoxHandleGeometry.uprightActionMenuCardRect(
+            x, y, width, height, rotation, scaleFactor,
+            rowCount = if (isDocumentPage) 4 else 3
+        )
+
+    fun getLockRowRect(scaleFactor: Float): RectF {
+        val card = getActionMenuCardRect(scaleFactor)
+        val rows = if (isDocumentPage) 4f else 3f
+        return RectF(card.left, card.top, card.right, card.top + card.height() / rows)
+    }
 
     fun getDrawRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top, card.right, card.top + card.height() / 3f)
+        val rows = if (isDocumentPage) 4f else 3f
+        val rowH = card.height() / rows
+        val idx = if (isDocumentPage) 1f else 0f
+        return RectF(card.left, card.top + rowH * idx, card.right, card.top + rowH * (idx + 1f))
     }
 
     fun getCopyRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
-        val rowH = card.height() / 3f
-        return RectF(card.left, card.top + rowH, card.right, card.top + rowH * 2f)
+        val rows = if (isDocumentPage) 4f else 3f
+        val rowH = card.height() / rows
+        val idx = if (isDocumentPage) 2f else 1f
+        return RectF(card.left, card.top + rowH * idx, card.right, card.top + rowH * (idx + 1f))
     }
 
     fun getDeleteRowRect(scaleFactor: Float): RectF {
         val card = getActionMenuCardRect(scaleFactor)
-        return RectF(card.left, card.top + card.height() * 2f / 3f, card.right, card.bottom)
+        val rows = if (isDocumentPage) 4f else 3f
+        val rowH = card.height() / rows
+        val idx = if (isDocumentPage) 3f else 2f
+        return RectF(card.left, card.top + rowH * idx, card.right, card.bottom)
     }
 
     fun getRotationHandlePos(scaleFactor: Float): PointF {
@@ -1053,7 +1088,9 @@ data class WhiteboardImage(
             rotation = rotation,
             scaleFactor = scaleFactor,
             thirdAction = ImageHandleType.NONE,
-            isDrawCopyDeleteOrder = true
+            isDrawCopyDeleteOrder = true,
+            hasLockRow = isDocumentPage,
+            isLocked = isLocked
         )
 
     fun getResizeHandlePos(): PointF {
@@ -1135,7 +1172,9 @@ data class WhiteboardImage(
             height = height,
             rotation = rotation,
             isSelected = false,
-            srcCropRect = RectF(srcCropRect)
+            srcCropRect = RectF(srcCropRect),
+            isDocumentPage = isDocumentPage,
+            isLocked = isLocked
         )
     }
 }

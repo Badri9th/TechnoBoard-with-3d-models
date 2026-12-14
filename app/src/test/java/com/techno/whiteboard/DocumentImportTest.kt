@@ -157,6 +157,73 @@ class DocumentImportTest {
         assertNotNull(importRoot.findViewById<TextView>(R.id.btnImportConfirm))
     }
 
+    @Test
+    fun importedDocumentsStartLockedWithLockMenuAboveDraw_normalImagesDoNot() {
+        val ctx = ContextThemeWrapper(RuntimeEnvironment.getApplication(), androidx.appcompat.R.style.Theme_AppCompat_NoActionBar)
+        val canvas = WhiteboardCanvasView(ctx)
+        canvas.layout(0, 0, 1200, 800)
+
+        // Normal image has NO lock option and starts unlocked
+        val normalImg = com.techno.whiteboard.model.WhiteboardImage(
+            bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888),
+            x = 300f,
+            y = 300f,
+            width = 200f,
+            height = 200f
+        )
+        assertEquals(false, normalImg.isDocumentPage)
+        assertEquals(false, normalImg.isLocked)
+        val normalDrawRect = normalImg.getDrawRowRect(1.0f)
+        assertEquals(
+            com.techno.whiteboard.model.ImageHandleType.ACTION_DRAW,
+            normalImg.getHandleHit(normalDrawRect.centerX(), normalDrawRect.centerY(), 1.0f)
+        )
+
+        // Imported document pages start locked with Lock row ABOVE Draw
+        canvas.addImportedDocumentPages(
+            listOf(Bitmap.createBitmap(400, 560, Bitmap.Config.ARGB_8888)),
+            ImportArrangeMode.ROW
+        )
+        val imgField = WhiteboardCanvasView::class.java.getDeclaredField("images").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val imagesList = imgField.get(canvas) as List<com.techno.whiteboard.model.WhiteboardImage>
+        val docImg = imagesList.first()
+        assertTrue(docImg.isDocumentPage)
+        assertTrue(docImg.isLocked)
+
+        val lockRect = docImg.getLockRowRect(1.0f)
+        val drawRect = docImg.getDrawRowRect(1.0f)
+        assertTrue("Lock row must be above Draw row", lockRect.bottom <= drawRect.top + 0.5f)
+        assertEquals(
+            com.techno.whiteboard.model.ImageHandleType.ACTION_LOCK_TOGGLE,
+            docImg.getHandleHit(lockRect.centerX(), lockRect.centerY(), 1.0f)
+        )
+        assertEquals(
+            com.techno.whiteboard.model.ImageHandleType.ACTION_DRAW,
+            docImg.getHandleHit(drawRect.centerX(), drawRect.centerY(), 1.0f)
+        )
+        // Resize handles are disabled while locked
+        val dst = docImg.getDstRect()
+        assertEquals(
+            com.techno.whiteboard.model.ImageHandleType.NONE,
+            docImg.getHandleHit(dst.right, dst.bottom, 1.0f)
+        )
+
+        // Tap Lock toggle -> unlocks document and enables resize handles
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val down = android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, lockRect.centerX(), lockRect.centerY(), 0)
+        val up = android.view.MotionEvent.obtain(t0, t0 + 20, android.view.MotionEvent.ACTION_UP, lockRect.centerX(), lockRect.centerY(), 0)
+        canvas.dispatchTouchEvent(down)
+        canvas.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+        assertEquals(false, docImg.isLocked)
+        assertEquals(
+            com.techno.whiteboard.model.ImageHandleType.BOTTOM_RIGHT,
+            docImg.getHandleHit(dst.right, dst.bottom, 1.0f)
+        )
+    }
+
     private fun buildZip(files: Map<String, String>): ByteArray {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
