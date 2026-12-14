@@ -623,28 +623,17 @@ class SplitBoardContainer @JvmOverloads constructor(
             val holder = zoneContainers[i]
             if (i < count) {
                 val baseColor = getZoneAccentColor(i)
-                val isActive = (i == activeZoneIndex)
-                val strokeColor = if (isActive) {
-                    baseColor
-                } else {
-                    Color.argb(
-                        145,
-                        Color.red(baseColor),
-                        Color.green(baseColor),
-                        Color.blue(baseColor)
-                    )
-                }
                 val borderDrawable = android.graphics.drawable.GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
                     cornerRadius = 10f * density
-                    setStroke(((if (isActive) 3f else 1.75f) * density).toInt().coerceAtLeast(2), strokeColor)
+                    setStroke((2f * density).toInt().coerceAtLeast(2), baseColor)
                 }
                 holder.container.foreground = borderDrawable
 
                 val toolbarBg = android.graphics.drawable.GradientDrawable().apply {
                     setColor(Color.parseColor("#E60F172A"))
                     cornerRadius = 18f * density
-                    setStroke(((if (isActive) 1.75f else 1.1f) * density).toInt().coerceAtLeast(1), strokeColor)
+                    setStroke((1.5f * density).toInt().coerceAtLeast(1), baseColor)
                 }
                 holder.toolbar.background = toolbarBg
             } else {

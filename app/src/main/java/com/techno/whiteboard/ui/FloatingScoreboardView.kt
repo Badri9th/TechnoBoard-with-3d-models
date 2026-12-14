@@ -243,7 +243,13 @@ class FloatingScoreboardView @JvmOverloads constructor(
                     val dist = Math.hypot((event.rawX - startRawX).toDouble(), (event.rawY - startRawY).toDouble())
                     if (dist > 6) {
                         isDragging = true
-                        val bounds = FloatingWindowBoundsHelper.computeSafeBounds(this@FloatingScoreboardView, width.toFloat(), height.toFloat())
+                        val effectiveW = llScoreboardPanelRoot.width.takeIf { it > 0 }?.toFloat() ?: width.toFloat()
+                        val effectiveH = llScoreboardPanelRoot.height.takeIf { it > 0 }?.toFloat() ?: height.toFloat()
+                        val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                            this@FloatingScoreboardView,
+                            effectiveW,
+                            effectiveH
+                        )
                         x = (event.rawX + dX).coerceIn(bounds.minX, bounds.maxX)
                         y = (event.rawY + dY).coerceIn(bounds.minY, bounds.maxY)
                     }

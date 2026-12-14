@@ -7,13 +7,13 @@
     android:background="@drawable/bg_unified_scoreboard_pill"
     android:elevation="16dp"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="6dp">
 
     <!-- Compact Draggable Header Bar -->
     <LinearLayout
         android:id="@+id/llScoreboardHeader"
         android:layout_width="match_parent"
-        android:layout_height="28dp"
+        android:layout_height="22dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="2dp"
@@ -21,8 +21,8 @@
 
         <ImageView
             android:id="@+id/ivTrophyDrag"
-            android:layout_width="17dp"
-            android:layout_height="17dp"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
             android:contentDescription="Scoreboard"
             android:src="@drawable/ic_trophy"
             app:tint="#FBBF24" />
@@ -30,10 +30,10 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:text="Scoreboard"
+            android:layout_marginStart="4dp"
+            android:text="Scores"
             android:textColor="#F8FAFC"
-            android:textSize="12sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
 
         <View
@@ -45,20 +45,20 @@
             android:id="@+id/btnSwitchToSeparate"
             style="@style/Widget.MaterialComponents.Button"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
-            android:layout_marginStart="6dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="5dp"
             android:backgroundTint="#1E293B"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp"
             android:text="Per-Zone"
             android:textAllCaps="false"
             android:textColor="#38BDF8"
-            android:textSize="10sp"
+            android:textSize="8.5sp"
             android:textStyle="bold"
-            app:cornerRadius="6dp"
+            app:cornerRadius="5dp"
             app:strokeColor="#38BDF8"
             app:strokeWidth="1dp" />
 
@@ -66,43 +66,43 @@
             android:id="@+id/btnShowResults"
             style="@style/Widget.MaterialComponents.Button"
             android:layout_width="wrap_content"
-            android:layout_height="24dp"
-            android:layout_marginStart="5dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="4dp"
             android:backgroundTint="#1E293B"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="7dp"
-            android:paddingEnd="7dp"
+            android:paddingStart="5dp"
+            android:paddingEnd="5dp"
             android:text="Winner"
             android:textAllCaps="false"
             android:textColor="#FBBF24"
-            android:textSize="10sp"
+            android:textSize="8.5sp"
             android:textStyle="bold"
-            app:cornerRadius="6dp"
+            app:cornerRadius="5dp"
             app:strokeColor="#FBBF24"
             app:strokeWidth="1dp" />
 
         <ImageButton
             android:id="@+id/btnScoreboardResetAll"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="5dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Reset All Scores"
-            android:padding="4dp"
+            android:padding="2dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_reset"
             app:tint="#94A3B8" />
 
         <ImageButton
             android:id="@+id/btnCloseScoreboard"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
             android:layout_marginStart="2dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Close Scoreboard"
-            android:padding="4dp"
+            android:padding="2dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_close"
             app:tint="#94A3B8" />
@@ -112,7 +112,7 @@
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -122,9 +122,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="86dp"
+            android:minWidth="64dp"
             android:orientation="vertical"
-            android:padding="6dp">
+            android:padding="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -135,23 +135,23 @@
                 <TextView
                     android:id="@+id/tvUnifiedBadgeZ1"
                     android:layout_width="wrap_content"
-                    android:layout_height="20dp"
+                    android:layout_height="17dp"
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:maxWidth="72dp"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:maxWidth="54dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="Group 1"
                     android:textColor="#FFFFFF"
-                    android:textSize="10sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/ivUnifiedLeaderZ1"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginStart="3dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="2dp"
                     android:contentDescription="Leader"
                     android:src="@drawable/ic_trophy"
                     android:visibility="gone"
@@ -161,17 +161,17 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnUnifiedMinusZ1"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Decrease Group 1"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_minus"
                     app:tint="#F87171" />
@@ -180,22 +180,22 @@
                     android:id="@+id/tvUnifiedScoreZ1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:gravity="center"
-                    android:minWidth="24dp"
+                    android:minWidth="18dp"
                     android:text="0"
                     android:textColor="#FFFFFF"
-                    android:textSize="18sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btnUnifiedPlusZ1"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Increase Group 1"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_plus"
                     app:tint="#34D399" />
@@ -205,9 +205,9 @@
         <View
             android:id="@+id/divZone2"
             android:layout_width="1dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:background="#334155" />
 
         <!-- GROUP 2 -->
@@ -216,9 +216,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="86dp"
+            android:minWidth="64dp"
             android:orientation="vertical"
-            android:padding="6dp">
+            android:padding="4dp">
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -229,23 +229,23 @@
                 <TextView
                     android:id="@+id/tvUnifiedBadgeZ2"
                     android:layout_width="wrap_content"
-                    android:layout_height="20dp"
+                    android:layout_height="17dp"
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:maxWidth="72dp"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:maxWidth="54dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="Group 2"
                     android:textColor="#FFFFFF"
-                    android:textSize="10sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/ivUnifiedLeaderZ2"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginStart="3dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="2dp"
                     android:contentDescription="Leader"
                     android:src="@drawable/ic_trophy"
                     android:visibility="gone"
@@ -255,17 +255,17 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnUnifiedMinusZ2"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Decrease Group 2"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_minus"
                     app:tint="#F87171" />
@@ -274,22 +274,22 @@
                     android:id="@+id/tvUnifiedScoreZ2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:gravity="center"
-                    android:minWidth="24dp"
+                    android:minWidth="18dp"
                     android:text="0"
                     android:textColor="#FFFFFF"
-                    android:textSize="18sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btnUnifiedPlusZ2"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Increase Group 2"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_plus"
                     app:tint="#34D399" />
@@ -299,9 +299,9 @@
         <View
             android:id="@+id/divZone3"
             android:layout_width="1dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:background="#334155"
             android:visibility="gone" />
 
@@ -311,9 +311,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="86dp"
+            android:minWidth="64dp"
             android:orientation="vertical"
-            android:padding="6dp"
+            android:padding="4dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -325,23 +325,23 @@
                 <TextView
                     android:id="@+id/tvUnifiedBadgeZ3"
                     android:layout_width="wrap_content"
-                    android:layout_height="20dp"
+                    android:layout_height="17dp"
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:maxWidth="72dp"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:maxWidth="54dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="Group 3"
                     android:textColor="#FFFFFF"
-                    android:textSize="10sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/ivUnifiedLeaderZ3"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginStart="3dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="2dp"
                     android:contentDescription="Leader"
                     android:src="@drawable/ic_trophy"
                     android:visibility="gone"
@@ -351,17 +351,17 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnUnifiedMinusZ3"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Decrease Group 3"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_minus"
                     app:tint="#F87171" />
@@ -370,22 +370,22 @@
                     android:id="@+id/tvUnifiedScoreZ3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:gravity="center"
-                    android:minWidth="24dp"
+                    android:minWidth="18dp"
                     android:text="0"
                     android:textColor="#FFFFFF"
-                    android:textSize="18sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btnUnifiedPlusZ3"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Increase Group 3"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_plus"
                     app:tint="#34D399" />
@@ -395,9 +395,9 @@
         <View
             android:id="@+id/divZone4"
             android:layout_width="1dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:background="#334155"
             android:visibility="gone" />
 
@@ -407,9 +407,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minWidth="86dp"
+            android:minWidth="64dp"
             android:orientation="vertical"
-            android:padding="6dp"
+            android:padding="4dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -421,23 +421,23 @@
                 <TextView
                     android:id="@+id/tvUnifiedBadgeZ4"
                     android:layout_width="wrap_content"
-                    android:layout_height="20dp"
+                    android:layout_height="17dp"
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="1"
-                    android:maxWidth="72dp"
-                    android:paddingStart="7dp"
-                    android:paddingEnd="7dp"
+                    android:maxWidth="54dp"
+                    android:paddingStart="5dp"
+                    android:paddingEnd="5dp"
                     android:text="Group 4"
                     android:textColor="#FFFFFF"
-                    android:textSize="10sp"
+                    android:textSize="9sp"
                     android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/ivUnifiedLeaderZ4"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginStart="3dp"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="2dp"
                     android:contentDescription="Leader"
                     android:src="@drawable/ic_trophy"
                     android:visibility="gone"
@@ -447,17 +447,17 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="3dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnUnifiedMinusZ4"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Decrease Group 4"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_minus"
                     app:tint="#F87171" />
@@ -466,22 +466,22 @@
                     android:id="@+id/tvUnifiedScoreZ4"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:gravity="center"
-                    android:minWidth="24dp"
+                    android:minWidth="18dp"
                     android:text="0"
                     android:textColor="#FFFFFF"
-                    android:textSize="18sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btnUnifiedPlusZ4"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:background="@drawable/bg_score_circle_btn"
                     android:contentDescription="Increase Group 4"
-                    android:padding="4dp"
+                    android:padding="3dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_plus"
                     app:tint="#34D399" />

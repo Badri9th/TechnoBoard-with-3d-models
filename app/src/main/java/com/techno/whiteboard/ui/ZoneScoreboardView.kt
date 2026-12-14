@@ -231,10 +231,10 @@ class ZoneScoreboardView @JvmOverloads constructor(
 
         val rootBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 19f * density
+            cornerRadius = 14f * density
             setColor(Color.parseColor("#F20B132B"))
             setStroke(
-                ((if (isLeader) 2f else 1.3f) * density).toInt().coerceAtLeast(2),
+                ((if (isLeader) 1.75f else 1.2f) * density).toInt().coerceAtLeast(2),
                 if (isLeader) Color.parseColor("#FBBF24") else zoneColor
             )
         }

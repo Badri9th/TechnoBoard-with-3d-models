@@ -505,4 +505,31 @@ class SelectionAndBrowserScaleTest {
         com.techno.whiteboard.model.ScoreboardManager.setGroupName(0, "Group 1")
         com.techno.whiteboard.model.ScoreboardManager.setGroupName(1, "Group 2")
     }
+
+    @Test
+    fun unifiedScoreboardWithWrapContentIsFreelyDraggable() {
+        val ctx = themedContext()
+        val host = FrameLayout(ctx)
+        val sb = com.techno.whiteboard.ui.FloatingScoreboardView(ctx).apply { visibleZoneCount = 2 }
+        host.addView(
+            sb,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        host.measure(
+            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY)
+        )
+        host.layout(0, 0, 1200, 800)
+
+        val bounds = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+            sb,
+            sb.width.toFloat(),
+            sb.height.toFloat()
+        )
+        assertTrue("Unified scoreboard must have horizontal drag range", bounds.maxX > bounds.minX)
+        assertTrue("Unified scoreboard must have vertical drag range", bounds.maxY > bounds.minY)
+    }
 }

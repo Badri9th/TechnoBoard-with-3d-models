@@ -115,7 +115,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var viewSplitZoneDot: View
     private lateinit var tvSplitActiveZoneLabel: TextView
     private lateinit var btnSplitTemplates: ImageButton
-    private lateinit var btnSplitPanZoom: ImageButton
     private lateinit var btnSplitClearAll: ImageButton
     private lateinit var btnSplitExitToFull: View
 
@@ -697,7 +696,6 @@ class MainActivity : AppCompatActivity() {
         viewSplitZoneDot = findViewById(R.id.viewSplitZoneDot)
         tvSplitActiveZoneLabel = findViewById(R.id.tvSplitActiveZoneLabel)
         btnSplitTemplates = findViewById(R.id.btnSplitTemplates)
-        btnSplitPanZoom = findViewById(R.id.btnSplitPanZoom)
         btnSplitClearAll = findViewById(R.id.btnSplitClearAll)
         btnSplitExitToFull = findViewById(R.id.btnSplitExitToFull)
 
@@ -835,10 +833,6 @@ class MainActivity : AppCompatActivity() {
                 ScoreboardMode.SEPARATE -> showSeparateScoreboards()
                 ScoreboardMode.OFF -> closeAllScoreboards()
             }
-        }
-
-        btnSplitPanZoom.setOnClickListener {
-            togglePanZoom(splitBoardContainer.getActiveCanvas())
         }
 
         btnSplitClearAll.setOnClickListener { v ->
@@ -2083,18 +2077,21 @@ class MainActivity : AppCompatActivity() {
             sb.elevation = 42f * resources.displayMetrics.density
             sb.bringToFront()
             sb.updateScoresDisplay()
+            sb.post {
+                val safe = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+                    sb,
+                    sb.width.toFloat(),
+                    sb.height.toFloat()
+                )
+                sb.x = sb.x.coerceIn(safe.minX, safe.maxX)
+                sb.y = sb.y.coerceIn(safe.minY, safe.maxY)
+            }
             return
         }
 
         val scoreboard = FloatingScoreboardView(this)
         scoreboard.visibleZoneCount = visibleZones
         scoreboard.elevation = 42f * resources.displayMetrics.density
-
-        val dm = resources.displayMetrics
-        val screenW = dm.widthPixels
-        val sbW = (320 * dm.density).toInt()
-        scoreboard.x = ((screenW - sbW) / 2f).coerceAtLeast(20f)
-        scoreboard.y = (70 * dm.density)
 
         scoreboard.onSwitchToSeparateRequested = {
             showSeparateScoreboards()
@@ -2109,8 +2106,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         activeScoreboardView = scoreboard
-        flFloatingScoreboardContainer.addView(scoreboard)
+        flFloatingScoreboardContainer.addView(
+            scoreboard,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
         scoreboard.bringToFront()
+        scoreboard.post {
+            val dm = resources.displayMetrics
+            val safe = com.techno.whiteboard.ui.FloatingWindowBoundsHelper.computeSafeBounds(
+                scoreboard,
+                scoreboard.width.toFloat(),
+                scoreboard.height.toFloat()
+            )
+            scoreboard.x = ((dm.widthPixels - scoreboard.width) / 2f).coerceIn(safe.minX, safe.maxX)
+            scoreboard.y = safe.minY
+        }
     }
 
     fun showSeparateScoreboards() {
@@ -2260,10 +2273,6 @@ class MainActivity : AppCompatActivity() {
         btnUnifiedShapes.setColorFilter(if (canvas.toolState.toolType == ToolType.SHAPE) activeColor else inactiveColor)
         val isHand = canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT
         btnUnifiedHand.setColorFilter(if (isHand) activeColor else inactiveColor)
-        btnSplitPanZoom.setColorFilter(
-            if (canvas.toolState.toolType == ToolType.PAN_ZOOM) Color.parseColor("#38BDF8")
-            else Color.parseColor("#CBD5E1")
-        )
         if (canvas.toolState.toolType == ToolType.LASSO_SELECT) {
             btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
             currentHandToolType = ToolType.LASSO_SELECT
@@ -5119,7 +5128,6 @@ class MainActivity : AppCompatActivity() {
         TooltipHelper.setupTooltip(btnSplitTemplates, "Background Templates", "Change board background for all split zones.")
         TooltipHelper.setupTooltip(findViewById(R.id.btnSplitTimer), "Timer & Stopwatch", "Open draggable floating timer with stopwatch & countdown modes.")
         TooltipHelper.setupTooltip(findViewById(R.id.btnSplitScoreboard), "Scoreboard", "Open Unified or Per-Zone scoreboard menu.")
-        TooltipHelper.setupTooltip(btnSplitPanZoom, "Pan & Zoom", "Move or zoom active zone canvas.")
         TooltipHelper.setupTooltip(btnSplitClearAll, "Clear Canvas", "Clear active zone or clear all split zones.")
         TooltipHelper.setupTooltip(btnSplitExitToFull, "Exit Split Screen", "Return directly to single full-screen canvas.")
 

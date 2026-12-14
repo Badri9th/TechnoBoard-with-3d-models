@@ -3,39 +3,39 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/llZoneScoreboardRoot"
     android:layout_width="wrap_content"
-    android:layout_height="38dp"
+    android:layout_height="28dp"
     android:background="@drawable/bg_zone_scoreboard_pill"
     android:elevation="12dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="6dp"
-    android:paddingTop="3dp"
-    android:paddingEnd="6dp"
-    android:paddingBottom="3dp">
+    android:paddingStart="4dp"
+    android:paddingTop="2dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="2dp">
 
     <!-- Group Name / Zone Color Pill -->
     <TextView
         android:id="@+id/tvZoneBadge"
         android:layout_width="wrap_content"
-        android:layout_height="26dp"
+        android:layout_height="20dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:maxWidth="84dp"
-        android:minWidth="40dp"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
+        android:maxWidth="56dp"
+        android:minWidth="32dp"
+        android:paddingStart="5dp"
+        android:paddingEnd="5dp"
         android:text="Group 1"
         android:textColor="#FFFFFF"
-        android:textSize="11sp"
+        android:textSize="9sp"
         android:textStyle="bold" />
 
     <!-- Leader Crown / Trophy Indicator -->
     <ImageView
         android:id="@+id/ivZoneLeader"
-        android:layout_width="15dp"
-        android:layout_height="15dp"
-        android:layout_marginStart="4dp"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_marginStart="3dp"
         android:contentDescription="Leader"
         android:src="@drawable/ic_trophy"
         android:visibility="gone"
@@ -44,12 +44,12 @@
     <!-- Minus Button (-1) -->
     <ImageButton
         android:id="@+id/btnZoneMinus"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_marginStart="5dp"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_marginStart="3dp"
         android:background="@drawable/bg_score_circle_btn"
         android:contentDescription="Decrease Score"
-        android:padding="4dp"
+        android:padding="3dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_minus"
         app:tint="#F87171" />
@@ -59,23 +59,23 @@
         android:id="@+id/tvZoneScore"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_marginStart="5dp"
-        android:layout_marginEnd="5dp"
+        android:layout_marginStart="3dp"
+        android:layout_marginEnd="3dp"
         android:gravity="center"
-        android:minWidth="24dp"
+        android:minWidth="18dp"
         android:text="0"
         android:textColor="#FFFFFF"
-        android:textSize="16sp"
+        android:textSize="12.5sp"
         android:textStyle="bold" />
 
     <!-- Plus Button (+1, Long-press +5) -->
     <ImageButton
         android:id="@+id/btnZonePlus"
-        android:layout_width="26dp"
-        android:layout_height="26dp"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
         android:background="@drawable/bg_score_circle_btn"
         android:contentDescription="Increase Score"
-        android:padding="4dp"
+        android:padding="3dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_plus"
         app:tint="#34D399" />
@@ -83,12 +83,12 @@
     <!-- Quick Menu / Reset Button -->
     <ImageButton
         android:id="@+id/btnZoneReset"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:layout_marginStart="4dp"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_marginStart="3dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="Scoreboard Options"
-        android:padding="3dp"
+        android:padding="2dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_reset"
         app:tint="#94A3B8" />

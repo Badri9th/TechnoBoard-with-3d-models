@@ -498,19 +498,6 @@
             android:src="@drawable/ic_trophy"
             app:tint="#FBBF24" />
 
-        <!-- Pan / Zoom for Split Mode -->
-        <ImageButton
-            android:id="@+id/btnSplitPanZoom"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginEnd="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/pan_zoom"
-            android:padding="5dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_pan_zoom"
-            app:tint="#CBD5E1" />
-
         <!-- Clear Board Dropdown -->
         <ImageButton
             android:id="@+id/btnSplitClearAll"
