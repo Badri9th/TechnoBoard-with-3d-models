@@ -432,6 +432,43 @@ class FloatingBrowserView @JvmOverloads constructor(
                     injectImageClickScript()
                 }
             }
+
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message?
+            ): Boolean {
+                val hitResult = view?.hitTestResult
+                val targetUrl = hitResult?.extra
+                if (!targetUrl.isNullOrEmpty() &&
+                    (targetUrl.startsWith("http://", ignoreCase = true) ||
+                        targetUrl.startsWith("https://", ignoreCase = true))
+                ) {
+                    if (!handleUrlNavigation(targetUrl)) {
+                        view.loadUrl(targetUrl)
+                    }
+                    return false
+                }
+                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                val tempWebView = WebView(context)
+                tempWebView.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        v: WebView?,
+                        request: android.webkit.WebResourceRequest?
+                    ): Boolean {
+                        val nextUrl = request?.url?.toString() ?: return true
+                        if (!handleUrlNavigation(nextUrl)) {
+                            view?.loadUrl(nextUrl)
+                        }
+                        tempWebView.destroy()
+                        return true
+                    }
+                }
+                transport.webView = tempWebView
+                resultMsg.sendToTarget()
+                return true
+            }
         }
 
         // Long press on ANY image on the web page to show minimal insert option dialog
@@ -658,21 +695,22 @@ class FloatingBrowserView @JvmOverloads constructor(
                     var isGoogle = location.hostname.indexOf('google.') !== -1;
 
                     if (isGoogle) {
-                        // 1. Google Images preview image classes (choose the slide centered in viewport)
-                        var previewClasses = ['sFlh5c', 'iPVvYb', 'r48jcc', 'K35Dqb'];
+                        // 1. Google Images preview image classes (works on both Mobile center & Desktop side-panel)
+                        var previewClasses = ['sFlh5c', 'iPVvYb', 'r48jcc', 'K35Dqb', 'n3VNCb', 'pT0Scc'];
                         var bestPImg = null;
-                        var bestDist = Infinity;
+                        var bestArea = 0;
                         for (var i = 0; i < previewClasses.length; i++) {
                             var pImgs = document.querySelectorAll('img.' + previewClasses[i]);
                             for (var j = 0; j < pImgs.length; j++) {
                                 var im = pImgs[j];
                                 if (im.src && (im.offsetWidth > 60 || im.naturalWidth > 60)) {
                                     var r = im.getBoundingClientRect();
-                                    if (r.width > 60 && r.height > 60 && r.bottom > 20 && r.top < winH - 20) {
-                                        var centerX = r.left + r.width / 2;
-                                        var dist = Math.abs(centerX - winW / 2);
-                                        if (r.right > winW * 0.25 && r.left < winW * 0.75 && dist < bestDist) {
-                                            bestDist = dist;
+                                    if (r.width > 60 && r.height > 60 &&
+                                        r.right > 10 && r.left < winW - 10 &&
+                                        r.bottom > 10 && r.top < winH - 10) {
+                                        var area = r.width * r.height;
+                                        if (area > bestArea) {
+                                            bestArea = area;
                                             bestPImg = im;
                                         }
                                     }
@@ -681,26 +719,48 @@ class FloatingBrowserView @JvmOverloads constructor(
                         }
                         if (bestPImg) return bestPImg;
 
-                        // 2. Google Images preview container (figiqf or dialog ujKaBc)
-                        var previewContainers = document.querySelectorAll('div[jsname="figiqf"], div[jsname="ujKaBc"]');
+                        // 2. Google Images preview containers (mobile + desktop side drawer / dialog)
+                        var previewContainers = document.querySelectorAll(
+                            'div[jsname="figiqf"], div[jsname="ujKaBc"], div[jsname="CGzTbd"], div[jsname="v6700c"], div#islsp, div[role="dialog"], div[aria-modal="true"]'
+                        );
                         for (var c = 0; c < previewContainers.length; c++) {
                             var container = previewContainers[c];
                             if (container.offsetWidth > 50 && container.offsetHeight > 50) {
-                                var cImg = container.querySelector('img');
-                                if (cImg && cImg.offsetWidth > 100 && cImg.offsetHeight > 80 && cImg.src && cImg.src.indexOf('data:image/svg') === -1) {
-                                    return cImg;
+                                var imgs = container.querySelectorAll('img');
+                                for (var k = 0; k < imgs.length; k++) {
+                                    var cImg = imgs[k];
+                                    var cr = cImg.getBoundingClientRect();
+                                    if (cr.width > 80 && cr.height > 60 &&
+                                        cr.right > 10 && cr.left < winW - 10 &&
+                                        cr.bottom > 10 && cr.top < winH - 10 &&
+                                        cImg.src && cImg.src.indexOf('data:image/svg') === -1) {
+                                        return cImg;
+                                    }
                                 }
                             }
                         }
                     } else {
-                        // Non-Google pages: ONLY if an explicit lightbox/modal dialog is open
-                        var dialogs = document.querySelectorAll('[role="dialog"] img, .modal img, .lightbox img');
+                        // Non-Google pages: lightbox / modal / dialog images (desktop & mobile)
+                        var dialogs = document.querySelectorAll('[role="dialog"] img, [aria-modal="true"] img, .modal img, .lightbox img');
                         for (var d = 0; d < dialogs.length; d++) {
                             var dImg = dialogs[d];
                             var dr = dImg.getBoundingClientRect();
-                            if (dr.width > winW * 0.60 && dr.height > 100 && dr.bottom > 20 && dr.top < winH - 20) {
+                            if (dr.width > 100 && dr.height > 80 &&
+                                dr.right > 10 && dr.left < winW - 10 &&
+                                dr.bottom > 10 && dr.top < winH - 10) {
                                 return dImg;
                             }
+                        }
+                    }
+
+                    // 3. Fallback: last clicked/tapped image if still visible in viewport
+                    if (lastTappedImg && document.contains(lastTappedImg) && lastTappedImg.src &&
+                        lastTappedImg.src.indexOf('data:image/svg') === -1) {
+                        var lr = lastTappedImg.getBoundingClientRect();
+                        if (lr.width >= 60 && lr.height >= 60 &&
+                            lr.right > 10 && lr.left < winW - 10 &&
+                            lr.bottom > 10 && lr.top < winH - 10) {
+                            return lastTappedImg;
                         }
                     }
 
@@ -770,20 +830,21 @@ class FloatingBrowserView @JvmOverloads constructor(
                 var touchStartY = 0;
                 var isScrolling = false;
 
-                document.addEventListener('touchstart', function(e) {
+                function handlePointerStart(clientX, clientY, target) {
                     didLongPress = false;
                     if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-                    if (!e.touches || e.touches.length === 0) return;
-                    touchStartX = e.touches[0].clientX;
-                    touchStartY = e.touches[0].clientY;
+                    touchStartX = clientX;
+                    touchStartY = clientY;
                     isScrolling = false;
 
-                    if (e.target && (e.target.id === 'wb-global-insert-btn' || (e.target.closest && e.target.closest('#wb-global-insert-btn')))) {
+                    if (target && (target.id === 'wb-global-insert-btn' || (target.closest && target.closest('#wb-global-insert-btn')))) {
                         return;
                     }
 
                     var img = findImageAtPoint(touchStartX, touchStartY);
                     if (img) {
+                        lastTappedImg = img;
+                        setTimeout(updateInsertHighResButton, 150);
                         var fallbackSrc = img.currentSrc || img.src || '';
                         var highResUrl = getHighResImageUrl(img) || fallbackSrc;
                         if (highResUrl) {
@@ -799,6 +860,16 @@ class FloatingBrowserView @JvmOverloads constructor(
                             }, 450);
                         }
                     }
+                }
+
+                document.addEventListener('touchstart', function(e) {
+                    if (!e.touches || e.touches.length === 0) return;
+                    handlePointerStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+                }, { capture: true, passive: true });
+
+                document.addEventListener('mousedown', function(e) {
+                    if (e.button !== 0) return;
+                    handlePointerStart(e.clientX, e.clientY, e.target);
                 }, { capture: true, passive: true });
 
                 document.addEventListener('touchmove', function(e) {
@@ -822,6 +893,18 @@ class FloatingBrowserView @JvmOverloads constructor(
                 }, { capture: true });
 
                 document.addEventListener('touchcancel', function() {
+                    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+                }, { capture: true, passive: true });
+
+                document.addEventListener('mousemove', function(e) {
+                    if (pressTimer && Math.hypot(e.clientX - touchStartX, e.clientY - touchStartY) > 25) {
+                        isScrolling = true;
+                        clearTimeout(pressTimer);
+                        pressTimer = null;
+                    }
+                }, { capture: true, passive: true });
+
+                document.addEventListener('mouseup', function() {
                     if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
                 }, { capture: true, passive: true });
             })();

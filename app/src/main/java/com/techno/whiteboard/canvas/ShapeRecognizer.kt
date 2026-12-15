@@ -139,12 +139,15 @@ object ShapeRecognizer {
         }
 
         // 2e. Parallelogram / Trapezoid Check (before Rectangle so slanted quads aren't swallowed as Rectangles)
-        if (simplified.size == 4 && rectFillRatio in 0.50f..0.88f) {
-            detectParallelogramOrTrapezoid(simplified, bounds)?.let { return it }
+        if (simplified.size in 4..6 && rectFillRatio in 0.48f..0.88f) {
+            val quad = if (simplified.size == 4) simplified else simplifyClosedPolygon(resampled, diag * 0.12f)
+            if (quad.size == 4) {
+                detectParallelogramOrTrapezoid(quad, bounds)?.let { return it }
+            }
         }
 
         // 2f. Rectangle / Square Check
-        if (rectFillRatio >= 0.70f && simplified.size in 4..6) {
+        if (rectFillRatio >= 0.70f && simplified.size in 4..7) {
             val aspectDiff = abs(w - h) / max(1f, max(w, h))
             return if (aspectDiff <= 0.16f) {
                 val cx = bounds.centerX()
@@ -499,41 +502,151 @@ object ShapeRecognizer {
             val w = right - left
             val h = bottom - top
             if (w < 60f || h < 60f) continue
+            val isOpenT = cand.shapeType == ShapeType.TABLE && cand.customShapeId == "T_TABLE"
 
             if (isVertical) {
                 val midX = (first.x + last.x) / 2f
                 val minY = min(first.y, last.y)
                 val maxY = max(first.y, last.y)
-                if (midX !in (left + w * 0.08f)..(right - w * 0.08f)) continue
-                if (minY < top - tol || maxY > bottom + tol || (maxY - minY) < h * 0.55f) continue
+                if (minY < top - tol || maxY > bottom + tol || (maxY - minY) < h * 0.40f) continue
 
-                val frac = ((midX - left) / w).coerceIn(0.08f, 0.92f)
-                if (cand.tableColSplits.any { abs(it - frac) < 0.06f }) continue
+                // 1a. Column divider INSIDE existing box/table
+                if (midX in (left + w * 0.08f)..(right - w * 0.08f)) {
+                    val frac = ((midX - left) / w).coerceIn(0.08f, 0.92f)
+                    if (cand.tableColSplits.any { abs(it - frac) < 0.06f }) continue
 
-                val updated = cand.deepCopy().apply {
-                    shapeType = ShapeType.TABLE
-                    tableColSplits.add(frac)
-                    tableColSplits.sort()
-                    invalidateCache()
+                    val updated = cand.deepCopy().apply {
+                        shapeType = ShapeType.TABLE
+                        tableColSplits.add(frac)
+                        tableColSplits.sort()
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
                 }
-                return TableDividerMatch(cand, updated)
+
+                // 1b. Extra column added to the RIGHT of existing table
+                if (cand.shapeType == ShapeType.TABLE && midX > right + 8f && midX <= right + max(w * 0.75f, 240f)) {
+                    val newW = midX - left
+                    val updated = cand.deepCopy().apply {
+                        startPoint = DrawingPoint(left, top, sp.pressure, sp.timestamp)
+                        endPoint = DrawingPoint(midX, bottom, ep.pressure, ep.timestamp)
+                        val rescaled = tableColSplits.map { (it * w) / newW }.toMutableList()
+                        rescaled.add(w / newW)
+                        if (isOpenT) rescaled.add(1.0f)
+                        tableColSplits.clear()
+                        tableColSplits.addAll(rescaled.sorted())
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
+                }
             } else {
                 val midY = (first.y + last.y) / 2f
                 val minX = min(first.x, last.x)
                 val maxX = max(first.x, last.x)
-                if (midY !in (top + h * 0.08f)..(bottom - h * 0.08f)) continue
-                if (minX < left - tol || maxX > right + tol || (maxX - minX) < w * 0.55f) continue
+                if (minX < left - tol || maxX > right + tol || (maxX - minX) < w * 0.40f) continue
 
-                val frac = ((midY - top) / h).coerceIn(0.08f, 0.92f)
-                if (cand.tableRowSplits.any { abs(it - frac) < 0.06f }) continue
+                // 2a. Row divider INSIDE existing box/table
+                if (midY in (top + h * 0.08f)..(bottom - h * 0.08f)) {
+                    val frac = ((midY - top) / h).coerceIn(0.08f, 0.92f)
+                    if (cand.tableRowSplits.any { abs(it - frac) < 0.06f }) continue
 
-                val updated = cand.deepCopy().apply {
-                    shapeType = ShapeType.TABLE
-                    tableRowSplits.add(frac)
-                    tableRowSplits.sort()
-                    invalidateCache()
+                    val updated = cand.deepCopy().apply {
+                        shapeType = ShapeType.TABLE
+                        tableRowSplits.add(frac)
+                        tableRowSplits.sort()
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
                 }
-                return TableDividerMatch(cand, updated)
+
+                // 2b. Extra row added BELOW existing table
+                if (cand.shapeType == ShapeType.TABLE && midY > bottom + 8f && midY <= bottom + max(h * 0.75f, 200f)) {
+                    val newH = midY - top
+                    val updated = cand.deepCopy().apply {
+                        startPoint = DrawingPoint(left, top, sp.pressure, sp.timestamp)
+                        endPoint = DrawingPoint(right, midY, ep.pressure, ep.timestamp)
+                        val rescaled = tableRowSplits.map { (it * h) / newH }.toMutableList()
+                        if (isOpenT) {
+                            rescaled.add(1.0f)
+                        } else {
+                            rescaled.add(h / newH)
+                        }
+                        tableRowSplits.clear()
+                        tableRowSplits.addAll(rescaled.sorted())
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
+                }
+            }
+        }
+
+        // 3. Recognize a 2-stroke Comparison Table ("T" chart) from two perpendicular lines
+        for (i in existingStrokes.indices.reversed()) {
+            val cand = existingStrokes[i]
+            val (cStart, cEnd, cArc) = extractLineOrArcEndpoints(cand, scaleFactor) ?: continue
+            if (cArc != null) continue
+            val cDx = abs(cEnd.x - cStart.x)
+            val cDy = abs(cEnd.y - cStart.y)
+
+            if (isVertical && cDx >= cDy * 2.5f && cDx >= 70f) {
+                // Existing horizontal top bar + new vertical stem
+                val hLeft = min(cStart.x, cEnd.x)
+                val hRight = max(cStart.x, cEnd.x)
+                val hY = (cStart.y + cEnd.y) / 2f
+                val vX = (first.x + last.x) / 2f
+                val vTop = min(first.y, last.y)
+                val vBottom = max(first.y, last.y)
+                val hW = hRight - hLeft
+                if (vX in (hLeft + hW * 0.15f)..(hRight - hW * 0.15f) &&
+                    abs(vTop - hY) <= tol &&
+                    (vBottom - hY) >= 45f
+                ) {
+                    val colFrac = ((vX - hLeft) / hW).coerceIn(0.15f, 0.85f)
+                    val updated = cand.deepCopy().apply {
+                        toolType = ToolType.SHAPE
+                        shapeType = ShapeType.TABLE
+                        customShapeId = "T_TABLE"
+                        startPoint = DrawingPoint(hLeft, hY, cStart.pressure, cStart.timestamp)
+                        endPoint = DrawingPoint(hRight, vBottom, cEnd.pressure, cEnd.timestamp)
+                        points.clear()
+                        tableColSplits.clear()
+                        tableColSplits.add(colFrac)
+                        tableRowSplits.clear()
+                        tableRowSplits.add(0f)
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
+                }
+            } else if (isHorizontal && cDy >= cDx * 2.5f && cDy >= 50f) {
+                // Existing vertical stem + new horizontal top bar
+                val vX = (cStart.x + cEnd.x) / 2f
+                val vTop = min(cStart.y, cEnd.y)
+                val vBottom = max(cStart.y, cEnd.y)
+                val hLeft = min(first.x, last.x)
+                val hRight = max(first.x, last.x)
+                val hY = (first.y + last.y) / 2f
+                val hW = hRight - hLeft
+                if (hW >= 70f &&
+                    vX in (hLeft + hW * 0.15f)..(hRight - hW * 0.15f) &&
+                    abs(hY - vTop) <= tol &&
+                    (vBottom - hY) >= 45f
+                ) {
+                    val colFrac = ((vX - hLeft) / hW).coerceIn(0.15f, 0.85f)
+                    val updated = cand.deepCopy().apply {
+                        toolType = ToolType.SHAPE
+                        shapeType = ShapeType.TABLE
+                        customShapeId = "T_TABLE"
+                        startPoint = DrawingPoint(hLeft, hY, first.pressure, first.timestamp)
+                        endPoint = DrawingPoint(hRight, vBottom, last.pressure, last.timestamp)
+                        points.clear()
+                        tableColSplits.clear()
+                        tableColSplits.add(colFrac)
+                        tableRowSplits.clear()
+                        tableRowSplits.add(0f)
+                        invalidateCache()
+                    }
+                    return TableDividerMatch(cand, updated)
+                }
             }
         }
         return null
@@ -636,14 +749,14 @@ object ShapeRecognizer {
         bounds: RectF,
         rectFillRatio: Float
     ): Boolean {
-        if (simplifiedFine.size !in 8..12) return false
-        if (rectFillRatio !in 0.18f..0.55f) return false
+        if (simplifiedFine.size !in 7..14) return false
+        if (rectFillRatio !in 0.16f..0.58f) return false
         val cx = bounds.centerX()
         val cy = bounds.centerY()
         val radii = simplifiedFine.map { hypot(it.x - cx, it.y - cy) }
         val rMin = radii.minOrNull() ?: return false
         val rMax = radii.maxOrNull() ?: return false
-        if (rMin <= 1f || rMax / rMin < 1.45f) return false
+        if (rMin <= 1f || rMax / rMin < 1.38f) return false
         var transitions = 0
         val mid = (rMin + rMax) / 2f
         for (i in radii.indices) {
@@ -651,7 +764,7 @@ object ShapeRecognizer {
             val b = radii[(i + 1) % radii.size] >= mid
             if (a != b) transitions++
         }
-        return transitions >= 8
+        return transitions >= 6
     }
 
     private fun isHeartFit(resampled: List<PointF>, bounds: RectF): Boolean {
@@ -660,19 +773,19 @@ object ShapeRecognizer {
         if (w < 1f || h < 1f) return false
         val cx = bounds.centerX()
         // Top-center notch: point near x = cx in top half must dip noticeably below bounds.top
-        val topCenterPts = resampled.filter { abs(it.x - cx) <= w * 0.08f && it.y < bounds.centerY() }
+        val topCenterPts = resampled.filter { abs(it.x - cx) <= w * 0.12f && it.y < bounds.centerY() }
         if (topCenterPts.isEmpty()) return false
         val notchY = topCenterPts.maxOf { it.y }
         if (notchY < bounds.top + h * 0.14f) return false
 
-        // Upper left & right lobes must reach near bounds.top
-        val leftLobe = resampled.any { it.x < cx - w * 0.15f && it.y <= bounds.top + h * 0.16f }
-        val rightLobe = resampled.any { it.x > cx + w * 0.15f && it.y <= bounds.top + h * 0.16f }
+        // Upper left & right lobes must rise above the center notch (distinguishes Heart from Diamond)
+        val leftLobe = resampled.any { it.x < cx - w * 0.14f && it.y <= notchY - h * 0.06f && it.y <= bounds.top + h * 0.18f }
+        val rightLobe = resampled.any { it.x > cx + w * 0.14f && it.y <= notchY - h * 0.06f && it.y <= bounds.top + h * 0.18f }
         if (!leftLobe || !rightLobe) return false
 
         // Bottom tapers to a single central point near (cx, bounds.bottom)
-        val bottomPts = resampled.filter { it.y >= bounds.bottom - h * 0.10f }
-        return bottomPts.isNotEmpty() && bottomPts.all { abs(it.x - cx) <= w * 0.28f }
+        val bottomPts = resampled.filter { it.y >= bounds.bottom - h * 0.12f }
+        return bottomPts.isNotEmpty() && bottomPts.all { abs(it.x - cx) <= w * 0.34f }
     }
 
     private fun detectPentagonOrHexagon(
@@ -725,14 +838,14 @@ object ShapeRecognizer {
             .firstOrNull { it.size == 5 || it.size == 6 }
             ?: return null
         val avgDist = averageMinEdgeDistance(resampled, poly)
-        if (avgDist > diag * 0.075f) return null
+        if (avgDist > diag * 0.085f) return null
         // Require noticeable flat-edge radial deviation so smooth circles are never misclassified as polygons
         val cx = bounds.centerX()
         val cy = bounds.centerY()
         val rx = max(1f, bounds.width() / 2f)
         val ry = max(1f, bounds.height() / 2f)
         val maxRadialErr = resampled.maxOfOrNull { p -> abs(hypot((p.x - cx) / rx, (p.y - cy) / ry) - 1f) } ?: 0f
-        if (maxRadialErr < 0.070f) return null
+        if (maxRadialErr < 0.055f) return null
         return when (poly.size) {
             5 -> if (rectFillRatio in 0.55f..0.82f) {
                 RecognizedShape(ShapeType.PENTAGON, DrawingPoint(bounds.left, bounds.top), DrawingPoint(bounds.right, bounds.bottom))
@@ -807,7 +920,7 @@ object ShapeRecognizer {
         )
         val avgDist = averageMinEdgeDistance(resampled, diamondVerts)
         val maxDist = maxMinEdgeDistance(resampled, diamondVerts)
-        return avgDist <= diag * 0.065f && maxDist <= diag * 0.15f
+        return avgDist <= diag * 0.085f && maxDist <= diag * 0.18f
     }
 
     private fun isTriangleFit(

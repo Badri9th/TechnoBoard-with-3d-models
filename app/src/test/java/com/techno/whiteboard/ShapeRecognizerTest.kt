@@ -363,4 +363,52 @@ class ShapeRecognizerTest {
             }
         }
     }
+
+    @Test
+    fun recognizesComparisonTTableAndAddsExtraRowsAndColumns() {
+        // 1. Horizontal bar (100,100) -> (400,100) then vertical stem (250,100) -> (250,300) => T_TABLE
+        val hLine = DrawingStroke(
+            toolType = ToolType.SHAPE,
+            shapeType = ShapeType.LINE,
+            startPoint = DrawingPoint(100f, 100f),
+            endPoint = DrawingPoint(400f, 100f)
+        )
+        val vStem = listOf(
+            DrawingPoint(250f, 102f),
+            DrawingPoint(250f, 200f),
+            DrawingPoint(250f, 300f)
+        )
+        val tMatch = ShapeRecognizer.tryRecognizeTableDivider(vStem, listOf(hLine), 1.0f)
+        assertNotNull("T-chart should be recognized from horizontal + vertical lines", tMatch)
+        val tTable = tMatch!!.updatedTable
+        assertEquals(ShapeType.TABLE, tTable.shapeType)
+        assertEquals("T_TABLE", tTable.customShapeId)
+        assertEquals(1, tTable.tableColSplits.size)
+        assertEquals(0.5f, tTable.tableColSplits[0], 0.05f)
+        assertEquals(listOf(0f), tTable.tableRowSplits)
+
+        // 2. Add an extra row below (at y = 380) -> extends bottom and adds row split
+        val extraRow = listOf(
+            DrawingPoint(110f, 380f),
+            DrawingPoint(250f, 380f),
+            DrawingPoint(390f, 380f)
+        )
+        val rowMatch = ShapeRecognizer.tryRecognizeTableDivider(extraRow, listOf(tTable), 1.0f)
+        assertNotNull("Extra row drawn below T-table should extend it", rowMatch)
+        val withRow = rowMatch!!.updatedTable
+        assertEquals(380f, withRow.endPoint!!.y, 1f)
+        assertEquals(2, withRow.tableRowSplits.size)
+
+        // 3. Add an extra column to the right (at x = 520) -> extends right and adds col split
+        val extraCol = listOf(
+            DrawingPoint(520f, 105f),
+            DrawingPoint(520f, 240f),
+            DrawingPoint(520f, 375f)
+        )
+        val colMatch = ShapeRecognizer.tryRecognizeTableDivider(extraCol, listOf(withRow), 1.0f)
+        assertNotNull("Extra column drawn to the right of table should extend it", colMatch)
+        val withCol = colMatch!!.updatedTable
+        assertEquals(520f, withCol.endPoint!!.x, 1f)
+        assertEquals(3, withCol.tableColSplits.size)
+    }
 }

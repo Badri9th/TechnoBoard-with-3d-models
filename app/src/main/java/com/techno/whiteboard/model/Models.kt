@@ -523,16 +523,29 @@ data class DrawingStroke(
                 }
             }
             ShapeType.TABLE -> {
-                path.addRect(left, top, right, bottom, Path.Direction.CW)
-                for (frac in tableColSplits) {
-                    val colX = left + w * frac.coerceIn(0.05f, 0.95f)
-                    path.moveTo(colX, top)
-                    path.lineTo(colX, bottom)
-                }
-                for (frac in tableRowSplits) {
-                    val rowY = top + h * frac.coerceIn(0.05f, 0.95f)
-                    path.moveTo(left, rowY)
-                    path.lineTo(right, rowY)
+                if (customShapeId == "T_TABLE") {
+                    for (frac in tableColSplits) {
+                        val colX = left + w * frac.coerceIn(0f, 1f)
+                        path.moveTo(colX, top)
+                        path.lineTo(colX, bottom)
+                    }
+                    for (frac in tableRowSplits) {
+                        val rowY = top + h * frac.coerceIn(0f, 1f)
+                        path.moveTo(left, rowY)
+                        path.lineTo(right, rowY)
+                    }
+                } else {
+                    path.addRect(left, top, right, bottom, Path.Direction.CW)
+                    for (frac in tableColSplits) {
+                        val colX = left + w * frac.coerceIn(0.05f, 0.95f)
+                        path.moveTo(colX, top)
+                        path.lineTo(colX, bottom)
+                    }
+                    for (frac in tableRowSplits) {
+                        val rowY = top + h * frac.coerceIn(0.05f, 0.95f)
+                        path.moveTo(left, rowY)
+                        path.lineTo(right, rowY)
+                    }
                 }
             }
             else -> {}
