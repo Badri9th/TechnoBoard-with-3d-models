@@ -1,6 +1,6 @@
 {
-  "versionCode": 4,
-  "versionName": "1.1.2",
+  "versionCode": 5,
+  "versionName": "1.1.3",
   "apkUrl": "https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk",
-  "releaseNotes": "• Document Lock & Unlock: Imported PDF, Word, Excel, and PowerPoint pages stay locked on canvas by default, with a Lock/Unlock toggle in the selection menu.\n• Isolated Single-Canvas & Split-Screen Boards: Single-Canvas drawings stay completely separate from Split-Screen zones and persist independently.\n• Unified Bottom Toolbar Sync: Selected tools (Pen, Highlighter, Eraser, Shapes, Color) in Unified Split mode now apply across all split zones.\n• Redesigned Classroom Scoreboard & Trophy: Compact Unified & Per-Zone scoreboards, customizable student/group names, automatic leader crown, +1/+5 point animations, Winner & Rankings dialog, smooth dragging, uniform per-zone border colors, and streamlined Split Top Toolbar."
+  "releaseNotes": "• Floating Browser Smartboard & Desktop Mode Fixes: Fixed High-Res Image download button visibility on wide Smartboard/Desktop Google Images previews, added target=_blank window handling so image clicks open reliably, and added pointer/mouse event support.\n• Improved Shape Recognition: More forgiving hand-drawn recognition for Stars, Hearts, Parallelograms, Trapezoids, Pentagons, Hexagons, Diamonds, and Rectangles.\n• Comparison Table (T-Chart) & Dynamic Rows/Columns: Recognizes 2-stroke T-charts and lets you add extra rows or columns inside, below, or to the right of existing tables."
 }

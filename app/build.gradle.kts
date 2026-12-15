@@ -31,8 +31,8 @@ android {
         applicationId = "com.techno.whiteboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = overrideVersionCode ?: 4
-        versionName = overrideVersionName ?: "1.1.2"
+        versionCode = overrideVersionCode ?: 5
+        versionName = overrideVersionName ?: "1.1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
