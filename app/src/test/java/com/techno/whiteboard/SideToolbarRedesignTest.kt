@@ -1,0 +1,101 @@
+package com.techno.whiteboard
+
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.appcompat.view.ContextThemeWrapper
+import com.techno.whiteboard.canvas.WhiteboardCanvasView
+import com.techno.whiteboard.ui.SidePopoverOption
+import com.techno.whiteboard.ui.SideToolbarPopoverHelper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1280dp-h720dp-mdpi")
+class SideToolbarRedesignTest {
+
+    private fun themedContext() =
+        ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Theme_TechnoWhiteboard)
+
+    @Test
+    fun sidePopoverShowsDirectionalArrowAndSingleLineOptions() {
+        val ctx = themedContext()
+        val host = FrameLayout(ctx)
+        val anchor = View(ctx)
+        host.addView(anchor, FrameLayout.LayoutParams(32, 32))
+        host.measure(
+            View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+        )
+        host.layout(0, 0, 1280, 720)
+
+        var dismissed = false
+        val popup = SideToolbarPopoverHelper.showList(
+            context = ctx,
+            anchor = anchor,
+            headerTitle = "Export & Board",
+            dockedLeft = true,
+            options = listOf(
+                SidePopoverOption("Save as PNG", R.drawable.ic_export, badgeText = "1×") {},
+                SidePopoverOption("Clear Canvas", R.drawable.ic_clear, isDanger = true) {}
+            ),
+            onDismiss = { dismissed = true }
+        )
+
+        val content = popup.contentView
+        assertEquals("EXPORT & BOARD", content.findViewById<TextView>(R.id.tvPopoverHeader).text.toString())
+        assertEquals(View.VISIBLE, content.findViewById<View>(R.id.ivPopoverArrowLeft).visibility)
+        assertEquals(View.GONE, content.findViewById<View>(R.id.ivPopoverArrowRight).visibility)
+        popup.dismiss()
+        assertTrue(dismissed)
+
+        val rightPopup = SideToolbarPopoverHelper.showList(
+            context = ctx,
+            anchor = anchor,
+            headerTitle = "Import File",
+            dockedLeft = false,
+            options = listOf(
+                SidePopoverOption("PDF Document", R.drawable.ic_pdf, badgeText = ".pdf") {}
+            )
+        )
+        assertEquals(View.GONE, rightPopup.contentView.findViewById<View>(R.id.ivPopoverArrowLeft).visibility)
+        assertEquals(View.VISIBLE, rightPopup.contentView.findViewById<View>(R.id.ivPopoverArrowRight).visibility)
+        rightPopup.dismiss()
+    }
+
+    @Test
+    fun splitAndBackgroundPopoverLayoutsInflateCleanly() {
+        val inflater = LayoutInflater.from(themedContext())
+        val splitView = inflater.inflate(R.layout.popover_split_layout, null)
+        assertNotNull(splitView.findViewById<View>(R.id.tileSplit1))
+        assertNotNull(splitView.findViewById<View>(R.id.tileSplit2))
+        assertNotNull(splitView.findViewById<View>(R.id.tileSplit3))
+        assertNotNull(splitView.findViewById<View>(R.id.tileSplit4))
+
+        val bgView = inflater.inflate(R.layout.popover_background_picker, null)
+        assertNotNull(bgView.findViewById<View>(R.id.llPopBgScope))
+        assertNotNull(bgView.findViewById<View>(R.id.llPopBgColorsRow1))
+        assertNotNull(bgView.findViewById<View>(R.id.llPopBgColorsRow2))
+        assertNotNull(bgView.findViewById<View>(R.id.llPopBgPatternGrid))
+    }
+
+    @Test
+    fun exportToBitmapSupportsHighResScale() {
+        val canvas = WhiteboardCanvasView(themedContext())
+        canvas.layout(0, 0, 400, 300)
+
+        val standard = canvas.exportToBitmap(scale = 1f)
+        val highRes = canvas.exportToBitmap(scale = 2f)
+        assertEquals(400, standard.width)
+        assertEquals(300, standard.height)
+        assertEquals(800, highRes.width)
+        assertEquals(600, highRes.height)
+    }
+}

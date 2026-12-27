@@ -100,10 +100,15 @@ class MainActivity : AppCompatActivity() {
     private var flSplashScreenOverlay: FrameLayout? = null
     private var ivSplashLogo: ImageView? = null
 
-    // Top Toolbars
+    // Top / Side Toolbars
     private lateinit var llGlobalToolbar: com.techno.whiteboard.ui.DraggableEdgeToolbarLayout
-    private lateinit var ivGlobalToolbarDragHandle: ImageView
-    private lateinit var ivGlobalToolbarDragHandleBottom: ImageView
+    private lateinit var ivGlobalToolbarDragHandle: View
+    private lateinit var btnGlobalCollapse: ImageButton
+    private lateinit var llGlobalToolbarCollapsed: FrameLayout
+    private lateinit var ivGlobalExpandChevron: ImageView
+    private lateinit var viewCollapsedActiveDot: View
+    private var isSideToolbarCollapsed: Boolean = false
+    private var activeSidebarPopoverAnchor: View? = null
     private lateinit var llSplitTopToolbar: LinearLayout
     private lateinit var tvSplitModeTitle: TextView
     private lateinit var btnSplitModeSelect: View
@@ -522,6 +527,22 @@ class MainActivity : AppCompatActivity() {
             llGlobalToolbar.translationX = 0f
             llGlobalToolbar.translationY = 0f
 
+            // Mirror collapse/expand chevrons and dock the collapsed edge tab on the same side
+            val isDockedLeft = (topToolbarSide == "left")
+            btnGlobalCollapse.setImageResource(
+                if (isDockedLeft) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right
+            )
+            ivGlobalExpandChevron.setImageResource(
+                if (isDockedLeft) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left
+            )
+            val cParams = llGlobalToolbarCollapsed.layoutParams as FrameLayout.LayoutParams
+            cParams.gravity = hGrav or vGrav
+            cParams.marginStart = if (isDockedLeft) (8 * dm.density).toInt() else 0
+            cParams.marginEnd = if (!isDockedLeft) (8 * dm.density).toInt() else 0
+            cParams.topMargin = if (topToolbarVerticalAlign == "top") (16 * dm.density).toInt() else 0
+            cParams.bottomMargin = if (topToolbarVerticalAlign == "bottom") (16 * dm.density).toInt() else 0
+            llGlobalToolbarCollapsed.layoutParams = cParams
+
             llGlobalToolbar.post {
                 llGlobalToolbar.pivotX = if (topToolbarSide == "right") llGlobalToolbar.width.toFloat() else 0f
                 llGlobalToolbar.pivotY = when (topToolbarVerticalAlign) {
@@ -679,10 +700,13 @@ class MainActivity : AppCompatActivity() {
         flSplashScreenOverlay = findViewById(R.id.flSplashScreenOverlay)
         ivSplashLogo = findViewById(R.id.ivSplashLogo)
 
-        // Top Full Toolbar (Vertical Dock)
+        // Side Full Toolbar (Sleek Dark Glass Rail)
         llGlobalToolbar = findViewById(R.id.llGlobalToolbar)
         ivGlobalToolbarDragHandle = findViewById(R.id.ivGlobalToolbarDragHandle)
-        ivGlobalToolbarDragHandleBottom = findViewById(R.id.ivGlobalToolbarDragHandleBottom)
+        btnGlobalCollapse = findViewById(R.id.btnGlobalCollapse)
+        llGlobalToolbarCollapsed = findViewById(R.id.llGlobalToolbarCollapsed)
+        ivGlobalExpandChevron = findViewById(R.id.ivGlobalExpandChevron)
+        viewCollapsedActiveDot = findViewById(R.id.viewCollapsedActiveDot)
 
         // Top Split Toolbar
         llSplitTopToolbar = findViewById(R.id.llSplitTopToolbar)
@@ -737,21 +761,23 @@ class MainActivity : AppCompatActivity() {
     private fun setupListeners() {
         setupToolbarDrag()
 
-        // --- Full Screen Top Toolbar Listeners ---
+        // --- Full Screen Side Toolbar Listeners (Sleek Glass Popovers) ---
         findViewById<ImageButton>(R.id.btnGlobalSplit).setOnClickListener { v ->
-            showSplitModeSelector(v)
+            showSplitLayoutPopover(v)
         }
 
-        findViewById<ImageButton>(R.id.btnGlobalTemplates).setOnClickListener {
-            showTemplateDialog()
+        findViewById<ImageButton>(R.id.btnGlobalTemplates).setOnClickListener { v ->
+            showBackgroundPopover(v)
         }
 
         findViewById<ImageButton>(R.id.btnGlobalBrowser).setOnClickListener {
             openFloatingBrowser(null)
+            updateSidebarActiveStates()
         }
 
         findViewById<ImageButton>(R.id.btnGlobalTimer).setOnClickListener {
             toggleFloatingTimer()
+            updateSidebarActiveStates()
         }
 
         val btnScoreboard = findViewById<ImageButton>(R.id.btnGlobalScoreboard)
@@ -767,27 +793,37 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
-        findViewById<ImageButton>(R.id.btnGlobalPdf).setOnClickListener {
-            openDocumentLauncher.launch(
-                arrayOf(
-                    "application/pdf",
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                    "text/csv",
-                    "text/comma-separated-values",
-                    "*/*"
-                )
-            )
+        findViewById<ImageButton>(R.id.btnGlobalPdf).setOnClickListener { v ->
+            showImportPopover(v)
         }
 
-        findViewById<ImageButton>(R.id.btnGlobalExport).setOnClickListener {
-            saveWhiteboardImage()
+        findViewById<ImageButton>(R.id.btnGlobalExport).setOnClickListener { v ->
+            showExportPopover(v)
         }
 
         findViewById<ImageButton>(R.id.btnGlobalSettings).setOnClickListener {
             showSettingsDialog()
         }
+
+        btnGlobalCollapse.setOnClickListener {
+            setSideToolbarCollapsed(true)
+        }
+
+        llGlobalToolbarCollapsed.setOnClickListener {
+            setSideToolbarCollapsed(false)
+        }
+
+        ivGlobalToolbarDragHandle.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 2f * resources.displayMetrics.density
+            setColor(Color.parseColor("#475569"))
+        }
+        viewCollapsedActiveDot.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Color.parseColor("#38BDF8"))
+        }
+
+        updateSidebarActiveStates()
 
         // --- Split Screen Top Toolbar Listeners ---
         btnSplitModeSelect.setOnClickListener { v ->
@@ -1831,9 +1867,11 @@ class MainActivity : AppCompatActivity() {
         browser.onCloseListener = {
             flFloatingBrowserContainer.removeView(browser)
             activeBrowsers.remove(browser)
+            updateSidebarActiveStates()
         }
 
         activeBrowsers.add(browser)
+        updateSidebarActiveStates()
     }
 
     /**
@@ -1886,6 +1924,7 @@ class MainActivity : AppCompatActivity() {
         timer.onCloseListener = {
             flFloatingTimerContainer.removeView(timer)
             activeTimerView = null
+            updateSidebarActiveStates()
         }
 
         timer.onScaleChangeListener = { newScale ->
@@ -1915,6 +1954,56 @@ class MainActivity : AppCompatActivity() {
     fun showScoreboardMenu(anchor: View) {
         val currentMode = ScoreboardManager.mode
         val isFromFullSidebar = (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN)
+        if (isFromFullSidebar) {
+            val opts = mutableListOf(
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Unified Board",
+                    iconRes = R.drawable.ic_trophy,
+                    iconTint = Color.parseColor("#CBD5E1"),
+                    isSelected = (currentMode == ScoreboardMode.UNIFIED)
+                ) { showUnifiedScoreboard() },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Per-Zone Boards",
+                    iconRes = R.drawable.ic_split_layout_2,
+                    iconTint = Color.parseColor("#CBD5E1"),
+                    isSelected = (currentMode == ScoreboardMode.SEPARATE)
+                ) { showSeparateScoreboards() },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Winner & Rankings",
+                    iconRes = R.drawable.ic_trophy,
+                    iconTint = Color.parseColor("#FBBF24")
+                ) { showScoreboardResultsDialog() },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Reset Scores",
+                    iconRes = R.drawable.ic_reset,
+                    iconTint = Color.parseColor("#CBD5E1")
+                ) { ScoreboardManager.resetAllScores() }
+            )
+            if (currentMode != ScoreboardMode.OFF) {
+                opts.add(
+                    com.techno.whiteboard.ui.SidePopoverOption(
+                        title = "Hide Scoreboard",
+                        iconRes = R.drawable.ic_close,
+                        isDanger = true
+                    ) { closeAllScoreboards() }
+                )
+            }
+            activeSidebarPopoverAnchor = anchor
+            updateSidebarActiveStates()
+            com.techno.whiteboard.ui.SideToolbarPopoverHelper.showList(
+                context = this,
+                anchor = anchor,
+                headerTitle = "Scoreboard",
+                options = opts,
+                dockedLeft = (topToolbarSide == "left"),
+                widthDp = 196,
+                onDismiss = {
+                    if (activeSidebarPopoverAnchor === anchor) activeSidebarPopoverAnchor = null
+                    updateSidebarActiveStates()
+                }
+            )
+            return
+        }
         val options = mutableListOf(
             com.techno.whiteboard.ui.TopDropdownOption(
                 title = "Per-Zone Boards",
@@ -1958,15 +2047,445 @@ class MainActivity : AppCompatActivity() {
             anchor = anchor,
             headerTitle = "Class Scoreboard",
             widthDp = 236,
-            sidewaysFromLeft = if (isFromFullSidebar) (topToolbarSide == "left") else null,
+            sidewaysFromLeft = null,
             options = options
         )
     }
 
     private fun updateScoreboardTrophyIcons(active: Boolean) {
-        val tint = if (active) Color.parseColor("#FBBF24") else Color.parseColor("#F59E0B")
-        findViewById<ImageButton>(R.id.btnGlobalScoreboard)?.setColorFilter(tint)
-        findViewById<ImageButton>(R.id.btnSplitScoreboard)?.setColorFilter(tint)
+        val splitTint = if (active) Color.parseColor("#FBBF24") else Color.parseColor("#F59E0B")
+        findViewById<ImageButton>(R.id.btnSplitScoreboard)?.setColorFilter(splitTint)
+        updateSidebarActiveStates()
+    }
+
+    private fun setSideToolbarCollapsed(collapsed: Boolean, animate: Boolean = true) {
+        isSideToolbarCollapsed = collapsed
+        if (splitBoardContainer.splitMode != SplitMode.FULL_SCREEN) {
+            llGlobalToolbar.visibility = View.GONE
+            llGlobalToolbarCollapsed.visibility = View.GONE
+            return
+        }
+        val slideOffset = if (topToolbarSide == "left") -18f * resources.displayMetrics.density else 18f * resources.displayMetrics.density
+        if (collapsed) {
+            if (animate) {
+                llGlobalToolbar.animate()
+                    .alpha(0f)
+                    .translationX(slideOffset)
+                    .setDuration(140L)
+                    .withEndAction {
+                        llGlobalToolbar.visibility = View.GONE
+                        llGlobalToolbar.alpha = 1f
+                        llGlobalToolbar.translationX = 0f
+                        llGlobalToolbarCollapsed.visibility = View.VISIBLE
+                        updateSidebarActiveStates()
+                    }
+                    .start()
+            } else {
+                llGlobalToolbar.visibility = View.GONE
+                llGlobalToolbarCollapsed.visibility = View.VISIBLE
+            }
+        } else {
+            llGlobalToolbarCollapsed.visibility = View.GONE
+            llGlobalToolbar.visibility = View.VISIBLE
+            if (animate) {
+                llGlobalToolbar.alpha = 0f
+                llGlobalToolbar.translationX = slideOffset
+                llGlobalToolbar.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(160L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            } else {
+                llGlobalToolbar.alpha = 1f
+                llGlobalToolbar.translationX = 0f
+            }
+        }
+        updateSidebarActiveStates()
+    }
+
+    private fun updateSidebarActiveStates() {
+        val activeIcon = Color.parseColor("#38BDF8")
+        val goldIcon = Color.parseColor("#FBBF24")
+        val neutralIcon = Color.parseColor("#CBD5E1")
+
+        fun styleBtn(id: Int, isActive: Boolean, accentColor: Int = activeIcon) {
+            val btn = findViewById<ImageButton>(id) ?: return
+            if (isActive) {
+                btn.setBackgroundResource(R.drawable.bg_sidebar_icon_active)
+                btn.setColorFilter(accentColor)
+            } else {
+                btn.setBackgroundResource(R.drawable.bg_sidebar_icon_btn)
+                btn.setColorFilter(neutralIcon)
+            }
+        }
+
+        val btnSplit = findViewById<ImageButton>(R.id.btnGlobalSplit)
+        val btnTemplates = findViewById<ImageButton>(R.id.btnGlobalTemplates)
+        val btnBrowser = findViewById<ImageButton>(R.id.btnGlobalBrowser)
+        val btnTimer = findViewById<ImageButton>(R.id.btnGlobalTimer)
+        val btnScore = findViewById<ImageButton>(R.id.btnGlobalScoreboard)
+        val btnPdf = findViewById<ImageButton>(R.id.btnGlobalPdf)
+        val btnExport = findViewById<ImageButton>(R.id.btnGlobalExport)
+
+        val splitActive = splitBoardContainer.splitMode != SplitMode.FULL_SCREEN || activeSidebarPopoverAnchor === btnSplit
+        val bgActive = activeSidebarPopoverAnchor === btnTemplates
+        val browserActive = activeBrowsers.isNotEmpty()
+        val timerActive = activeTimerView != null && activeTimerView?.visibility == View.VISIBLE
+        val scoreActive = ScoreboardManager.mode != ScoreboardMode.OFF || activeSidebarPopoverAnchor === btnScore
+        val pdfActive = activeSidebarPopoverAnchor === btnPdf
+        val exportActive = activeSidebarPopoverAnchor === btnExport
+
+        styleBtn(R.id.btnGlobalSplit, splitActive)
+        styleBtn(R.id.btnGlobalTemplates, bgActive)
+        styleBtn(R.id.btnGlobalBrowser, browserActive)
+        styleBtn(R.id.btnGlobalTimer, timerActive)
+        styleBtn(R.id.btnGlobalScoreboard, scoreActive, goldIcon)
+        styleBtn(R.id.btnGlobalPdf, pdfActive)
+        styleBtn(R.id.btnGlobalExport, exportActive)
+        styleBtn(R.id.btnGlobalSettings, false)
+
+        val anyAppActive = browserActive || timerActive || (ScoreboardManager.mode != ScoreboardMode.OFF)
+        viewCollapsedActiveDot.visibility = if (anyAppActive) View.VISIBLE else View.GONE
+    }
+
+    private fun showSplitLayoutPopover(anchor: View) {
+        val currentMode = splitBoardContainer.splitMode
+        val content = layoutInflater.inflate(R.layout.popover_split_layout, null)
+        var popupRef: android.widget.PopupWindow? = null
+
+        val tiles = listOf(
+            Triple(R.id.tileSplit1, R.id.ivSplitTile1 to R.id.tvSplitTile1, SplitMode.FULL_SCREEN),
+            Triple(R.id.tileSplit2, R.id.ivSplitTile2 to R.id.tvSplitTile2, SplitMode.SPLIT_2),
+            Triple(R.id.tileSplit3, R.id.ivSplitTile3 to R.id.tvSplitTile3, SplitMode.SPLIT_3),
+            Triple(R.id.tileSplit4, R.id.ivSplitTile4 to R.id.tvSplitTile4, SplitMode.SPLIT_4)
+        )
+        for ((tileId, pair, mode) in tiles) {
+            val tile = content.findViewById<View>(tileId)
+            val iv = content.findViewById<ImageView>(pair.first)
+            val tv = content.findViewById<TextView>(pair.second)
+            val isSelected = (mode == currentMode)
+            tile.setBackgroundResource(if (isSelected) R.drawable.bg_side_popover_row_active else R.drawable.bg_side_popover_row)
+            val tint = if (isSelected) Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1")
+            iv.setColorFilter(tint)
+            tv.setTextColor(if (isSelected) Color.WHITE else Color.parseColor("#CBD5E1"))
+            tile.setOnClickListener {
+                popupRef?.dismiss()
+                splitBoardContainer.setSplitMode(mode)
+                updateLayoutForSplitMode(mode)
+            }
+        }
+
+        activeSidebarPopoverAnchor = anchor
+        updateSidebarActiveStates()
+        popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showCustom(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Split Layout",
+            contentView = content,
+            dockedLeft = (topToolbarSide == "left"),
+            cardWidthDp = 210,
+            onDismiss = {
+                if (activeSidebarPopoverAnchor === anchor) activeSidebarPopoverAnchor = null
+                updateSidebarActiveStates()
+            }
+        )
+    }
+
+    private fun showBackgroundPopover(anchor: View) {
+        val dm = resources.displayMetrics
+        val density = dm.density
+        val content = layoutInflater.inflate(R.layout.popover_background_picker, null)
+        val isSplit = splitBoardContainer.splitMode != SplitMode.FULL_SCREEN
+        var applyAllZones = true
+
+        val llScope = content.findViewById<View>(R.id.llPopBgScope)
+        val tvScopeAll = content.findViewById<TextView>(R.id.tvPopBgScopeAll)
+        val tvScopeActive = content.findViewById<TextView>(R.id.tvPopBgScopeActive)
+        llScope.visibility = if (isSplit) View.VISIBLE else View.GONE
+
+        fun refreshScopeUi() {
+            val activeBg = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.parseColor("#2E38BDF8"))
+                cornerRadius = 6f * density
+            }
+            tvScopeAll.background = if (applyAllZones) activeBg else null
+            tvScopeAll.setTextColor(if (applyAllZones) Color.WHITE else Color.parseColor("#94A3B8"))
+            tvScopeActive.background = if (!applyAllZones) activeBg else null
+            tvScopeActive.setTextColor(if (!applyAllZones) Color.WHITE else Color.parseColor("#94A3B8"))
+        }
+        refreshScopeUi()
+        tvScopeAll.setOnClickListener { applyAllZones = true; refreshScopeUi() }
+        tvScopeActive.setOnClickListener { applyAllZones = false; refreshScopeUi() }
+
+        val activeCanvas = splitBoardContainer.getActiveCanvas()
+        var currentColor = activeCanvas.canvasBackgroundColor
+        var currentPattern = activeCanvas.patternType
+
+        fun applyColor(color: Int) {
+            currentColor = color
+            if (!isSplit || applyAllZones) {
+                splitBoardContainer.setGlobalBackgroundColor(color)
+            } else {
+                splitBoardContainer.setActiveZoneBackgroundColor(color)
+            }
+            val active = splitBoardContainer.getActiveCanvas()
+            if (color == Color.WHITE && active.toolState.color == Color.WHITE) {
+                for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.getCanvasForZone(i).toolState.color = Color.BLACK
+                }
+                syncUnifiedToolbarState(active)
+            } else if (color == Color.parseColor("#164E3D") && active.toolState.color == Color.BLACK) {
+                for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.getCanvasForZone(i).toolState.color = Color.WHITE
+                }
+                syncUnifiedToolbarState(active)
+            }
+            saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+        }
+
+        fun applyPattern(pattern: PatternType) {
+            currentPattern = pattern
+            if (!isSplit || applyAllZones) {
+                splitBoardContainer.setGlobalPattern(pattern)
+            } else {
+                splitBoardContainer.setActiveZonePattern(pattern)
+            }
+            val active = splitBoardContainer.getActiveCanvas()
+            saveThemePreferences(active.canvasBackgroundColor, active.patternType)
+        }
+
+        // Color swatches (2 rows x 4)
+        val palette = listOf(
+            Color.parseColor("#164E3D"),
+            Color.parseColor("#1E293B"),
+            Color.parseColor("#090D16"),
+            Color.parseColor("#0F2B5C"),
+            Color.WHITE,
+            Color.parseColor("#FAF7EE"),
+            Color.parseColor("#F1F5F9"),
+            Color.parseColor("#ECFDF5")
+        )
+        val row1 = content.findViewById<LinearLayout>(R.id.llPopBgColorsRow1)
+        val row2 = content.findViewById<LinearLayout>(R.id.llPopBgColorsRow2)
+        val swatchViews = mutableListOf<Pair<View, Int>>()
+
+        fun refreshSwatches() {
+            for ((v, c) in swatchViews) {
+                val sel = (c == currentColor)
+                val border = when {
+                    sel -> Color.parseColor("#38BDF8")
+                    c == Color.WHITE || c == Color.parseColor("#FAF7EE") || c == Color.parseColor("#F1F5F9") || c == Color.parseColor("#ECFDF5") -> Color.parseColor("#64748B")
+                    else -> Color.parseColor("#475569")
+                }
+                v.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(c)
+                    setStroke(((if (sel) 2.5f else 1f) * density).toInt().coerceAtLeast(1), border)
+                }
+            }
+        }
+
+        palette.forEachIndexed { idx, col ->
+            val holder = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, (30 * density).toInt(), 1f)
+            }
+            val dot = View(this).apply {
+                val sz = (24 * density).toInt()
+                layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.CENTER)
+                isClickable = true
+                isFocusable = true
+            }
+            holder.addView(dot)
+            swatchViews.add(dot to col)
+            dot.setOnClickListener {
+                applyColor(col)
+                refreshSwatches()
+            }
+            (if (idx < 4) row1 else row2).addView(holder)
+        }
+        refreshSwatches()
+
+        // Pattern preview grid (3 rows x 3)
+        val patterns = listOf(
+            Triple(PatternType.NONE, "Blank", R.drawable.ic_pat_none),
+            Triple(PatternType.SMALL_GRID, "Fine Grid", R.drawable.ic_pat_small_grid),
+            Triple(PatternType.GRID, "Grid", R.drawable.ic_pat_grid),
+            Triple(PatternType.LINED_RULED, "Ruled", R.drawable.ic_pat_ruled),
+            Triple(PatternType.LINED_NOTEBOOK_MARGIN, "Margin", R.drawable.ic_pat_margin),
+            Triple(PatternType.DOTTED, "Dots", R.drawable.ic_pat_dots),
+            Triple(PatternType.ISOMETRIC, "Iso", R.drawable.ic_pat_iso),
+            Triple(PatternType.MUSIC_STAFF, "Music", R.drawable.ic_pat_music),
+            Triple(PatternType.HEXAGONAL, "Hex", R.drawable.ic_pat_hex)
+        )
+        val grid = content.findViewById<LinearLayout>(R.id.llPopBgPatternGrid)
+        val patternTiles = mutableListOf<Triple<View, TextView, PatternType>>()
+
+        fun refreshPatterns() {
+            for ((tile, label, pat) in patternTiles) {
+                val sel = (pat == currentPattern)
+                tile.setBackgroundResource(if (sel) R.drawable.bg_side_popover_row_active else R.drawable.bg_side_popover_row)
+                label.setTextColor(if (sel) Color.WHITE else Color.parseColor("#CBD5E1"))
+            }
+        }
+
+        patterns.chunked(3).forEachIndexed { rIdx, rowItems ->
+            val rLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rIdx > 0) topMargin = (5 * density).toInt()
+                }
+            }
+            rowItems.forEachIndexed { cIdx, (pat, title, iconRes) ->
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    isFocusable = true
+                    val p = (5 * density).toInt()
+                    setPadding(p, p, p, p)
+                    layoutParams = LinearLayout.LayoutParams(0, (46 * density).toInt(), 1f).apply {
+                        if (cIdx > 0) marginStart = (4 * density).toInt()
+                    }
+                }
+                val iv = ImageView(this).apply {
+                    setImageResource(iconRes)
+                    layoutParams = LinearLayout.LayoutParams((28 * density).toInt(), (19 * density).toInt())
+                }
+                val tv = TextView(this).apply {
+                    text = title
+                    textSize = 8.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, (3 * density).toInt(), 0, 0)
+                    maxLines = 1
+                }
+                tile.addView(iv)
+                tile.addView(tv)
+                tile.setOnClickListener {
+                    applyPattern(pat)
+                    refreshPatterns()
+                }
+                patternTiles.add(Triple(tile, tv, pat))
+                rLayout.addView(tile)
+            }
+            grid.addView(rLayout)
+        }
+        refreshPatterns()
+
+        activeSidebarPopoverAnchor = anchor
+        updateSidebarActiveStates()
+        com.techno.whiteboard.ui.SideToolbarPopoverHelper.showCustom(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Background & Grid",
+            contentView = content,
+            dockedLeft = (topToolbarSide == "left"),
+            cardWidthDp = 236,
+            onDismiss = {
+                if (activeSidebarPopoverAnchor === anchor) activeSidebarPopoverAnchor = null
+                updateSidebarActiveStates()
+            }
+        )
+    }
+
+    private fun showImportPopover(anchor: View) {
+        activeSidebarPopoverAnchor = anchor
+        updateSidebarActiveStates()
+        com.techno.whiteboard.ui.SideToolbarPopoverHelper.showList(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Import File",
+            dockedLeft = (topToolbarSide == "left"),
+            widthDp = 192,
+            options = listOf(
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "PDF Document",
+                    iconRes = R.drawable.ic_pdf,
+                    badgeText = ".pdf"
+                ) { openDocumentLauncher.launch(arrayOf("application/pdf")) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Word Document",
+                    iconRes = R.drawable.ic_pdf,
+                    badgeText = ".docx"
+                ) { openDocumentLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "*/*")) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Excel / CSV",
+                    iconRes = R.drawable.ic_template,
+                    badgeText = ".xlsx"
+                ) { openDocumentLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv", "text/comma-separated-values", "*/*")) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "PowerPoint",
+                    iconRes = R.drawable.ic_split_layout_1,
+                    badgeText = ".pptx"
+                ) { openDocumentLauncher.launch(arrayOf("application/vnd.openxmlformats-officedocument.presentationml.presentation", "*/*")) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "All Documents",
+                    iconRes = R.drawable.ic_elements
+                ) {
+                    openDocumentLauncher.launch(
+                        arrayOf(
+                            "application/pdf",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "*/*"
+                        )
+                    )
+                }
+            ),
+            onDismiss = {
+                if (activeSidebarPopoverAnchor === anchor) activeSidebarPopoverAnchor = null
+                updateSidebarActiveStates()
+            }
+        )
+    }
+
+    private fun showExportPopover(anchor: View) {
+        activeSidebarPopoverAnchor = anchor
+        updateSidebarActiveStates()
+        com.techno.whiteboard.ui.SideToolbarPopoverHelper.showList(
+            context = this,
+            anchor = anchor,
+            headerTitle = "Export & Board",
+            dockedLeft = (topToolbarSide == "left"),
+            widthDp = 196,
+            options = listOf(
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Save as PNG",
+                    iconRes = R.drawable.ic_export,
+                    badgeText = "1×"
+                ) { saveWhiteboardImage(scale = 1f) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Save High-Res PNG",
+                    iconRes = R.drawable.ic_export,
+                    iconTint = Color.parseColor("#38BDF8"),
+                    badgeText = "2×"
+                ) { saveWhiteboardImage(scale = 2f) },
+                com.techno.whiteboard.ui.SidePopoverOption(
+                    title = "Clear Canvas",
+                    iconRes = R.drawable.ic_clear,
+                    isDanger = true
+                ) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Clear Canvas?")
+                        .setMessage("Remove all drawings, text, and images from this board?")
+                        .setPositiveButton("Clear") { _, _ ->
+                            splitBoardContainer.getActiveCanvas().clearCanvas()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            ),
+            onDismiss = {
+                if (activeSidebarPopoverAnchor === anchor) activeSidebarPopoverAnchor = null
+                updateSidebarActiveStates()
+            }
+        )
     }
 
     fun showScoreboardResultsDialog() {
@@ -2179,7 +2698,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateLayoutForSplitMode(mode: SplitMode) {
         if (mode == SplitMode.FULL_SCREEN) {
-            llGlobalToolbar.visibility = View.VISIBLE
+            llGlobalToolbar.visibility = if (isSideToolbarCollapsed) View.GONE else View.VISIBLE
+            llGlobalToolbarCollapsed.visibility = if (isSideToolbarCollapsed) View.VISIBLE else View.GONE
             llSplitTopToolbar.visibility = View.GONE
 
             tvUnifiedActiveZoneBadge.visibility = View.GONE
@@ -2188,6 +2708,7 @@ class MainActivity : AppCompatActivity() {
             llUnifiedBottomToolbar.visibility = View.VISIBLE
         } else {
             llGlobalToolbar.visibility = View.GONE
+            llGlobalToolbarCollapsed.visibility = View.GONE
             llSplitTopToolbar.visibility = View.VISIBLE
 
             tvSplitModeTitle.text = when (mode) {
@@ -5445,9 +5966,10 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun saveWhiteboardImage() {
-        val bitmap = splitBoardContainer.getActiveCanvas().exportToBitmap()
-        val filename = "Whiteboard_${System.currentTimeMillis()}.png"
+    private fun saveWhiteboardImage(scale: Float = 1f) {
+        val bitmap = splitBoardContainer.getActiveCanvas().exportToBitmap(scale = scale)
+        val suffix = if (scale > 1.1f) "_HD" else ""
+        val filename = "Whiteboard${suffix}_${System.currentTimeMillis()}.png"
 
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, filename)

@@ -105,162 +105,211 @@
             app:tint="#EF4444" />
     </LinearLayout>
 
-    <!-- Global Floating Top/Side Toolbar (FULL SCREEN MODE - EDGE HOLD DRAGGABLE) -->
+    <!-- Global Floating Side Toolbar (FULL SCREEN MODE - SLEEK DARK GLASS RAIL) -->
     <com.techno.whiteboard.ui.DraggableEdgeToolbarLayout
         android:id="@+id/llGlobalToolbar"
-        android:layout_width="46dp"
+        android:layout_width="44dp"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
         android:layout_marginStart="12dp"
         android:layout_marginTop="8dp"
-        android:background="@drawable/bg_toolbar"
+        android:background="@drawable/bg_side_toolbar_glass"
         android:clickable="true"
         android:elevation="50dp"
         android:focusable="true"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingStart="6dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="6dp"
+        android:paddingStart="5dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="5dp"
         android:paddingBottom="6dp">
 
-        <!-- Top Drag Grip Handle -->
-        <ImageView
+        <!-- Minimal Top Grabber Pill (edge-hold anywhere to drag) -->
+        <View
             android:id="@+id/ivGlobalToolbarDragHandle"
-            android:layout_width="22dp"
-            android:layout_height="10dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="3dp"
-            android:contentDescription="Drag toolbar"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_drag_handle"
-            app:tint="#64748B" />
+            android:layout_width="18dp"
+            android:layout_height="3dp"
+            android:layout_marginBottom="7dp"
+            android:background="#475569"
+            android:contentDescription="Drag toolbar" />
 
-        <!-- Split Screen Selector -->
+        <!-- GROUP 1: Board (Split / Background) -->
         <ImageButton
             android:id="@+id/btnGlobalSplit"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/split_mode"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_split"
-            app:tint="#38BDF8" />
+            app:tint="#CBD5E1" />
 
-        <!-- Template Selector -->
         <ImageButton
             android:id="@+id/btnGlobalTemplates"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/templates"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_template"
-            app:tint="#FBBF24" />
+            app:tint="#CBD5E1" />
 
-        <!-- Floating Web Browser Toggle -->
+        <!-- Hairline Divider -->
+        <View
+            android:layout_width="18dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="5dp"
+            android:background="#2E94A3B8" />
+
+        <!-- GROUP 2: Apps (Web / Timer / Scoreboard) -->
         <ImageButton
             android:id="@+id/btnGlobalBrowser"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/floating_browser"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_browser"
-            app:tint="#60A5FA" />
+            app:tint="#CBD5E1" />
 
-        <!-- Floating Timer & Stopwatch -->
         <ImageButton
             android:id="@+id/btnGlobalTimer"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/timer"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_timer"
-            app:tint="#FB923C" />
+            app:tint="#CBD5E1" />
 
-        <!-- Scoreboard (Unified & Per-Zone Split) -->
         <ImageButton
             android:id="@+id/btnGlobalScoreboard"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Scoreboard"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_trophy"
-            app:tint="#FBBF24" />
+            app:tint="#CBD5E1" />
 
-        <!-- PDF Import -->
+        <!-- Hairline Divider -->
+        <View
+            android:layout_width="18dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="5dp"
+            android:background="#2E94A3B8" />
+
+        <!-- GROUP 3: Files (Import / Export) -->
         <ImageButton
             android:id="@+id/btnGlobalPdf"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/import_pdf"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_pdf"
-            app:tint="#EC4899" />
+            app:tint="#CBD5E1" />
 
-
-        <!-- Export Whiteboard -->
         <ImageButton
             android:id="@+id/btnGlobalExport"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="@string/export"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_export"
-            app:tint="#A78BFA" />
+            app:tint="#CBD5E1" />
 
-        <!-- Settings -->
+        <!-- Hairline Divider -->
+        <View
+            android:layout_width="18dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="5dp"
+            android:background="#2E94A3B8" />
+
+        <!-- GROUP 4: System (Settings / Collapse) -->
         <ImageButton
             android:id="@+id/btnGlobalSettings"
-            android:layout_width="31dp"
-            android:layout_height="31dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_marginBottom="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Settings"
-            android:padding="5dp"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_settings"
-            app:tint="#94A3B8" />
+            app:tint="#CBD5E1" />
 
-        <!-- Bottom Drag Grip Handle -->
-        <ImageView
-            android:id="@+id/ivGlobalToolbarDragHandleBottom"
-            android:layout_width="22dp"
-            android:layout_height="10dp"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="2dp"
-            android:contentDescription="Drag toolbar"
+        <ImageButton
+            android:id="@+id/btnGlobalCollapse"
+            android:layout_width="32dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
+            android:contentDescription="Collapse toolbar"
+            android:padding="4dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_drag_handle"
+            android:src="@drawable/ic_chevron_left"
             app:tint="#64748B" />
     </com.techno.whiteboard.ui.DraggableEdgeToolbarLayout>
+
+    <!-- Collapsed Floating Edge Tab (Restores Side Toolbar) -->
+    <FrameLayout
+        android:id="@+id/llGlobalToolbarCollapsed"
+        android:layout_width="26dp"
+        android:layout_height="52dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_side_collapsed_tab"
+        android:clickable="true"
+        android:elevation="50dp"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/ivGlobalExpandChevron"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_gravity="center"
+            android:contentDescription="Expand toolbar"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="#CBD5E1" />
+
+        <View
+            android:id="@+id/viewCollapsedActiveDot"
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="7dp"
+            android:background="#38BDF8"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <!-- DEDICATED SPLIT SCREEN TOP TOOLBAR (SPLIT MODE, DEFAULT TOP CENTER) -->
     <LinearLayout
