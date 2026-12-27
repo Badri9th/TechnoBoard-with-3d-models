@@ -38,9 +38,9 @@ sealed class UpdateCheckResult {
 object AppUpdateManager {
 
     const val DEFAULT_VERSION_JSON_URL =
-        "https://raw.githubusercontent.com/badrinath8/TechnoBoard-with-3d-models/main/version.json"
+        "https://raw.githubusercontent.com/Badri9th/TechnoBoard-with-3d-models/main/version.json"
     const val DEFAULT_BETA_VERSION_JSON_URL =
-        "https://raw.githubusercontent.com/badrinath8/TechnoBoard-with-3d-models/main/version-beta.json"
+        "https://raw.githubusercontent.com/Badri9th/TechnoBoard-with-3d-models/main/version-beta.json"
 
     const val KEY_AUTO_CHECK_ENABLED = "update_auto_check_enabled"
     const val KEY_BETA_UPDATES_ENABLED = "update_beta_channel_enabled"

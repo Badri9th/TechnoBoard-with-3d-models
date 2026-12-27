@@ -19,7 +19,7 @@ object ShapePackManager {
     const val KEY_SHAPE_PACK_VERSION = "shape_recognition_pack_version"
     const val CURRENT_PACK_VERSION = 2
     const val PACK_URL =
-        "https://raw.githubusercontent.com/badrinath8/TechnoBoard-with-3d-models/main/shape_recognition_pack.json"
+        "https://raw.githubusercontent.com/Badri9th/TechnoBoard-with-3d-models/main/shape_recognition_pack.json"
 
     data class ShapePackEntry(
         val id: String,

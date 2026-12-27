@@ -5,11 +5,11 @@
   <p>Dark Glass UI • 2–4 Zone Split-Screen • 200+ Geometric &amp; Math Shapes • PDF/Office Annotation • Offline Handwriting-to-Text • Floating Web Browser • SVG &amp; Excalidraw Diagrams • 3D Models</p>
 
   <p>
-    <a href="https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest">
-      <img src="https://img.shields.io/github/v/release/badrinath8/TechnoBoard-with-3d-models?label=Download%20APK&amp;color=22C55E&amp;style=for-the-badge" alt="Download Latest APK" />
+    <a href="https://github.com/Badri9th/TechnoBoard-with-3d-models/releases/latest">
+      <img src="https://img.shields.io/github/v/release/Badri9th/TechnoBoard-with-3d-models?label=Download%20APK&amp;color=22C55E&amp;style=for-the-badge" alt="Download Latest APK" />
     </a>
-    <a href="https://github.com/badrinath8/TechnoBoard-with-3d-models/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/badrinath8/TechnoBoard-with-3d-models/ci.yml?branch=main&amp;label=Android%20CI&amp;style=for-the-badge" alt="Android CI" />
+    <a href="https://github.com/Badri9th/TechnoBoard-with-3d-models/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/Badri9th/TechnoBoard-with-3d-models/ci.yml?branch=main&amp;label=Android%20CI&amp;style=for-the-badge" alt="Android CI" />
     </a>
     <a href="https://buymeachai.ezee.li/badri9th">
       <img src="https://img.shields.io/badge/Support-Buy%20Me%20A%20Chai%20(UPI)-F59E0B?style=for-the-badge" alt="Buy Me A Chai (UPI)" />
@@ -18,7 +18,7 @@
   <p>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--34)-3DDC84?logo=android&amp;logoColor=white" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Kotlin-1.9%20%7C%20JVM%2017-7F52FF?logo=kotlin&amp;logoColor=white" alt="Kotlin" />
-    <img src="https://img.shields.io/badge/Version-1.2.0%20(Build%206)-38BDF8" alt="Version 1.2.0" />
+    <img src="https://img.shields.io/badge/Version-1.2.1%20(Build%207)-38BDF8" alt="Version 1.2.1" />
     <img src="https://img.shields.io/badge/License-GPL--3.0-blue" alt="GPL-3.0 License" />
   </p>
 
@@ -49,7 +49,7 @@
 
 ## Download & Install
 
-1. **Direct APK Download:** Grab the latest universal installer from [**GitHub Releases (`TechnoBoard-latest.apk`)**](https://github.com/badrinath8/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk).
+1. **Direct APK Download:** Grab the latest universal installer from [**GitHub Releases (`TechnoBoard-latest.apk`)**](https://github.com/Badri9th/TechnoBoard-with-3d-models/releases/latest/download/TechnoBoard-latest.apk).
 2. **Komi Store (GitHub Store App):** Search for **TechnoBoard-with-3d-models** inside **Komi Store** on Android and tap **Install** — all releases share consistent persistent APK signing so future updates upgrade cleanly in place.
 3. **Built-In OTA Updater:** Open **Settings → Updates → Check for Update** inside Techno Board to check [`version.json`](version.json) and install newer **Stable** or optional **Beta** builds directly inside the app with structured release highlights and a live progress bar.
 

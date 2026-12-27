@@ -3458,8 +3458,8 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "badri9th@gmail.com", Toast.LENGTH_SHORT).show()
             }
         }
-        dialog.findViewById<View>(R.id.btnAboutGitHub)?.setOnClickListener { openExternalLink("https://github.com/badrinath8/TechnoBoard-with-3d-models") }
-        dialog.findViewById<View>(R.id.btnAboutReleases)?.setOnClickListener { openExternalLink("https://github.com/badrinath8/TechnoBoard-with-3d-models/releases") }
+        dialog.findViewById<View>(R.id.btnAboutGitHub)?.setOnClickListener { openExternalLink("https://github.com/Badri9th/TechnoBoard-with-3d-models") }
+        dialog.findViewById<View>(R.id.btnAboutReleases)?.setOnClickListener { openExternalLink("https://github.com/Badri9th/TechnoBoard-with-3d-models/releases") }
         dialog.findViewById<View>(R.id.btnAboutBuyMeAChai)?.setOnClickListener { openExternalLink("https://buymeachai.ezee.li/badri9th") }
 
         fun selectTab(index: Int) {
