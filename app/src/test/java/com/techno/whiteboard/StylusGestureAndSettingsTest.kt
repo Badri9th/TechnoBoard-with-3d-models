@@ -335,10 +335,14 @@ class StylusGestureAndSettingsTest {
         val themedContext = ContextThemeWrapper(baseContext, R.style.Theme_TechnoWhiteboard)
         val root = LayoutInflater.from(themedContext).inflate(R.layout.dialog_settings, null)
 
+        assertNotNull(root.findViewById<View>(R.id.llCatAppearance))
+        assertNotNull(root.findViewById<View>(R.id.llCatTools))
         assertNotNull(root.findViewById<View>(R.id.llCatStylus))
-        assertNotNull(root.findViewById<View>(R.id.llCatRecognition))
+        assertNotNull(root.findViewById<View>(R.id.llCatWorkspace))
         assertNotNull(root.findViewById<View>(R.id.panelStylus))
         assertNotNull(root.findViewById<View>(R.id.panelRecognition))
+        assertNotNull(root.findViewById<View>(R.id.btnDarkBgDropdown))
+        assertNotNull(root.findViewById<View>(R.id.btnLightBgDropdown))
 
         assertTrue(root.findViewById<SwitchCompat>(R.id.swCircleToSelect).isChecked)
         assertTrue(root.findViewById<SwitchCompat>(R.id.swScribbleToErase).isChecked)

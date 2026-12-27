@@ -98,4 +98,37 @@ class SideToolbarRedesignTest {
         assertEquals(800, highRes.width)
         assertEquals(600, highRes.height)
     }
+
+    @Test
+    fun settingsDropdownHelperRendersOptionsAndSelectsItem() {
+        val ctx = themedContext()
+        val host = FrameLayout(ctx)
+        val anchor = View(ctx)
+        host.addView(anchor, FrameLayout.LayoutParams(220, 36))
+        host.measure(
+            View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY)
+        )
+        host.layout(0, 0, 1280, 720)
+
+        var pickedKey: String? = null
+        val popup = com.techno.whiteboard.ui.SettingsDropdownHelper.show(
+            context = ctx,
+            anchor = anchor,
+            items = listOf(
+                com.techno.whiteboard.ui.SettingsDropdownItem("GRID", "Green Math Grid", android.graphics.Color.parseColor("#164E3D"), R.drawable.ic_pat_grid),
+                com.techno.whiteboard.ui.SettingsDropdownItem("DOTS", "Dark Slate Dots", android.graphics.Color.parseColor("#1E293B"), R.drawable.ic_pat_dots)
+            ),
+            selectedKey = "GRID",
+            onSelected = { pickedKey = it.key }
+        )
+
+        val panel = popup.contentView as android.widget.LinearLayout
+        assertEquals(2, panel.childCount)
+        assertEquals(View.VISIBLE, panel.getChildAt(0).findViewById<View>(R.id.ivSidePopoverCheck).visibility)
+        assertEquals(View.GONE, panel.getChildAt(1).findViewById<View>(R.id.ivSidePopoverCheck).visibility)
+
+        panel.getChildAt(1).performClick()
+        assertEquals("DOTS", pickedKey)
+    }
 }

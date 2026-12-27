@@ -2845,47 +2845,38 @@ class MainActivity : AppCompatActivity() {
         dialog.setCanceledOnTouchOutside(true)
 
         val dm = resources.displayMetrics
-        val responsiveScale = com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this)
+        val density = dm.density
         val (dialogW, dialogH) = com.techno.whiteboard.ui.UiScaleHelper.computeScaledDialogSizePx(
-            this, 260, 312, maxWidthFraction = 0.90f, maxHeightFraction = 0.94f
+            this, 436, 396, maxWidthFraction = 0.94f, maxHeightFraction = 0.92f
         )
         dialog.window?.setLayout(dialogW, dialogH)
-        val wlp = dialog.window?.attributes
-        if (topToolbarSide == "left") {
-            wlp?.gravity = Gravity.TOP or Gravity.START
-            wlp?.x = (50 * dm.density * computeEffectiveToolbarScale()).toInt()
-        } else {
-            wlp?.gravity = Gravity.TOP or Gravity.END
-            wlp?.x = (50 * dm.density * computeEffectiveToolbarScale()).toInt()
+        dialog.window?.attributes = dialog.window?.attributes?.apply {
+            gravity = Gravity.CENTER
+            dimAmount = 0.35f
         }
-        wlp?.y = (16 * dm.density * responsiveScale).toInt()
-        wlp?.dimAmount = 0.20f
-        dialog.window?.attributes = wlp
 
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        // Read current saved values
+        // State loaded from preferences
         var curTheme = prefs.getString(KEY_THEME_MODE, "dark") ?: "dark"
         var curDarkBgStyle = prefs.getString(KEY_DEFAULT_DARK_BG_STYLE, "GRID") ?: "GRID"
         var curLightBgStyle = prefs.getString(KEY_DEFAULT_LIGHT_BG_STYLE, "WHITE") ?: "WHITE"
 
         val penStyleStr = prefs.getString(KEY_DEFAULT_PEN_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
-        var curPenStyle = try { PenStyle.valueOf(penStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        var curPenStyle = try { PenStyle.valueOf(penStyleStr) } catch (_: Exception) { PenStyle.NORMAL }
         var curPenSize = prefs.getFloat(KEY_DEFAULT_PEN_SIZE, 8f)
         val defaultPenColor = if (curTheme == "light") Color.BLACK else Color.WHITE
         var curPenColor = prefs.getInt(KEY_DEFAULT_PEN_COLOR, defaultPenColor)
-        if (curTheme == "light" && curPenColor == Color.WHITE) {
-            curPenColor = Color.BLACK
-        }
+        if (curTheme == "light" && curPenColor == Color.WHITE) curPenColor = Color.BLACK
 
         val hlStyleStr = prefs.getString(KEY_DEFAULT_HL_STYLE, PenStyle.NORMAL.name) ?: PenStyle.NORMAL.name
-        var curHlStyle = try { PenStyle.valueOf(hlStyleStr) } catch (e: Exception) { PenStyle.NORMAL }
+        var curHlStyle = try { PenStyle.valueOf(hlStyleStr) } catch (_: Exception) { PenStyle.NORMAL }
         var curHlIsLaser = prefs.getBoolean(KEY_DEFAULT_HL_IS_LASER, false)
         var curHlSize = prefs.getFloat(KEY_DEFAULT_HL_SIZE, 28f)
         var curHlColor = prefs.getInt(KEY_DEFAULT_HL_COLOR, Color.parseColor("#FACC15"))
 
         val eraserModeStr = prefs.getString(KEY_DEFAULT_ERASER_MODE, EraserMode.PIXEL.name) ?: EraserMode.PIXEL.name
-        var curEraserMode = try { EraserMode.valueOf(eraserModeStr) } catch (e: Exception) { EraserMode.PIXEL }
+        var curEraserMode = try { EraserMode.valueOf(eraserModeStr) } catch (_: Exception) { EraserMode.PIXEL }
         var curEraserSize = prefs.getFloat(KEY_DEFAULT_ERASER_SIZE, 32f)
 
         var curDualTipStylus = prefs.getBoolean(KEY_SMARTBOARD_DUAL_TIP, true)
@@ -2899,6 +2890,7 @@ class MainActivity : AppCompatActivity() {
         var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, false)
         var curAutoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
         var curAutoCheckUpdates = prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)
+
         var curToolbarSide = topToolbarSide
         var curToolbarScale = toolbarScale
         var curSplitTopScale = splitTopToolbarScale
@@ -2914,1083 +2906,20 @@ class MainActivity : AppCompatActivity() {
         var curShowTodayDate = prefs.getBoolean(KEY_SHOW_TODAY_DATE, true)
         var curClockScale = timerScale
 
-        // Category Sidebar views
-        val catTheme = dialog.findViewById<View>(R.id.llCatTheme)
-        val ivCatTheme = dialog.findViewById<ImageView>(R.id.ivCatTheme)
-        val tvCatTheme = dialog.findViewById<TextView>(R.id.tvCatTheme)
-        val tvChevronTheme = dialog.findViewById<TextView>(R.id.tvChevronTheme)
-
-        val catBackground = dialog.findViewById<View>(R.id.llCatBackground)
-        val ivCatBackground = dialog.findViewById<ImageView>(R.id.ivCatBackground)
-        val tvCatBackground = dialog.findViewById<TextView>(R.id.tvCatBackground)
-        val tvChevronBackground = dialog.findViewById<TextView>(R.id.tvChevronBackground)
-
-        val catPen = dialog.findViewById<View>(R.id.llCatPen)
-        val ivCatPen = dialog.findViewById<ImageView>(R.id.ivCatPen)
-        val tvCatPen = dialog.findViewById<TextView>(R.id.tvCatPen)
-        val tvChevronPen = dialog.findViewById<TextView>(R.id.tvChevronPen)
-
-        val catHighlighter = dialog.findViewById<View>(R.id.llCatHighlighter)
-        val ivCatHighlighter = dialog.findViewById<ImageView>(R.id.ivCatHighlighter)
-        val tvCatHighlighter = dialog.findViewById<TextView>(R.id.tvCatHighlighter)
-        val tvChevronHighlighter = dialog.findViewById<TextView>(R.id.tvChevronHighlighter)
-
-        val catEraser = dialog.findViewById<View>(R.id.llCatEraser)
-        val ivCatEraser = dialog.findViewById<ImageView>(R.id.ivCatEraser)
-        val tvCatEraser = dialog.findViewById<TextView>(R.id.tvCatEraser)
-        val tvChevronEraser = dialog.findViewById<TextView>(R.id.tvChevronEraser)
-
-        val catBrowser = dialog.findViewById<View>(R.id.llCatBrowser)
-        val ivCatBrowser = dialog.findViewById<ImageView>(R.id.ivCatBrowser)
-        val tvCatBrowser = dialog.findViewById<TextView>(R.id.tvCatBrowser)
-        val tvChevronBrowser = dialog.findViewById<TextView>(R.id.tvChevronBrowser)
-
-        val catClock = dialog.findViewById<View>(R.id.llCatClock)
-        val ivCatClock = dialog.findViewById<ImageView>(R.id.ivCatClock)
-        val tvCatClock = dialog.findViewById<TextView>(R.id.tvCatClock)
-        val tvChevronClock = dialog.findViewById<TextView>(R.id.tvChevronClock)
-
-        val catToolbar = dialog.findViewById<View>(R.id.llCatToolbar)
-        val ivCatToolbar = dialog.findViewById<ImageView>(R.id.ivCatToolbar)
-        val tvCatToolbar = dialog.findViewById<TextView>(R.id.tvCatToolbar)
-        val tvChevronToolbar = dialog.findViewById<TextView>(R.id.tvChevronToolbar)
-
-        val catStylus = dialog.findViewById<View>(R.id.llCatStylus)
-        val ivCatStylus = dialog.findViewById<ImageView>(R.id.ivCatStylus)
-        val tvCatStylus = dialog.findViewById<TextView>(R.id.tvCatStylus)
-        val tvChevronStylus = dialog.findViewById<TextView>(R.id.tvChevronStylus)
-
-        val catRecognition = dialog.findViewById<View>(R.id.llCatRecognition)
-        val ivCatRecognition = dialog.findViewById<ImageView>(R.id.ivCatRecognition)
-        val tvCatRecognition = dialog.findViewById<TextView>(R.id.tvCatRecognition)
-        val tvChevronRecognition = dialog.findViewById<TextView>(R.id.tvChevronRecognition)
-
-        val catAndy = dialog.findViewById<View>(R.id.llCatAndy)
-        val ivCatAndy = dialog.findViewById<ImageView>(R.id.ivCatAndy)
-        val tvCatAndy = dialog.findViewById<TextView>(R.id.tvCatAndy)
-        val tvChevronAndy = dialog.findViewById<TextView>(R.id.tvChevronAndy)
-
-        val catUpdate = dialog.findViewById<View>(R.id.llCatUpdate)
-        val ivCatUpdate = dialog.findViewById<ImageView>(R.id.ivCatUpdate)
-        val tvCatUpdate = dialog.findViewById<TextView>(R.id.tvCatUpdate)
-        val tvChevronUpdate = dialog.findViewById<TextView>(R.id.tvChevronUpdate)
-
-        val categoryRows = listOf(catTheme, catBackground, catPen, catHighlighter, catEraser, catBrowser, catClock, catToolbar, catStylus, catRecognition, catAndy, catUpdate)
-        val categoryIcons = listOf(ivCatTheme, ivCatBackground, ivCatPen, ivCatHighlighter, ivCatEraser, ivCatBrowser, ivCatClock, ivCatToolbar, ivCatStylus, ivCatRecognition, ivCatAndy, ivCatUpdate)
-        val categoryTexts = listOf(tvCatTheme, tvCatBackground, tvCatPen, tvCatHighlighter, tvCatEraser, tvCatBrowser, tvCatClock, tvCatToolbar, tvCatStylus, tvCatRecognition, tvCatAndy, tvCatUpdate)
-        val categoryChevrons = listOf(tvChevronTheme, tvChevronBackground, tvChevronPen, tvChevronHighlighter, tvChevronEraser, tvChevronBrowser, tvChevronClock, tvChevronToolbar, tvChevronStylus, tvChevronRecognition, tvChevronAndy, tvChevronUpdate)
-
-        // Detail panels
-        val panelTheme = dialog.findViewById<View>(R.id.panelTheme)
-        val panelBackground = dialog.findViewById<View>(R.id.panelBackground)
-        val panelPen = dialog.findViewById<View>(R.id.panelPen)
-        val panelHighlighter = dialog.findViewById<View>(R.id.panelHighlighter)
-        val panelEraser = dialog.findViewById<View>(R.id.panelEraser)
-        val panelBrowser = dialog.findViewById<View>(R.id.panelBrowser)
-        val panelClock = dialog.findViewById<View>(R.id.panelClock)
-        val panelToolbar = dialog.findViewById<View>(R.id.panelToolbar)
-        val panelStylus = dialog.findViewById<View>(R.id.panelStylus)
-        val panelRecognition = dialog.findViewById<View>(R.id.panelRecognition)
-        val panelAndy = dialog.findViewById<View>(R.id.panelAndy)
-        val panelUpdate = dialog.findViewById<View>(R.id.panelUpdate)
-
-        val categoryPanels = listOf(panelTheme, panelBackground, panelPen, panelHighlighter, panelEraser, panelBrowser, panelClock, panelToolbar, panelStylus, panelRecognition, panelAndy, panelUpdate)
-
-        fun selectCategory(index: Int) {
-            for (i in categoryPanels.indices) {
-                categoryPanels[i]?.visibility = if (i == index) View.VISIBLE else View.GONE
-                val isSelected = (i == index)
-                categoryRows[i]?.setBackgroundResource(
-                    if (isSelected) R.drawable.bg_settings_cat_selected else R.drawable.bg_settings_cat_unselected
-                )
-                val activeColor = Color.parseColor("#38BDF8")
-                val inactiveColor = Color.parseColor("#94A3B8")
-                val chevronInactiveColor = Color.parseColor("#64748B")
-
-                categoryIcons[i]?.imageTintList = ColorStateList.valueOf(if (isSelected) activeColor else inactiveColor)
-                categoryTexts[i]?.setTextColor(if (isSelected) Color.WHITE else inactiveColor)
-                categoryTexts[i]?.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                categoryChevrons[i]?.setTextColor(if (isSelected) activeColor else chevronInactiveColor)
-                categoryChevrons[i]?.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-            }
-        }
-
-        for (i in categoryRows.indices) {
-            categoryRows[i]?.setOnClickListener { selectCategory(i) }
-        }
-
-        // --- Controls binding ---
-        val btnClose = dialog.findViewById<ImageButton>(R.id.btnSettingsClose)
-        val btnReset = dialog.findViewById<Button>(R.id.btnResetDefaults)
-        val btnSave = dialog.findViewById<Button>(R.id.btnSaveSettings)
-
-        // 1. Theme
-        val rgTheme = dialog.findViewById<RadioGroup>(R.id.rgTheme)
-        val rbThemeDark = dialog.findViewById<RadioButton>(R.id.rbThemeDark)
-        val rbThemeLight = dialog.findViewById<RadioButton>(R.id.rbThemeLight)
-        val tvThemeAutoNote = dialog.findViewById<TextView>(R.id.tvThemeTip)
-
-        // 2. Background Spinners
-        val spDarkBackground = dialog.findViewById<Spinner>(R.id.spDarkBackground)
-        val spLightBackground = dialog.findViewById<Spinner>(R.id.spLightBackground)
-        val darkBgOptions = listOf(
-            "Green Math Grid",
-            "Green Small Grid",
-            "Dark Slate Blank",
-            "Dark Slate Dots",
-            "Dark Ruled Lines"
-        )
-        val darkBgKeys = listOf("GRID", "SMALL_GRID", "SLATE", "DOTS", "RULED")
-
-        val lightBgOptions = listOf(
-            "Clean White Blank",
-            "Light Math Grid",
-            "Light Small Grid",
-            "Light Dot Grid",
-            "Ruled Notebook"
-        )
-        val lightBgKeys = listOf("WHITE", "GRID", "SMALL_GRID", "DOTS", "RULED")
-
-        val darkAdapter = ArrayAdapter(this, R.layout.item_settings_spinner, darkBgOptions).apply {
-            setDropDownViewResource(R.layout.item_settings_spinner_dropdown)
-        }
-        spDarkBackground?.adapter = darkAdapter
-
-        val lightAdapter = ArrayAdapter(this, R.layout.item_settings_spinner, lightBgOptions).apply {
-            setDropDownViewResource(R.layout.item_settings_spinner_dropdown)
-        }
-        spLightBackground?.adapter = lightAdapter
-
-        // 3. Pen Style, Size & Color
-        val rgPenStyle = dialog.findViewById<RadioGroup>(R.id.rgPenStyle)
-        val rbPenNormal = dialog.findViewById<RadioButton>(R.id.rbPenNormal)
-        val rbPenDotted = dialog.findViewById<RadioButton>(R.id.rbPenDotted)
-        val rbPenWavy = dialog.findViewById<RadioButton>(R.id.rbPenWavy)
-        val swDualTipStylus = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swDualTipStylus)
-
-        val penSizes = listOf(2f, 4f, 6f, 8f, 12f, 16f, 20f)
-        val tvPenSizeValue = dialog.findViewById<TextView>(R.id.tvPenSizeValue)
-        val btnPenSizeDown = dialog.findViewById<ImageButton>(R.id.btnPenSizeDown)
-        val btnPenSizeUp = dialog.findViewById<ImageButton>(R.id.btnPenSizeUp)
-
-        fun updatePenSizeText() {
-            tvPenSizeValue?.text = "${curPenSize.toInt()} px"
-        }
-        btnPenSizeDown?.setOnClickListener {
-            val idx = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 2 }
-            if (idx > 0) {
-                curPenSize = penSizes[idx - 1]
-                updatePenSizeText()
-            }
-        }
-        btnPenSizeUp?.setOnClickListener {
-            val idx = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 2 }
-            if (idx < penSizes.size - 1) {
-                curPenSize = penSizes[idx + 1]
-                updatePenSizeText()
-            }
-        }
-
-        val penColors = listOf(
-            Color.WHITE,
-            Color.BLACK,
-            Color.parseColor("#0284C7"), // Blue
-            Color.parseColor("#EF4444"), // Red
-            Color.parseColor("#22C55E")  // Green
-        )
-        val swatchPenList = listOf(
-            dialog.findViewById<FrameLayout>(R.id.swatchPen1),
-            dialog.findViewById<FrameLayout>(R.id.swatchPen2),
-            dialog.findViewById<FrameLayout>(R.id.swatchPen3),
-            dialog.findViewById<FrameLayout>(R.id.swatchPen4),
-            dialog.findViewById<FrameLayout>(R.id.swatchPen5)
-        )
-        val ringPenList = listOf(
-            dialog.findViewById<View>(R.id.ringPen1),
-            dialog.findViewById<View>(R.id.ringPen2),
-            dialog.findViewById<View>(R.id.ringPen3),
-            dialog.findViewById<View>(R.id.ringPen4),
-            dialog.findViewById<View>(R.id.ringPen5)
-        )
-        val innerPenList = listOf(
-            dialog.findViewById<View>(R.id.innerPen1),
-            dialog.findViewById<View>(R.id.innerPen2),
-            dialog.findViewById<View>(R.id.innerPen3),
-            dialog.findViewById<View>(R.id.innerPen4),
-            dialog.findViewById<View>(R.id.innerPen5)
-        )
-        val btnPenColorWheel = dialog.findViewById<FrameLayout>(R.id.btnPenColorWheel)
-        val ringPenCustom = dialog.findViewById<View>(R.id.ringPenCustom)
-        val ivPenColorWheel = dialog.findViewById<ImageView>(R.id.ivPenColorWheel)
-
-        for (i in innerPenList.indices) {
-            val c = penColors[i]
-            innerPenList[i]?.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c)
-                if (c == Color.WHITE || c == Color.BLACK) {
-                    setStroke((1 * dm.density).toInt(), Color.parseColor("#334155"))
-                }
-            }
-        }
-
-        // Draw rainbow sweep for custom wheels
-        val wheelSizePx = (14 * dm.density).toInt().coerceAtLeast(1)
-        val wheelBmp = Bitmap.createBitmap(wheelSizePx, wheelSizePx, Bitmap.Config.ARGB_8888)
-        val wheelCanvas = Canvas(wheelBmp)
-        val wheelCx = wheelSizePx / 2f
-        val wheelCy = wheelSizePx / 2f
-        val wheelRadius = wheelCx - (1f * dm.density)
-        val sweepColors = intArrayOf(
-            Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED
-        )
-        val wheelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = SweepGradient(wheelCx, wheelCy, sweepColors, null)
-        }
-        wheelCanvas.drawCircle(wheelCx, wheelCy, wheelRadius, wheelPaint)
-        val centerHolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1A1F2C")
-        }
-        wheelCanvas.drawCircle(wheelCx, wheelCy, wheelRadius * 0.44f, centerHolePaint)
-        ivPenColorWheel?.setImageBitmap(wheelBmp)
-
-        fun updatePenColorSelection() {
-            var matchedPreset = false
-            for (i in swatchPenList.indices) {
-                val isSelected = penColors[i] == curPenColor
-                if (isSelected) matchedPreset = true
-                ringPenList[i]?.background = if (isSelected) {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
-                    }
-                } else null
-            }
-            ringPenCustom?.background = if (!matchedPreset) {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
-                }
-            } else null
-        }
-
-        for (i in swatchPenList.indices) {
-            swatchPenList[i]?.setOnClickListener {
-                curPenColor = penColors[i]
-                updatePenColorSelection()
-            }
-        }
-
-        btnPenColorWheel?.setOnClickListener {
-            val loc = IntArray(2)
-            btnPenColorWheel.getLocationOnScreen(loc)
-            val anchorX = if (loc[0] > 0) loc[0] + btnPenColorWheel.width / 2 else null
-            showCustomColorWheelDialog(curPenColor, "Pen Color", anchorX) { pickedColor ->
-                curPenColor = pickedColor
-                updatePenColorSelection()
-            }
-        }
-
-        // 4. Highlighter Style, Size & Color
-        val rgHlStyle = dialog.findViewById<RadioGroup>(R.id.rgHlStyle)
-        val rbHlTranslucent = dialog.findViewById<RadioButton>(R.id.rbHlTranslucent)
-        val rbHlDotted = dialog.findViewById<RadioButton>(R.id.rbHlDotted)
-        val rbHlWavy = dialog.findViewById<RadioButton>(R.id.rbHlWavy)
-
-        val hlSizes = listOf(12f, 18f, 24f, 32f, 40f, 50f)
-        val tvHlSizeValue = dialog.findViewById<TextView>(R.id.tvHlSizeValue)
-        val btnHlSizeDown = dialog.findViewById<ImageButton>(R.id.btnHlSizeDown)
-        val btnHlSizeUp = dialog.findViewById<ImageButton>(R.id.btnHlSizeUp)
-
-        fun updateHlSizeText() {
-            tvHlSizeValue?.text = "${curHlSize.toInt()} px"
-        }
-        btnHlSizeDown?.setOnClickListener {
-            val idx = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }
-            if (idx > 0) {
-                curHlSize = hlSizes[idx - 1]
-                updateHlSizeText()
-            }
-        }
-        btnHlSizeUp?.setOnClickListener {
-            val idx = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }
-            if (idx < hlSizes.size - 1) {
-                curHlSize = hlSizes[idx + 1]
-                updateHlSizeText()
-            }
-        }
-
-        val hlColors = listOf(
-            Color.parseColor("#FACC15"), // Yellow
-            Color.parseColor("#4ADE80"), // Green
-            Color.parseColor("#38BDF8"), // Blue
-            Color.parseColor("#F472B6"), // Pink
-            Color.parseColor("#C084FC")  // Purple
-        )
-        val swatchHlList = listOf(
-            dialog.findViewById<FrameLayout>(R.id.swatchHl1),
-            dialog.findViewById<FrameLayout>(R.id.swatchHl2),
-            dialog.findViewById<FrameLayout>(R.id.swatchHl3),
-            dialog.findViewById<FrameLayout>(R.id.swatchHl4),
-            dialog.findViewById<FrameLayout>(R.id.swatchHl5)
-        )
-        val ringHlList = listOf(
-            dialog.findViewById<View>(R.id.ringHl1),
-            dialog.findViewById<View>(R.id.ringHl2),
-            dialog.findViewById<View>(R.id.ringHl3),
-            dialog.findViewById<View>(R.id.ringHl4),
-            dialog.findViewById<View>(R.id.ringHl5)
-        )
-        val innerHlList = listOf(
-            dialog.findViewById<View>(R.id.innerHl1),
-            dialog.findViewById<View>(R.id.innerHl2),
-            dialog.findViewById<View>(R.id.innerHl3),
-            dialog.findViewById<View>(R.id.innerHl4),
-            dialog.findViewById<View>(R.id.innerHl5)
-        )
-        val btnHlColorWheel = dialog.findViewById<FrameLayout>(R.id.btnHlColorWheel)
-        val ringHlCustom = dialog.findViewById<View>(R.id.ringHlCustom)
-        val ivHlColorWheel = dialog.findViewById<ImageView>(R.id.ivHlColorWheel)
-
-        for (i in innerHlList.indices) {
-            val c = hlColors[i]
-            innerHlList[i]?.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c)
-            }
-        }
-        ivHlColorWheel?.setImageBitmap(wheelBmp)
-
-        fun updateHlColorSelection() {
-            var matchedPreset = false
-            for (i in swatchHlList.indices) {
-                val isSelected = hlColors[i] == curHlColor
-                if (isSelected) matchedPreset = true
-                ringHlList[i]?.background = if (isSelected) {
-                    GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
-                    }
-                } else null
-            }
-            ringHlCustom?.background = if (!matchedPreset) {
-                GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setStroke((2 * dm.density).toInt(), Color.parseColor("#38BDF8"))
-                }
-            } else null
-        }
-
-        for (i in swatchHlList.indices) {
-            swatchHlList[i]?.setOnClickListener {
-                curHlColor = hlColors[i]
-                updateHlColorSelection()
-            }
-        }
-
-        btnHlColorWheel?.setOnClickListener {
-            val loc = IntArray(2)
-            btnHlColorWheel.getLocationOnScreen(loc)
-            val anchorX = if (loc[0] > 0) loc[0] + btnHlColorWheel.width / 2 else null
-            showCustomColorWheelDialog(curHlColor, "Highlighter Color", anchorX) { pickedColor ->
-                curHlColor = pickedColor
-                updateHlColorSelection()
-            }
-        }
-
-        // 5. Eraser
-        val rgEraserMode = dialog.findViewById<RadioGroup>(R.id.rgEraserMode)
-        val rbEraserStroke = dialog.findViewById<RadioButton>(R.id.rbEraserStroke)
-        val rbEraserSegment = dialog.findViewById<RadioButton>(R.id.rbEraserSegment)
-        val rbEraserArea = dialog.findViewById<RadioButton>(R.id.rbEraserArea)
-        val swPalmToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swPalmToErase)
-
-        // 6. Browser Stepper, Direct Number Entry & Toggle
-        val browserScales = listOf(50, 67, 75, 100, 125, 150)
-        val tvBrowserScaleValue = dialog.findViewById<TextView>(R.id.tvBrowserScaleValue)
-        val btnBrowserScaleDown = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleDown)
-        val btnBrowserScaleUp = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleUp)
-        val swBrowserDoubleTap = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swBrowserDoubleTap)
-        val rgBrowserDefaultMode = dialog.findViewById<RadioGroup>(R.id.rgBrowserDefaultMode)
-        val rbBrowserModeNormal = dialog.findViewById<RadioButton>(R.id.rbBrowserModeNormal)
-        val rbBrowserModeDesktop = dialog.findViewById<RadioButton>(R.id.rbBrowserModeDesktop)
-
-        fun updateBrowserScaleText() {
-            tvBrowserScaleValue?.text = "$curBrowserScale%"
-        }
-        btnBrowserScaleDown?.setOnClickListener {
-            curBrowserScale = browserScales.lastOrNull { it < curBrowserScale }
-                ?: (curBrowserScale - 5).coerceAtLeast(25)
-            updateBrowserScaleText()
-        }
-        btnBrowserScaleUp?.setOnClickListener {
-            curBrowserScale = browserScales.firstOrNull { it > curBrowserScale }
-                ?: (curBrowserScale + 5).coerceAtMost(200)
-            updateBrowserScaleText()
-        }
-        tvBrowserScaleValue?.setOnClickListener {
-            showBrowserScaleInputDialog(curBrowserScale) { enteredScale ->
-                curBrowserScale = enteredScale
-                updateBrowserScaleText()
-            }
-        }
-
-        // 7. Clock Steppers & Modes
-        val alertDurations = listOf(3, 5, 10, 15, 30, 60)
-        val tvClockAlertValue = dialog.findViewById<TextView>(R.id.tvClockAlertValue)
-        val btnClockAlertDown = dialog.findViewById<ImageButton>(R.id.btnClockAlertDown)
-        val btnClockAlertUp = dialog.findViewById<ImageButton>(R.id.btnClockAlertUp)
-
-        fun updateClockAlertText() {
-            tvClockAlertValue?.text = "${curClockAlertDuration}s"
-        }
-        btnClockAlertDown?.setOnClickListener {
-            val idx = alertDurations.indexOf(curClockAlertDuration).let { if (it >= 0) it else 1 }
-            if (idx > 0) {
-                curClockAlertDuration = alertDurations[idx - 1]
-                updateClockAlertText()
-            }
-        }
-        btnClockAlertUp?.setOnClickListener {
-            val idx = alertDurations.indexOf(curClockAlertDuration).let { if (it >= 0) it else 1 }
-            if (idx < alertDurations.size - 1) {
-                curClockAlertDuration = alertDurations[idx + 1]
-                updateClockAlertText()
-            }
-        }
-
-        val countdownMinutes = listOf(1, 2, 3, 5, 10, 15, 25, 45)
-        val tvCountdownValue = dialog.findViewById<TextView>(R.id.tvCountdownValue)
-        val btnCountdownDown = dialog.findViewById<ImageButton>(R.id.btnCountdownDown)
-        val btnCountdownUp = dialog.findViewById<ImageButton>(R.id.btnCountdownUp)
-
-        fun updateCountdownText() {
-            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
-            tvCountdownValue?.text = "$mins min"
-        }
-        btnCountdownDown?.setOnClickListener {
-            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
-            val idx = countdownMinutes.indexOf(mins).let { if (it >= 0) it else 2 }
-            if (idx > 0) {
-                curClockCountdownMs = countdownMinutes[idx - 1] * 60_000L
-                updateCountdownText()
-            }
-        }
-        btnCountdownUp?.setOnClickListener {
-            val mins = (curClockCountdownMs / 60_000L).toInt().coerceAtLeast(1)
-            val idx = countdownMinutes.indexOf(mins).let { if (it >= 0) it else 2 }
-            if (idx < countdownMinutes.size - 1) {
-                curClockCountdownMs = countdownMinutes[idx + 1] * 60_000L
-                updateCountdownText()
-            }
-        }
-
-        val clockScales = listOf(70, 80, 90, 100, 115, 130)
-        val tvClockScaleValue = dialog.findViewById<TextView>(R.id.tvClockScaleValue)
-        val btnClockScaleDown = dialog.findViewById<ImageButton>(R.id.btnClockScaleDown)
-        val btnClockScaleUp = dialog.findViewById<ImageButton>(R.id.btnClockScaleUp)
-
-        fun updateClockScaleText() {
-            tvClockScaleValue?.text = "${(curClockScale * 100).toInt()}%"
-        }
-        btnClockScaleDown?.setOnClickListener {
-            val curPct = (curClockScale * 100).toInt()
-            val idx = clockScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 3 }
-            if (idx > 0) {
-                curClockScale = clockScales[idx - 1] / 100f
-                updateClockScaleText()
-                activeTimerView?.applyScale(curClockScale)
-            }
-        }
-        btnClockScaleUp?.setOnClickListener {
-            val curPct = (curClockScale * 100).toInt()
-            val idx = clockScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 3 }
-            if (idx < clockScales.size - 1) {
-                curClockScale = clockScales[idx + 1] / 100f
-                updateClockScaleText()
-                activeTimerView?.applyScale(curClockScale)
-            }
-        }
-
-        val rgClockMode = dialog.findViewById<RadioGroup>(R.id.rgClockMode)
-        val rbClockStopwatch = dialog.findViewById<RadioButton>(R.id.rbClockStopwatch)
-        val rbClockCountdown = dialog.findViewById<RadioButton>(R.id.rbClockCountdown)
-        val swShowTodayDate = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShowTodayDate)
-
-        // 8. Toolbar Stepper & Position
-        val toolbarScales = listOf(40, 50, 60, 70, 80, 90, 100, 110, 120, 135)
-        val tvToolbarScaleValue = dialog.findViewById<TextView>(R.id.tvToolbarScaleValue)
-        val btnToolbarScaleDown = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleDown)
-        val btnToolbarScaleUp = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleUp)
-
-        fun updateToolbarScaleText() {
-            tvToolbarScaleValue?.text = "${(curToolbarScale * 100).toInt()}%"
-        }
-        btnToolbarScaleDown?.setOnClickListener {
-            val curPct = (curToolbarScale * 100).toInt()
-            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
-            if (idx > 0) {
-                curToolbarScale = toolbarScales[idx - 1] / 100f
-                updateToolbarScaleText()
-                applyToolbarScale(curToolbarScale)
-            }
-        }
-        btnToolbarScaleUp?.setOnClickListener {
-            val curPct = (curToolbarScale * 100).toInt()
-            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
-            if (idx < toolbarScales.size - 1) {
-                curToolbarScale = toolbarScales[idx + 1] / 100f
-                updateToolbarScaleText()
-                applyToolbarScale(curToolbarScale)
-            }
-        }
-
-        val rgToolbarPosition = dialog.findViewById<RadioGroup>(R.id.rgToolbarPosition)
-        val rbToolbarLeft = dialog.findViewById<RadioButton>(R.id.rbToolbarLeft)
-        val rbToolbarRight = dialog.findViewById<RadioButton>(R.id.rbToolbarRight)
-
-        val btnSplitTopScaleDown = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleDown)
-        val tvSplitTopScaleValue = dialog.findViewById<TextView>(R.id.tvSplitTopScaleValue)
-        val btnSplitTopScaleUp = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleUp)
-        val rgSplitTopPosition = dialog.findViewById<RadioGroup>(R.id.rgSplitTopPosition)
-        val rbSplitTopLeft = dialog.findViewById<RadioButton>(R.id.rbSplitTopLeft)
-        val rbSplitTopCenter = dialog.findViewById<RadioButton>(R.id.rbSplitTopCenter)
-        val rbSplitTopRight = dialog.findViewById<RadioButton>(R.id.rbSplitTopRight)
-
-        fun updateSplitTopScaleText() {
-            tvSplitTopScaleValue?.text = "${(curSplitTopScale * 100).toInt()}%"
-        }
-        btnSplitTopScaleDown?.setOnClickListener {
-            val curPct = (curSplitTopScale * 100).toInt()
-            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
-            if (idx > 0) {
-                curSplitTopScale = toolbarScales[idx - 1] / 100f
-                splitTopToolbarScale = curSplitTopScale
-                updateSplitTopScaleText()
-                applyToolbarScale(toolbarScale)
-            }
-        }
-        btnSplitTopScaleUp?.setOnClickListener {
-            val curPct = (curSplitTopScale * 100).toInt()
-            val idx = toolbarScales.indexOfFirst { it >= curPct - 5 }.let { if (it >= 0) it else 2 }
-            if (idx < toolbarScales.size - 1) {
-                curSplitTopScale = toolbarScales[idx + 1] / 100f
-                splitTopToolbarScale = curSplitTopScale
-                updateSplitTopScaleText()
-                applyToolbarScale(toolbarScale)
-            }
-        }
-        rgSplitTopPosition?.setOnCheckedChangeListener { _, checkedId ->
-            curSplitTopAlign = when (checkedId) {
-                R.id.rbSplitTopLeft -> "left"
-                R.id.rbSplitTopRight -> "right"
-                else -> "center"
-            }
-            updateSplitTopToolbarPosition(curSplitTopAlign, animate = true)
-        }
-
-        // 9 & 10. Stylus Gestures & Smart Recognition Controls
-        val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
-        val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
-        val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
-        val swThreeFingerGestures = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swThreeFingerGestures)
-        val swSmoothInk = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swSmoothInk)
-        val tvCurrentAppVersion = dialog.findViewById<TextView>(R.id.tvCurrentAppVersion)
-        val tvSettingsUpdateStatus = dialog.findViewById<TextView>(R.id.tvSettingsUpdateStatus)
-        val btnCheckForUpdate = dialog.findViewById<Button>(R.id.btnCheckForUpdate)
-        val swAutoCheckUpdates = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoCheckUpdates)
-
-        tvCurrentAppVersion?.text = "Installed Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
-        swAutoCheckUpdates?.isChecked = curAutoCheckUpdates
-        swAutoCheckUpdates?.setOnCheckedChangeListener { _, isChecked ->
-            curAutoCheckUpdates = isChecked
-        }
-
-        btnCheckForUpdate?.setOnClickListener {
-            btnCheckForUpdate.isEnabled = false
-            tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#38BDF8"))
-            tvSettingsUpdateStatus?.text = "Checking GitHub for updates..."
-            lifecycleScope.launch {
-                val res = AppUpdateManager.checkForUpdate()
-                btnCheckForUpdate.isEnabled = true
-                when (res) {
-                    is UpdateCheckResult.Available -> {
-                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#4ADE80"))
-                        tvSettingsUpdateStatus?.text = "Update available: v${res.info.versionName}"
-                        AppUpdateManager.clearSkippedVersion(prefs)
-                        showAppUpdateDialog(res.info)
-                    }
-                    is UpdateCheckResult.UpToDate -> {
-                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#4ADE80"))
-                        tvSettingsUpdateStatus?.text = "You're on the latest version (v${BuildConfig.VERSION_NAME})"
-                    }
-                    is UpdateCheckResult.Error -> {
-                        tvSettingsUpdateStatus?.setTextColor(Color.parseColor("#F87171"))
-                        tvSettingsUpdateStatus?.text = "Update check failed: ${res.message}"
-                    }
-                }
-            }
-        }
-
-        val swShapeRecognition = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShapeRecognition)
-        val swHandwritingToText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swHandwritingToText)
-        val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
-        val swAutoConvertText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoConvertText)
-        val tvInkModelStatus = dialog.findViewById<TextView>(R.id.tvInkModelStatus)
-        val pbInkModelDownload = dialog.findViewById<android.widget.ProgressBar>(R.id.pbInkModelDownload)
-
-        val inkStatusListener: (com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus, String) -> Unit = { status, label ->
-            tvInkModelStatus?.text = label
-            val colorHex = when (status) {
-                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.READY -> "#4ADE80"
-                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.ERROR -> "#F87171"
-                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.DOWNLOADING -> "#38BDF8"
-                else -> "#94A3B8"
-            }
-            tvInkModelStatus?.setTextColor(Color.parseColor(colorHex))
-            pbInkModelDownload?.visibility = if (status == com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.DOWNLOADING) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
-        }
-        com.techno.whiteboard.canvas.HandwritingRecognitionManager.addStatusListener(inkStatusListener)
-        com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = curHandwritingToText)
-        tvInkModelStatus?.setOnClickListener {
-            com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
-        }
-
-        fun updateAutoConvertRowState() {
-            llAutoConvertRow?.alpha = if (curHandwritingToText) 1.0f else 0.45f
-            swAutoConvertText?.isEnabled = curHandwritingToText
-        }
-
-        fun updateAllControlsFromState() {
-            // Theme
-            if (curTheme == "dark") rbThemeDark.isChecked = true else rbThemeLight.isChecked = true
-            tvThemeAutoNote?.text = if (curTheme == "dark") "🌙 Dark mode: White ink default" else "☀️ Light mode: Black ink default"
-
-            // Background Spinners
-            val darkIdx = darkBgKeys.indexOf(curDarkBgStyle).let { if (it >= 0) it else 0 }
-            spDarkBackground?.setSelection(darkIdx)
-
-            val lightIdx = lightBgKeys.indexOf(curLightBgStyle).let { if (it >= 0) it else 0 }
-            spLightBackground?.setSelection(lightIdx)
-
-            // Pen & Highlighter Size & Color
-            updatePenSizeText()
-            updatePenColorSelection()
-            updateHlSizeText()
-            updateHlColorSelection()
-
-            // Pen
-            when (curPenStyle) {
-                PenStyle.DOTTED -> rbPenDotted.isChecked = true
-                PenStyle.WAVY -> rbPenWavy.isChecked = true
-                else -> rbPenNormal.isChecked = true
-            }
-            swDualTipStylus.isChecked = curDualTipStylus
-
-            // Highlighter
-            when (curHlStyle) {
-                PenStyle.WAVY -> rbHlWavy.isChecked = true
-                PenStyle.DOTTED -> rbHlDotted.isChecked = true
-                else -> rbHlTranslucent.isChecked = true
-            }
-
-            // Eraser
-            when (curEraserMode) {
-                EraserMode.ELEMENT -> rbEraserSegment.isChecked = true
-                EraserMode.SELECTION -> rbEraserArea.isChecked = true
-                else -> rbEraserStroke.isChecked = true
-            }
-            swPalmToErase?.isChecked = curPalmToErase
-
-            // Browser
-            updateBrowserScaleText()
-            swBrowserDoubleTap.isChecked = curBrowserDoubleTap
-            if (curBrowserDesktopMode) rbBrowserModeDesktop?.isChecked = true else rbBrowserModeNormal?.isChecked = true
-
-            // Clock
-            updateClockAlertText()
-            updateCountdownText()
-            updateClockScaleText()
-            if (curClockMode == "COUNTDOWN") rbClockCountdown.isChecked = true else rbClockStopwatch.isChecked = true
-            swShowTodayDate?.isChecked = curShowTodayDate
-
-            // Toolbar
-            updateToolbarScaleText()
-            if (curToolbarSide == "right") rbToolbarRight.isChecked = true else rbToolbarLeft.isChecked = true
-            updateSplitTopScaleText()
-            when (curSplitTopAlign) {
-                "left" -> rbSplitTopLeft?.isChecked = true
-                "right" -> rbSplitTopRight?.isChecked = true
-                else -> rbSplitTopCenter?.isChecked = true
-            }
-
-            // Stylus Gestures & Smart Recognition
-            swCircleToSelect?.isChecked = curCircleToSelect
-            swScribbleToErase?.isChecked = curScribbleToErase
-            swTwoFingerUndo?.isChecked = curTwoFingerUndo
-            swThreeFingerGestures?.isChecked = curThreeFingerGestures
-            swSmoothInk?.isChecked = curSmoothInk
-            swShapeRecognition?.isChecked = curShapeRecognition
-            swHandwritingToText?.isChecked = curHandwritingToText
-            swAutoConvertText?.isChecked = curAutoConvertText
-            swAutoCheckUpdates?.isChecked = curAutoCheckUpdates
-            updateAutoConvertRowState()
-            val tvRecogStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
-            val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
-            tvRecogStatus?.text = when {
-                packCount >= 100 -> "$packCount shapes ready • Tap to view all"
-                packCount > 0 -> "$packCount/100 shapes • Tap to update to 100"
-                else -> "Not downloaded • Tap to preview & download"
-            }
-        }
-
-        val rowRecognizedShapes = dialog.findViewById<View>(R.id.rowRecognizedShapes)
-        val tvRecognizedShapesStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
-        fun refreshRecognizedShapesStatus() {
-            val packCount = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
-            tvRecognizedShapesStatus?.text = when {
-                packCount >= 100 -> "$packCount shapes ready • Tap to view all"
-                packCount > 0 -> "$packCount/100 shapes • Tap to update to 100"
-                else -> "Not downloaded • Tap to preview & download"
-            }
-        }
-        rowRecognizedShapes?.setOnClickListener {
-            showRecognizedShapesDialog(
-                onPackDownloaded = {
-                    curShapeRecognition = true
-                    swShapeRecognition?.isChecked = true
-                    refreshRecognizedShapesStatus()
-                }
-            )
-        }
-
-        // Listeners for RadioGroups
-        rgTheme.setOnCheckedChangeListener { _, checkedId ->
-            curTheme = if (checkedId == R.id.rbThemeLight) "light" else "dark"
-            if (curTheme == "light" && curPenColor == Color.WHITE) curPenColor = Color.BLACK
-            if (curTheme == "dark" && curPenColor == Color.BLACK) curPenColor = Color.WHITE
-            updatePenColorSelection()
-            tvThemeAutoNote?.text = if (curTheme == "dark") "🌙 Dark mode: White ink default" else "☀️ Light mode: Black ink default"
-        }
-
-        spDarkBackground?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                curDarkBgStyle = darkBgKeys[position]
-                if (curTheme == "dark") {
-                    val (c, p) = getDarkBackgroundConfig(curDarkBgStyle)
-                    saveThemePreferences(c, p)
-                    splitBoardContainer.setGlobalBackgroundColor(c)
-                    splitBoardContainer.setGlobalPattern(p)
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-        spLightBackground?.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                curLightBgStyle = lightBgKeys[position]
-                if (curTheme == "light") {
-                    val (c, p) = getLightBackgroundConfig(curLightBgStyle)
-                    saveThemePreferences(c, p)
-                    splitBoardContainer.setGlobalBackgroundColor(c)
-                    splitBoardContainer.setGlobalPattern(p)
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-
-        rgPenStyle.setOnCheckedChangeListener { _, checkedId ->
-            curPenStyle = when (checkedId) {
-                R.id.rbPenDotted -> PenStyle.DOTTED
-                R.id.rbPenWavy -> PenStyle.WAVY
-                else -> PenStyle.NORMAL
-            }
-        }
-
-        swDualTipStylus.setOnCheckedChangeListener { _, isChecked ->
-            curDualTipStylus = isChecked
-        }
-
-        rgHlStyle.setOnCheckedChangeListener { _, checkedId ->
-            curHlStyle = when (checkedId) {
-                R.id.rbHlWavy -> PenStyle.WAVY
-                R.id.rbHlDotted -> PenStyle.DOTTED
-                else -> PenStyle.NORMAL
-            }
-        }
-
-        rgEraserMode.setOnCheckedChangeListener { _, checkedId ->
-            curEraserMode = when (checkedId) {
-                R.id.rbEraserSegment -> EraserMode.ELEMENT
-                R.id.rbEraserArea -> EraserMode.SELECTION
-                else -> EraserMode.PIXEL
-            }
-        }
-
-        swPalmToErase?.setOnCheckedChangeListener { _, isChecked ->
-            curPalmToErase = isChecked
-        }
-
-        swBrowserDoubleTap.setOnCheckedChangeListener { _, isChecked ->
-            curBrowserDoubleTap = isChecked
-        }
-
-        rgBrowserDefaultMode?.setOnCheckedChangeListener { _, checkedId ->
-            curBrowserDesktopMode = (checkedId == R.id.rbBrowserModeDesktop)
-        }
-
-        rgClockMode.setOnCheckedChangeListener { _, checkedId ->
-            curClockMode = if (checkedId == R.id.rbClockCountdown) "COUNTDOWN" else "STOPWATCH"
-        }
-
-        swShowTodayDate?.setOnCheckedChangeListener { _, isChecked ->
-            curShowTodayDate = isChecked
-        }
-
-        rgToolbarPosition.setOnCheckedChangeListener { _, checkedId ->
-            curToolbarSide = if (checkedId == R.id.rbToolbarRight) "right" else "left"
-            updateTopToolbarPosition(curToolbarSide, animate = true)
-        }
-
-        swCircleToSelect?.setOnCheckedChangeListener { _, isChecked -> curCircleToSelect = isChecked }
-        swScribbleToErase?.setOnCheckedChangeListener { _, isChecked -> curScribbleToErase = isChecked }
-        swTwoFingerUndo?.setOnCheckedChangeListener { _, isChecked -> curTwoFingerUndo = isChecked }
-        swThreeFingerGestures?.setOnCheckedChangeListener { _, isChecked -> curThreeFingerGestures = isChecked }
-        swSmoothInk?.setOnCheckedChangeListener { _, isChecked -> curSmoothInk = isChecked }
-        swShapeRecognition?.setOnCheckedChangeListener { _, isChecked ->
-            if (!isChecked) {
-                curShapeRecognition = false
-                return@setOnCheckedChangeListener
-            }
-            if (com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(this)) {
-                curShapeRecognition = true
-            } else {
-                showShapePackDownloadDialog(
-                    onSuccess = {
-                        curShapeRecognition = true
-                        swShapeRecognition.isChecked = true
-                    },
-                    onCancelOrFail = {
-                        curShapeRecognition = false
-                        swShapeRecognition.isChecked = false
-                    }
-                )
-            }
-        }
-        swHandwritingToText?.setOnCheckedChangeListener { _, isChecked ->
-            curHandwritingToText = isChecked
-            updateAutoConvertRowState()
-            if (isChecked) {
-                com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
-            }
-        }
-        swAutoConvertText?.setOnCheckedChangeListener { _, isChecked -> curAutoConvertText = isChecked }
-
-        // --- 9. Andy (Admin) Panel Wiring ---
         var curSplashEnabled = prefs.getBoolean(KEY_SPLASH_ENABLED, true)
         var curSplashDuration = prefs.getLong(KEY_SPLASH_DURATION, 1500L)
 
-        val layoutAndyLocked = dialog.findViewById<View>(R.id.layoutAndyLocked)
-        val etAndyPassword = dialog.findViewById<EditText>(R.id.etAndyPassword)
-        val tvAndyLockError = dialog.findViewById<TextView>(R.id.tvAndyLockError)
-        val btnAndyUnlock = dialog.findViewById<Button>(R.id.btnAndyUnlock)
+        var isBindingUi = false
+        var activeTabIndex = 0
 
-        val layoutAndyUnlocked = dialog.findViewById<View>(R.id.layoutAndyUnlocked)
-        val btnAndyLockNow = dialog.findViewById<View>(R.id.btnAndyLockNow)
-        val swAndySplashEnabled = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAndySplashEnabled)
-        val llAndySplashDuration = dialog.findViewById<View>(R.id.llAndySplashDuration)
-        val btnSplashDurationDown = dialog.findViewById<TextView>(R.id.btnSplashDurationDown)
-        val tvSplashDurationValue = dialog.findViewById<TextView>(R.id.tvSplashDurationValue)
-        val btnSplashDurationUp = dialog.findViewById<TextView>(R.id.btnSplashDurationUp)
+        fun persistAndApply(applyBg: Boolean = false, applyBrowsers: Boolean = false) {
+            if (isBindingUi) return
+            if (curTheme == "light" && curPenColor == Color.WHITE) curPenColor = Color.BLACK
 
-        val btnAndyToggleChangePass = dialog.findViewById<View>(R.id.btnAndyToggleChangePass)
-        val layoutAndyChangePassForm = dialog.findViewById<View>(R.id.layoutAndyChangePassForm)
-        val etAndyCurrentPass = dialog.findViewById<EditText>(R.id.etAndyCurrentPass)
-        val etAndyNewPass = dialog.findViewById<EditText>(R.id.etAndyNewPass)
-        val etAndyConfirmPass = dialog.findViewById<EditText>(R.id.etAndyConfirmPass)
-        val tvAndyChangePassFeedback = dialog.findViewById<TextView>(R.id.tvAndyChangePassFeedback)
-        val btnAndySaveNewPass = dialog.findViewById<View>(R.id.btnAndySaveNewPass)
-
-        fun updateAndyStateUI() {
-            if (isAndyAdminUnlocked) {
-                layoutAndyLocked?.visibility = View.GONE
-                layoutAndyUnlocked?.visibility = View.VISIBLE
-            } else {
-                layoutAndyLocked?.visibility = View.VISIBLE
-                layoutAndyUnlocked?.visibility = View.GONE
-                tvAndyLockError?.visibility = View.GONE
-                etAndyPassword?.setText("")
-            }
-        }
-
-        updateAndyStateUI()
-
-        etAndyPassword?.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_NULL) {
-                btnAndyUnlock?.performClick()
-                true
-            } else {
-                false
-            }
-        }
-
-        btnAndyUnlock?.setOnClickListener {
-            val entered = etAndyPassword?.text?.toString()?.trim() ?: ""
-            val savedPass = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
-            Log.d("AndyAdmin", "Unlock attempt: entered='$entered', saved='$savedPass'")
-            if (entered == savedPass) {
-                isAndyAdminUnlocked = true
-                tvAndyLockError?.visibility = View.GONE
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-                imm?.hideSoftInputFromWindow(etAndyPassword?.windowToken, 0)
-                updateAndyStateUI()
-            } else {
-                tvAndyLockError?.text = "Incorrect password. Try again."
-                tvAndyLockError?.visibility = View.VISIBLE
-            }
-        }
-
-        btnAndyLockNow?.setOnClickListener {
-            isAndyAdminUnlocked = false
-            updateAndyStateUI()
-        }
-
-        swAndySplashEnabled?.isChecked = curSplashEnabled
-        llAndySplashDuration?.visibility = if (curSplashEnabled) View.VISIBLE else View.GONE
-        swAndySplashEnabled?.setOnCheckedChangeListener { _, isChecked ->
-            curSplashEnabled = isChecked
-            llAndySplashDuration?.visibility = if (isChecked) View.VISIBLE else View.GONE
-        }
-
-        fun formatSplashDuration(ms: Long): String = String.format("%.1fs", ms / 1000f)
-        tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
-
-        btnSplashDurationDown?.setOnClickListener {
-            if (curSplashDuration > 1000L) {
-                curSplashDuration -= 500L
-                tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
-            }
-        }
-
-        btnSplashDurationUp?.setOnClickListener {
-            if (curSplashDuration < 4000L) {
-                curSplashDuration += 500L
-                tvSplashDurationValue?.text = formatSplashDuration(curSplashDuration)
-            }
-        }
-
-        btnAndyToggleChangePass?.setOnClickListener {
-            val isFormVisible = layoutAndyChangePassForm?.visibility == View.VISIBLE
-            layoutAndyChangePassForm?.visibility = if (isFormVisible) View.GONE else View.VISIBLE
-            tvAndyChangePassFeedback?.visibility = View.GONE
-            etAndyCurrentPass?.setText("")
-            etAndyNewPass?.setText("")
-            etAndyConfirmPass?.setText("")
-        }
-
-        btnAndySaveNewPass?.setOnClickListener {
-            val currentEntered = etAndyCurrentPass?.text?.toString()?.trim() ?: ""
-            val newPass = etAndyNewPass?.text?.toString()?.trim() ?: ""
-            val confirmPass = etAndyConfirmPass?.text?.toString()?.trim() ?: ""
-            val savedPass = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
-
-            if (currentEntered != savedPass) {
-                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
-                tvAndyChangePassFeedback?.text = "Current password is incorrect."
-                tvAndyChangePassFeedback?.visibility = View.VISIBLE
-            } else if (newPass.length < 3) {
-                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
-                tvAndyChangePassFeedback?.text = "New password must be at least 3 characters."
-                tvAndyChangePassFeedback?.visibility = View.VISIBLE
-            } else if (newPass != confirmPass) {
-                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#EF4444"))
-                tvAndyChangePassFeedback?.text = "New passwords do not match."
-                tvAndyChangePassFeedback?.visibility = View.VISIBLE
-            } else {
-                prefs.edit().putString(KEY_ANDY_ADMIN_PASSWORD, newPass).apply()
-                tvAndyChangePassFeedback?.setTextColor(Color.parseColor("#22C55E"))
-                tvAndyChangePassFeedback?.text = "Password updated successfully!"
-                tvAndyChangePassFeedback?.visibility = View.VISIBLE
-                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-                imm?.hideSoftInputFromWindow(etAndyNewPass?.windowToken, 0)
-                layoutAndyChangePassForm?.postDelayed({
-                    layoutAndyChangePassForm?.visibility = View.GONE
-                }, 1200)
-            }
-        }
-
-        // Initialize UI
-        selectCategory(0)
-        updateAllControlsFromState()
-
-        btnReset.setOnClickListener {
-            curTheme = "dark"
-            curDarkBgStyle = "GRID"
-            curLightBgStyle = "WHITE"
-            curPenStyle = PenStyle.NORMAL
-            curPenSize = 4f
-            curPenColor = Color.WHITE
-            curHlStyle = PenStyle.NORMAL
-            curHlIsLaser = false
-            curHlSize = 24f
-            curHlColor = Color.parseColor("#FACC15")
-            curEraserMode = EraserMode.PIXEL
-            curEraserSize = 32f
-            curDualTipStylus = true
-            curPalmToErase = true
-            curCircleToSelect = true
-            curScribbleToErase = true
-            curTwoFingerUndo = true
-            curThreeFingerGestures = true
-            curSmoothInk = true
-            curShapeRecognition = false
-            curHandwritingToText = false
-            curAutoConvertText = false
-            curAutoCheckUpdates = true
-            curBrowserScale = 67
-            curBrowserDoubleTap = false
-            curBrowserDesktopMode = false
-            curClockAlertDuration = 5
-            curClockCountdownMs = 180_000L
-            curClockMode = "STOPWATCH"
-            curShowTodayDate = true
-            curClockScale = 1.0f
-            curToolbarSide = "left"
-            curToolbarScale = 1.0f
-            curSplitTopScale = 1.0f
-            curSplitTopAlign = "center"
-            splitTopToolbarScale = 1.0f
-            updateSplitTopToolbarPosition("center", animate = true)
-            curSplashEnabled = true
-            curSplashDuration = 1500L
-            swAndySplashEnabled?.isChecked = true
-            llAndySplashDuration?.visibility = View.VISIBLE
-            tvSplashDurationValue?.text = "1.5s"
-
-            updateTopToolbarPosition("left", "top", animate = true)
-            applyToolbarScale(1.0f)
-            activeTimerView?.applyScale(1.0f * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
-
-            updateAllControlsFromState()
-        }
-
-        btnSave.setOnClickListener {
-            updateTopToolbarPosition(curToolbarSide, animate = false)
             toolbarScale = curToolbarScale
             splitTopToolbarScale = curSplitTopScale
             splitTopToolbarAlign = curSplitTopAlign
-            applyToolbarScale(curToolbarScale)
-
             timerScale = curClockScale
-            activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
-
-            if (curTheme == "light" && curPenColor == Color.WHITE) {
-                curPenColor = Color.BLACK
-            }
 
             prefs.edit()
                 .putString(KEY_THEME_MODE, curTheme)
@@ -4032,28 +2961,27 @@ class MainActivity : AppCompatActivity() {
                 .putLong(KEY_SPLASH_DURATION, curSplashDuration)
                 .apply()
 
-            // Update active browsers
-            for (browser in activeBrowsers) {
-                browser.setDefaultScale(curBrowserScale)
-                browser.setDesktopMode(curBrowserDesktopMode, reload = true)
+            if (applyBg) {
+                val (bgCol, pat) = if (curTheme == "dark") {
+                    getDarkBackgroundConfig(curDarkBgStyle)
+                } else {
+                    getLightBackgroundConfig(curLightBgStyle)
+                }
+                splitBoardContainer.setGlobalBackgroundColor(bgCol)
+                splitBoardContainer.setGlobalPattern(pat)
+                saveThemePreferences(bgCol, pat)
             }
 
-            // Update active timer
+            if (applyBrowsers) {
+                for (browser in activeBrowsers) {
+                    browser.setDefaultScale(curBrowserScale)
+                    browser.setDesktopMode(curBrowserDesktopMode, reload = true)
+                }
+            }
+
             activeTimerView?.applyPreferences()
+            activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
             updateTodayDateCorner()
-
-            // Apply selected background style for active theme
-            if (curTheme == "dark") {
-                val (bgCol, pat) = getDarkBackgroundConfig(curDarkBgStyle)
-                splitBoardContainer.setGlobalBackgroundColor(bgCol)
-                splitBoardContainer.setGlobalPattern(pat)
-                saveThemePreferences(bgCol, pat)
-            } else {
-                val (bgCol, pat) = getLightBackgroundConfig(curLightBgStyle)
-                splitBoardContainer.setGlobalBackgroundColor(bgCol)
-                splitBoardContainer.setGlobalPattern(pat)
-                saveThemePreferences(bgCol, pat)
-            }
 
             splitBoardContainer.setDualTipStylusEnabled(curDualTipStylus)
             splitBoardContainer.setPalmToEraseEnabled(curPalmToErase)
@@ -4069,38 +2997,543 @@ class MainActivity : AppCompatActivity() {
             )
 
             for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
-                val canvas = splitBoardContainer.getCanvasForZone(i)
-                canvas.isDualTipStylusEnabled = curDualTipStylus
-                canvas.isPalmToEraseEnabled = curPalmToErase
-                canvas.toolState.penStyle = curPenStyle
-                canvas.toolState.strokeWidth = curPenSize
-                canvas.toolState.color = curPenColor
-                canvas.toolState.highlighterStyle = curHlStyle
-                canvas.toolState.highlighterWidth = curHlSize
-                canvas.toolState.highlighterColor = curHlColor
-                canvas.toolState.eraserMode = curEraserMode
-                canvas.toolState.eraserRadius = curEraserSize
+                val c = splitBoardContainer.getCanvasForZone(i)
+                c.isDualTipStylusEnabled = curDualTipStylus
+                c.isPalmToEraseEnabled = curPalmToErase
+                c.toolState.penStyle = curPenStyle
+                c.toolState.strokeWidth = curPenSize
+                c.toolState.color = curPenColor
+                c.toolState.highlighterStyle = curHlStyle
+                c.toolState.highlighterWidth = curHlSize
+                c.toolState.highlighterColor = curHlColor
+                c.toolState.eraserMode = curEraserMode
+                c.toolState.eraserRadius = curEraserSize
                 if (curHlIsLaser) {
-                    canvas.toolState.laserWidth = curHlSize
-                    canvas.toolState.laserColor = curHlColor
+                    c.toolState.laserWidth = curHlSize
+                    c.toolState.laserColor = curHlColor
                 }
             }
-
-            val active = splitBoardContainer.getActiveCanvas()
-            syncUnifiedToolbarState(active)
-            dialog.dismiss()
+            syncUnifiedToolbarState(splitBoardContainer.getActiveCanvas())
         }
 
+        fun styleSegments(views: List<TextView>, selectedIdx: Int) {
+            views.forEachIndexed { idx, tv ->
+                val sel = (idx == selectedIdx)
+                if (sel) {
+                    tv.setBackgroundResource(R.drawable.bg_settings_seg_active)
+                    tv.setTextColor(Color.WHITE)
+                } else {
+                    tv.background = null
+                    tv.setTextColor(Color.parseColor("#94A3B8"))
+                }
+            }
+        }
+
+        val tvSectionBadge = dialog.findViewById<TextView>(R.id.tvSettingsSectionBadge)
+        val btnClose = dialog.findViewById<ImageButton>(R.id.btnSettingsClose)
+        val btnReset = dialog.findViewById<Button>(R.id.btnResetDefaults)
+        val btnDone = dialog.findViewById<Button>(R.id.btnSaveSettings)
+        val svContent = dialog.findViewById<android.widget.ScrollView>(R.id.svSettingsContent)
+
+        data class TabRef(val name: String, val row: View, val icon: ImageView, val label: TextView, val panel: View)
+        val tabs = listOf(
+            TabRef("Appearance", dialog.findViewById(R.id.llCatAppearance), dialog.findViewById(R.id.ivCatAppearance), dialog.findViewById(R.id.tvCatAppearance), dialog.findViewById(R.id.panelAppearance)),
+            TabRef("Tools", dialog.findViewById(R.id.llCatTools), dialog.findViewById(R.id.ivCatTools), dialog.findViewById(R.id.tvCatTools), dialog.findViewById(R.id.panelTools)),
+            TabRef("Smart", dialog.findViewById(R.id.llCatStylus), dialog.findViewById(R.id.ivCatStylus), dialog.findViewById(R.id.tvCatStylus), dialog.findViewById(R.id.panelSmart)),
+            TabRef("Workspace", dialog.findViewById(R.id.llCatWorkspace), dialog.findViewById(R.id.ivCatWorkspace), dialog.findViewById(R.id.tvCatWorkspace), dialog.findViewById(R.id.panelWorkspace)),
+            TabRef("Admin", dialog.findViewById(R.id.llCatAndy), dialog.findViewById(R.id.ivCatAndy), dialog.findViewById(R.id.tvCatAndy), dialog.findViewById(R.id.panelAndy)),
+            TabRef("Updates", dialog.findViewById(R.id.llCatUpdate), dialog.findViewById(R.id.ivCatUpdate), dialog.findViewById(R.id.tvCatUpdate), dialog.findViewById(R.id.panelUpdate))
+        )
+
+        fun selectTab(index: Int) {
+            activeTabIndex = index
+            tabs.forEachIndexed { i, t ->
+                val sel = (i == index)
+                t.row.setBackgroundResource(if (sel) R.drawable.bg_settings_tab_active else R.drawable.bg_sidebar_icon_btn)
+                t.icon.setColorFilter(if (sel) Color.parseColor("#38BDF8") else Color.parseColor("#94A3B8"))
+                t.label.setTextColor(if (sel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                t.label.typeface = if (sel) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                t.panel.visibility = if (sel) View.VISIBLE else View.GONE
+            }
+            tvSectionBadge.text = tabs[index].name
+            btnReset.visibility = if (index == 5) View.INVISIBLE else View.VISIBLE
+            svContent.scrollTo(0, 0)
+        }
+        tabs.forEachIndexed { i, t -> t.row.setOnClickListener { selectTab(i) } }
+
+        // 1. Appearance
+        val segThemeDark = dialog.findViewById<TextView>(R.id.segThemeDark)
+        val segThemeLight = dialog.findViewById<TextView>(R.id.segThemeLight)
+        val tvThemeTip = dialog.findViewById<TextView>(R.id.tvThemeTip)
+
+        val darkBgItems = listOf(
+            com.techno.whiteboard.ui.SettingsDropdownItem("GRID", "Green Math Grid", Color.parseColor("#164E3D"), R.drawable.ic_pat_grid),
+            com.techno.whiteboard.ui.SettingsDropdownItem("SMALL_GRID", "Green Small Grid", Color.parseColor("#164E3D"), R.drawable.ic_pat_small_grid),
+            com.techno.whiteboard.ui.SettingsDropdownItem("SLATE", "Dark Slate Blank", Color.parseColor("#1E293B"), R.drawable.ic_pat_none),
+            com.techno.whiteboard.ui.SettingsDropdownItem("DOTS", "Dark Slate Dots", Color.parseColor("#1E293B"), R.drawable.ic_pat_dots),
+            com.techno.whiteboard.ui.SettingsDropdownItem("RULED", "Dark Ruled Lines", Color.parseColor("#1E293B"), R.drawable.ic_pat_ruled)
+        )
+        val lightBgItems = listOf(
+            com.techno.whiteboard.ui.SettingsDropdownItem("WHITE", "Clean White Blank", Color.WHITE, R.drawable.ic_pat_none),
+            com.techno.whiteboard.ui.SettingsDropdownItem("GRID", "Light Math Grid", Color.WHITE, R.drawable.ic_pat_grid),
+            com.techno.whiteboard.ui.SettingsDropdownItem("SMALL_GRID", "Light Small Grid", Color.WHITE, R.drawable.ic_pat_small_grid),
+            com.techno.whiteboard.ui.SettingsDropdownItem("DOTS", "Light Dot Grid", Color.WHITE, R.drawable.ic_pat_dots),
+            com.techno.whiteboard.ui.SettingsDropdownItem("RULED", "Ruled Notebook", Color.parseColor("#FAF7EE"), R.drawable.ic_pat_ruled)
+        )
+
+        val btnDarkBgDropdown = dialog.findViewById<View>(R.id.btnDarkBgDropdown)
+        val flDarkBgSwatch = dialog.findViewById<View>(R.id.flDarkBgSwatch)
+        val ivDarkBgPattern = dialog.findViewById<ImageView>(R.id.ivDarkBgPattern)
+        val tvDarkBgSelected = dialog.findViewById<TextView>(R.id.tvDarkBgSelected)
+        val btnLightBgDropdown = dialog.findViewById<View>(R.id.btnLightBgDropdown)
+        val flLightBgSwatch = dialog.findViewById<View>(R.id.flLightBgSwatch)
+        val ivLightBgPattern = dialog.findViewById<ImageView>(R.id.ivLightBgPattern)
+        val tvLightBgSelected = dialog.findViewById<TextView>(R.id.tvLightBgSelected)
+
+        fun renderBgTrigger(item: com.techno.whiteboard.ui.SettingsDropdownItem, swatch: View, patIv: ImageView, labelTv: TextView, isLight: Boolean) {
+            swatch.background = GradientDrawable().apply {
+                setColor(item.swatchColor ?: Color.DKGRAY)
+                cornerRadius = 6f * density
+                setStroke(density.toInt().coerceAtLeast(1), Color.parseColor("#64748B"))
+            }
+            item.patternIconRes?.let { patIv.setImageResource(it) }
+            patIv.setColorFilter(if (isLight) Color.parseColor("#475569") else Color.parseColor("#CBD5E1"))
+            labelTv.text = item.label
+        }
+
+        // 2. Tools
+        val segPenNormal = dialog.findViewById<TextView>(R.id.segPenNormal)
+        val segPenDotted = dialog.findViewById<TextView>(R.id.segPenDotted)
+        val segPenWavy = dialog.findViewById<TextView>(R.id.segPenWavy)
+        val tvPenSizeValue = dialog.findViewById<TextView>(R.id.tvPenSizeValue)
+        val btnPenSizeDown = dialog.findViewById<ImageButton>(R.id.btnPenSizeDown)
+        val btnPenSizeUp = dialog.findViewById<ImageButton>(R.id.btnPenSizeUp)
+        val swDualTipStylus = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swDualTipStylus)
+        val penSizes = listOf(2f, 4f, 6f, 8f, 12f, 16f, 20f)
+        val penColors = listOf(Color.WHITE, Color.BLACK, Color.parseColor("#0284C7"), Color.parseColor("#EF4444"), Color.parseColor("#22C55E"))
+
+        val segHlNormal = dialog.findViewById<TextView>(R.id.segHlNormal)
+        val segHlDotted = dialog.findViewById<TextView>(R.id.segHlDotted)
+        val segHlWavy = dialog.findViewById<TextView>(R.id.segHlWavy)
+        val tvHlSizeValue = dialog.findViewById<TextView>(R.id.tvHlSizeValue)
+        val btnHlSizeDown = dialog.findViewById<ImageButton>(R.id.btnHlSizeDown)
+        val btnHlSizeUp = dialog.findViewById<ImageButton>(R.id.btnHlSizeUp)
+        val hlSizes = listOf(12f, 18f, 24f, 32f, 40f, 50f)
+        val hlColors = listOf(Color.parseColor("#FACC15"), Color.parseColor("#4ADE80"), Color.parseColor("#38BDF8"), Color.parseColor("#F472B6"), Color.parseColor("#C084FC"))
+
+        val segEraserPixel = dialog.findViewById<TextView>(R.id.segEraserPixel)
+        val segEraserElement = dialog.findViewById<TextView>(R.id.segEraserElement)
+        val segEraserSelection = dialog.findViewById<TextView>(R.id.segEraserSelection)
+        val tvEraserSizeValue = dialog.findViewById<TextView>(R.id.tvEraserSizeValue)
+        val btnEraserSizeDown = dialog.findViewById<ImageButton>(R.id.btnEraserSizeDown)
+        val btnEraserSizeUp = dialog.findViewById<ImageButton>(R.id.btnEraserSizeUp)
+        val swPalmToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swPalmToErase)
+        val eraserSizes = listOf(16f, 24f, 32f, 44f, 56f, 72f)
+
+        val wheelSizePx = (16 * density).toInt().coerceAtLeast(1)
+        val wheelBmp = Bitmap.createBitmap(wheelSizePx, wheelSizePx, Bitmap.Config.ARGB_8888)
+        Canvas(wheelBmp).apply {
+            val c = wheelSizePx / 2f
+            val r = c - density
+            drawCircle(c, c, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = SweepGradient(c, c, intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED), null)
+            })
+            drawCircle(c, c, r * 0.42f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0B1220") })
+        }
+
+        val penRings = listOf(R.id.ringPen1, R.id.ringPen2, R.id.ringPen3, R.id.ringPen4, R.id.ringPen5).map { dialog.findViewById<View>(it) }
+        val penInners = listOf(R.id.innerPen1, R.id.innerPen2, R.id.innerPen3, R.id.innerPen4, R.id.innerPen5).map { dialog.findViewById<View>(it) }
+        val penSwatches = listOf(R.id.swatchPen1, R.id.swatchPen2, R.id.swatchPen3, R.id.swatchPen4, R.id.swatchPen5).map { dialog.findViewById<View>(it) }
+        val ringPenCustom = dialog.findViewById<View>(R.id.ringPenCustom)
+        val btnPenColorWheel = dialog.findViewById<View>(R.id.btnPenColorWheel)
+        dialog.findViewById<ImageView>(R.id.ivPenColorWheel)?.setImageBitmap(wheelBmp)
+        penInners.forEachIndexed { idx, v ->
+            val c = penColors[idx]
+            v.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setColor(c)
+                if (c == Color.WHITE || c == Color.BLACK) setStroke(density.toInt().coerceAtLeast(1), Color.parseColor("#64748B"))
+            }
+        }
+
+        val hlRings = listOf(R.id.ringHl1, R.id.ringHl2, R.id.ringHl3, R.id.ringHl4, R.id.ringHl5).map { dialog.findViewById<View>(it) }
+        val hlInners = listOf(R.id.innerHl1, R.id.innerHl2, R.id.innerHl3, R.id.innerHl4, R.id.innerHl5).map { dialog.findViewById<View>(it) }
+        val hlSwatches = listOf(R.id.swatchHl1, R.id.swatchHl2, R.id.swatchHl3, R.id.swatchHl4, R.id.swatchHl5).map { dialog.findViewById<View>(it) }
+        val ringHlCustom = dialog.findViewById<View>(R.id.ringHlCustom)
+        val btnHlColorWheel = dialog.findViewById<View>(R.id.btnHlColorWheel)
+        dialog.findViewById<ImageView>(R.id.ivHlColorWheel)?.setImageBitmap(wheelBmp)
+        hlInners.forEachIndexed { idx, v ->
+            v.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(hlColors[idx]) }
+        }
+
+        fun updateColorRings(colors: List<Int>, rings: List<View>, customRing: View, selected: Int) {
+            var matched = false
+            rings.forEachIndexed { i, ring ->
+                val sel = (colors[i] == selected)
+                if (sel) matched = true
+                ring.background = if (sel) GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL; setStroke((2 * density).toInt().coerceAtLeast(2), Color.parseColor("#38BDF8"))
+                } else null
+            }
+            customRing.background = if (!matched) GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setStroke((2 * density).toInt().coerceAtLeast(2), Color.parseColor("#38BDF8"))
+            } else null
+        }
+
+        // 3. Smart
+        val swCircleToSelect = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCircleToSelect)
+        val swScribbleToErase = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swScribbleToErase)
+        val swTwoFingerUndo = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swTwoFingerUndo)
+        val swThreeFingerGestures = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swThreeFingerGestures)
+        val swSmoothInk = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swSmoothInk)
+        val swShapeRecognition = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShapeRecognition)
+        val rowRecognizedShapes = dialog.findViewById<View>(R.id.rowRecognizedShapes)
+        val tvRecognizedShapesStatus = dialog.findViewById<TextView>(R.id.tvRecognizedShapesStatus)
+        val swHandwritingToText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swHandwritingToText)
+        val llAutoConvertRow = dialog.findViewById<View>(R.id.llAutoConvertRow)
+        val swAutoConvertText = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoConvertText)
+        val tvInkModelStatus = dialog.findViewById<TextView>(R.id.tvInkModelStatus)
+        val pbInkModelDownload = dialog.findViewById<android.widget.ProgressBar>(R.id.pbInkModelDownload)
+
+        // 4. Workspace
+        val tvBrowserScaleValue = dialog.findViewById<TextView>(R.id.tvBrowserScaleValue)
+        val btnBrowserScaleDown = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleDown)
+        val btnBrowserScaleUp = dialog.findViewById<ImageButton>(R.id.btnBrowserScaleUp)
+        val segBrowserNormal = dialog.findViewById<TextView>(R.id.segBrowserNormal)
+        val segBrowserDesktop = dialog.findViewById<TextView>(R.id.segBrowserDesktop)
+        val swBrowserDoubleTap = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swBrowserDoubleTap)
+        val segClockStopwatch = dialog.findViewById<TextView>(R.id.segClockStopwatch)
+        val segClockCountdown = dialog.findViewById<TextView>(R.id.segClockCountdown)
+        val tvClockAlertValue = dialog.findViewById<TextView>(R.id.tvClockAlertValue)
+        val btnClockAlertDown = dialog.findViewById<ImageButton>(R.id.btnClockAlertDown)
+        val btnClockAlertUp = dialog.findViewById<ImageButton>(R.id.btnClockAlertUp)
+        val tvCountdownValue = dialog.findViewById<TextView>(R.id.tvCountdownValue)
+        val btnCountdownDown = dialog.findViewById<ImageButton>(R.id.btnCountdownDown)
+        val btnCountdownUp = dialog.findViewById<ImageButton>(R.id.btnCountdownUp)
+        val tvClockScaleValue = dialog.findViewById<TextView>(R.id.tvClockScaleValue)
+        val btnClockScaleDown = dialog.findViewById<ImageButton>(R.id.btnClockScaleDown)
+        val btnClockScaleUp = dialog.findViewById<ImageButton>(R.id.btnClockScaleUp)
+        val swShowTodayDate = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swShowTodayDate)
+        val tvToolbarScaleValue = dialog.findViewById<TextView>(R.id.tvToolbarScaleValue)
+        val btnToolbarScaleDown = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleDown)
+        val btnToolbarScaleUp = dialog.findViewById<ImageButton>(R.id.btnToolbarScaleUp)
+        val segToolbarLeft = dialog.findViewById<TextView>(R.id.segToolbarLeft)
+        val segToolbarRight = dialog.findViewById<TextView>(R.id.segToolbarRight)
+        val tvSplitTopScaleValue = dialog.findViewById<TextView>(R.id.tvSplitTopScaleValue)
+        val btnSplitTopScaleDown = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleDown)
+        val btnSplitTopScaleUp = dialog.findViewById<ImageButton>(R.id.btnSplitTopScaleUp)
+        val segSplitTopLeft = dialog.findViewById<TextView>(R.id.segSplitTopLeft)
+        val segSplitTopCenter = dialog.findViewById<TextView>(R.id.segSplitTopCenter)
+        val segSplitTopRight = dialog.findViewById<TextView>(R.id.segSplitTopRight)
+
+        // 5. Admin & 6. Updates
+        val layoutAndyLocked = dialog.findViewById<View>(R.id.layoutAndyLocked)
+        val etAndyPassword = dialog.findViewById<EditText>(R.id.etAndyPassword)
+        val tvAndyLockError = dialog.findViewById<TextView>(R.id.tvAndyLockError)
+        val btnAndyUnlock = dialog.findViewById<Button>(R.id.btnAndyUnlock)
+        val layoutAndyUnlocked = dialog.findViewById<View>(R.id.layoutAndyUnlocked)
+        val btnAndyLockNow = dialog.findViewById<View>(R.id.btnAndyLockNow)
+        val swAndySplashEnabled = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAndySplashEnabled)
+        val llAndySplashDuration = dialog.findViewById<View>(R.id.llAndySplashDuration)
+        val btnSplashDurationDown = dialog.findViewById<TextView>(R.id.btnSplashDurationDown)
+        val tvSplashDurationValue = dialog.findViewById<TextView>(R.id.tvSplashDurationValue)
+        val btnSplashDurationUp = dialog.findViewById<TextView>(R.id.btnSplashDurationUp)
+        val btnAndyToggleChangePass = dialog.findViewById<View>(R.id.btnAndyToggleChangePass)
+        val layoutAndyChangePassForm = dialog.findViewById<View>(R.id.layoutAndyChangePassForm)
+        val etAndyCurrentPass = dialog.findViewById<EditText>(R.id.etAndyCurrentPass)
+        val etAndyNewPass = dialog.findViewById<EditText>(R.id.etAndyNewPass)
+        val etAndyConfirmPass = dialog.findViewById<EditText>(R.id.etAndyConfirmPass)
+        val tvAndyChangePassFeedback = dialog.findViewById<TextView>(R.id.tvAndyChangePassFeedback)
+        val btnAndySaveNewPass = dialog.findViewById<View>(R.id.btnAndySaveNewPass)
+        val tvCurrentAppVersion = dialog.findViewById<TextView>(R.id.tvCurrentAppVersion)
+        val tvSettingsUpdateStatus = dialog.findViewById<TextView>(R.id.tvSettingsUpdateStatus)
+        val btnCheckForUpdate = dialog.findViewById<Button>(R.id.btnCheckForUpdate)
+        val swAutoCheckUpdates = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoCheckUpdates)
+
+        fun refreshRecognizedShapesStatus() {
+            val count = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
+            tvRecognizedShapesStatus.text = when {
+                count >= 100 -> "$count shapes ready • Tap to preview all"
+                count > 0 -> "$count/100 shapes • Tap to update"
+                else -> "Not downloaded • Tap to download pack"
+            }
+        }
+
+        val inkStatusListener: (com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus, String) -> Unit = { status, msg ->
+            runOnUiThread {
+                tvInkModelStatus.text = msg
+                when (status) {
+                    com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.READY -> {
+                        tvInkModelStatus.setTextColor(Color.parseColor("#34D399"))
+                        pbInkModelDownload.visibility = View.GONE
+                    }
+                    com.techno.whiteboard.canvas.HandwritingRecognitionManager.ModelStatus.DOWNLOADING -> {
+                        tvInkModelStatus.setTextColor(Color.parseColor("#38BDF8"))
+                        pbInkModelDownload.visibility = View.VISIBLE
+                        pbInkModelDownload.isIndeterminate = true
+                    }
+                    else -> {
+                        tvInkModelStatus.setTextColor(Color.parseColor("#94A3B8"))
+                        pbInkModelDownload.visibility = View.GONE
+                    }
+                }
+            }
+        }
+        com.techno.whiteboard.canvas.HandwritingRecognitionManager.addStatusListener(inkStatusListener)
+
+        fun updateAutoConvertRow() {
+            llAutoConvertRow.alpha = if (curHandwritingToText) 1f else 0.45f
+            swAutoConvertText.isEnabled = curHandwritingToText
+        }
+
+        fun updateAllControlsFromState() {
+            isBindingUi = true
+            styleSegments(listOf(segThemeDark, segThemeLight), if (curTheme == "light") 1 else 0)
+            tvThemeTip.text = if (curTheme == "dark") "Dark mode defaults to white ink" else "Light mode defaults to black ink"
+            renderBgTrigger(darkBgItems.firstOrNull { it.key == curDarkBgStyle } ?: darkBgItems.first(), flDarkBgSwatch, ivDarkBgPattern, tvDarkBgSelected, false)
+            renderBgTrigger(lightBgItems.firstOrNull { it.key == curLightBgStyle } ?: lightBgItems.first(), flLightBgSwatch, ivLightBgPattern, tvLightBgSelected, true)
+
+            styleSegments(listOf(segPenNormal, segPenDotted, segPenWavy), when (curPenStyle) { PenStyle.DOTTED -> 1; PenStyle.WAVY -> 2; else -> 0 })
+            tvPenSizeValue.text = "${curPenSize.toInt()} px"
+            updateColorRings(penColors, penRings, ringPenCustom, curPenColor)
+            swDualTipStylus.isChecked = curDualTipStylus
+
+            styleSegments(listOf(segHlNormal, segHlDotted, segHlWavy), when (curHlStyle) { PenStyle.DOTTED -> 1; PenStyle.WAVY -> 2; else -> 0 })
+            tvHlSizeValue.text = "${curHlSize.toInt()} px"
+            updateColorRings(hlColors, hlRings, ringHlCustom, curHlColor)
+
+            styleSegments(listOf(segEraserPixel, segEraserElement, segEraserSelection), when (curEraserMode) { EraserMode.ELEMENT -> 1; EraserMode.SELECTION -> 2; else -> 0 })
+            tvEraserSizeValue.text = "${curEraserSize.toInt()} px"
+            swPalmToErase.isChecked = curPalmToErase
+
+            swCircleToSelect.isChecked = curCircleToSelect
+            swScribbleToErase.isChecked = curScribbleToErase
+            swTwoFingerUndo.isChecked = curTwoFingerUndo
+            swThreeFingerGestures.isChecked = curThreeFingerGestures
+            swSmoothInk.isChecked = curSmoothInk
+            swShapeRecognition.isChecked = curShapeRecognition
+            swHandwritingToText.isChecked = curHandwritingToText
+            swAutoConvertText.isChecked = curAutoConvertText
+            updateAutoConvertRow()
+            refreshRecognizedShapesStatus()
+
+            tvBrowserScaleValue.text = "$curBrowserScale%"
+            styleSegments(listOf(segBrowserNormal, segBrowserDesktop), if (curBrowserDesktopMode) 1 else 0)
+            swBrowserDoubleTap.isChecked = curBrowserDoubleTap
+            styleSegments(listOf(segClockStopwatch, segClockCountdown), if (curClockMode == "COUNTDOWN") 1 else 0)
+            tvClockAlertValue.text = "${curClockAlertDuration}s"
+            tvCountdownValue.text = "${(curClockCountdownMs / 60_000L).coerceAtLeast(1)}m"
+            tvClockScaleValue.text = "${(curClockScale * 100).toInt()}%"
+            swShowTodayDate.isChecked = curShowTodayDate
+            tvToolbarScaleValue.text = "${(curToolbarScale * 100).toInt()}%"
+            styleSegments(listOf(segToolbarLeft, segToolbarRight), if (curToolbarSide == "right") 1 else 0)
+            tvSplitTopScaleValue.text = "${(curSplitTopScale * 100).toInt()}%"
+            styleSegments(listOf(segSplitTopLeft, segSplitTopCenter, segSplitTopRight), when (curSplitTopAlign) { "left" -> 0; "right" -> 2; else -> 1 })
+
+            layoutAndyLocked.visibility = if (isAndyAdminUnlocked) View.GONE else View.VISIBLE
+            layoutAndyUnlocked.visibility = if (isAndyAdminUnlocked) View.VISIBLE else View.GONE
+            swAndySplashEnabled.isChecked = curSplashEnabled
+            llAndySplashDuration.visibility = if (curSplashEnabled) View.VISIBLE else View.GONE
+            tvSplashDurationValue.text = String.format("%.1fs", curSplashDuration / 1000f)
+
+            tvCurrentAppVersion.text = "Installed Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+            swAutoCheckUpdates.isChecked = curAutoCheckUpdates
+            isBindingUi = false
+        }
+
+        // Appearance listeners
+        segThemeDark.setOnClickListener { curTheme = "dark"; if (curPenColor == Color.BLACK) curPenColor = Color.WHITE; updateAllControlsFromState(); persistAndApply(applyBg = true) }
+        segThemeLight.setOnClickListener { curTheme = "light"; if (curPenColor == Color.WHITE) curPenColor = Color.BLACK; updateAllControlsFromState(); persistAndApply(applyBg = true) }
+        btnDarkBgDropdown.setOnClickListener {
+            com.techno.whiteboard.ui.SettingsDropdownHelper.show(this, btnDarkBgDropdown, darkBgItems, curDarkBgStyle) { item ->
+                curDarkBgStyle = item.key
+                renderBgTrigger(item, flDarkBgSwatch, ivDarkBgPattern, tvDarkBgSelected, false)
+                persistAndApply(applyBg = (curTheme == "dark"))
+            }
+        }
+        btnLightBgDropdown.setOnClickListener {
+            com.techno.whiteboard.ui.SettingsDropdownHelper.show(this, btnLightBgDropdown, lightBgItems, curLightBgStyle) { item ->
+                curLightBgStyle = item.key
+                renderBgTrigger(item, flLightBgSwatch, ivLightBgPattern, tvLightBgSelected, true)
+                persistAndApply(applyBg = (curTheme == "light"))
+            }
+        }
+
+        // Tools listeners
+        segPenNormal.setOnClickListener { curPenStyle = PenStyle.NORMAL; styleSegments(listOf(segPenNormal, segPenDotted, segPenWavy), 0); persistAndApply() }
+        segPenDotted.setOnClickListener { curPenStyle = PenStyle.DOTTED; styleSegments(listOf(segPenNormal, segPenDotted, segPenWavy), 1); persistAndApply() }
+        segPenWavy.setOnClickListener { curPenStyle = PenStyle.WAVY; styleSegments(listOf(segPenNormal, segPenDotted, segPenWavy), 2); persistAndApply() }
+        btnPenSizeDown.setOnClickListener { val i = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 3 }; if (i > 0) { curPenSize = penSizes[i - 1]; tvPenSizeValue.text = "${curPenSize.toInt()} px"; persistAndApply() } }
+        btnPenSizeUp.setOnClickListener { val i = penSizes.indexOfFirst { it >= curPenSize }.let { if (it >= 0) it else 3 }; if (i < penSizes.lastIndex) { curPenSize = penSizes[i + 1]; tvPenSizeValue.text = "${curPenSize.toInt()} px"; persistAndApply() } }
+        penSwatches.forEachIndexed { i, v -> v.setOnClickListener { curPenColor = penColors[i]; updateColorRings(penColors, penRings, ringPenCustom, curPenColor); persistAndApply() } }
+        btnPenColorWheel.setOnClickListener { showCustomColorWheelDialog(curPenColor, "Pen Color", null) { c -> curPenColor = c; updateColorRings(penColors, penRings, ringPenCustom, curPenColor); persistAndApply() } }
+        swDualTipStylus.setOnCheckedChangeListener { _, checked -> curDualTipStylus = checked; persistAndApply() }
+
+        segHlNormal.setOnClickListener { curHlStyle = PenStyle.NORMAL; styleSegments(listOf(segHlNormal, segHlDotted, segHlWavy), 0); persistAndApply() }
+        segHlDotted.setOnClickListener { curHlStyle = PenStyle.DOTTED; styleSegments(listOf(segHlNormal, segHlDotted, segHlWavy), 1); persistAndApply() }
+        segHlWavy.setOnClickListener { curHlStyle = PenStyle.WAVY; styleSegments(listOf(segHlNormal, segHlDotted, segHlWavy), 2); persistAndApply() }
+        btnHlSizeDown.setOnClickListener { val i = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }; if (i > 0) { curHlSize = hlSizes[i - 1]; tvHlSizeValue.text = "${curHlSize.toInt()} px"; persistAndApply() } }
+        btnHlSizeUp.setOnClickListener { val i = hlSizes.indexOfFirst { it >= curHlSize }.let { if (it >= 0) it else 2 }; if (i < hlSizes.lastIndex) { curHlSize = hlSizes[i + 1]; tvHlSizeValue.text = "${curHlSize.toInt()} px"; persistAndApply() } }
+        hlSwatches.forEachIndexed { i, v -> v.setOnClickListener { curHlColor = hlColors[i]; updateColorRings(hlColors, hlRings, ringHlCustom, curHlColor); persistAndApply() } }
+        btnHlColorWheel.setOnClickListener { showCustomColorWheelDialog(curHlColor, "Highlighter Color", null) { c -> curHlColor = c; updateColorRings(hlColors, hlRings, ringHlCustom, curHlColor); persistAndApply() } }
+
+        segEraserPixel.setOnClickListener { curEraserMode = EraserMode.PIXEL; styleSegments(listOf(segEraserPixel, segEraserElement, segEraserSelection), 0); persistAndApply() }
+        segEraserElement.setOnClickListener { curEraserMode = EraserMode.ELEMENT; styleSegments(listOf(segEraserPixel, segEraserElement, segEraserSelection), 1); persistAndApply() }
+        segEraserSelection.setOnClickListener { curEraserMode = EraserMode.SELECTION; styleSegments(listOf(segEraserPixel, segEraserElement, segEraserSelection), 2); persistAndApply() }
+        btnEraserSizeDown.setOnClickListener { val i = eraserSizes.indexOfFirst { it >= curEraserSize }.let { if (it >= 0) it else 2 }; if (i > 0) { curEraserSize = eraserSizes[i - 1]; tvEraserSizeValue.text = "${curEraserSize.toInt()} px"; persistAndApply() } }
+        btnEraserSizeUp.setOnClickListener { val i = eraserSizes.indexOfFirst { it >= curEraserSize }.let { if (it >= 0) it else 2 }; if (i < eraserSizes.lastIndex) { curEraserSize = eraserSizes[i + 1]; tvEraserSizeValue.text = "${curEraserSize.toInt()} px"; persistAndApply() } }
+        swPalmToErase.setOnCheckedChangeListener { _, checked -> curPalmToErase = checked; persistAndApply() }
+
+        // Smart listeners
+        swCircleToSelect.setOnCheckedChangeListener { _, checked -> curCircleToSelect = checked; persistAndApply() }
+        swScribbleToErase.setOnCheckedChangeListener { _, checked -> curScribbleToErase = checked; persistAndApply() }
+        swTwoFingerUndo.setOnCheckedChangeListener { _, checked -> curTwoFingerUndo = checked; persistAndApply() }
+        swThreeFingerGestures.setOnCheckedChangeListener { _, checked -> curThreeFingerGestures = checked; persistAndApply() }
+        swSmoothInk.setOnCheckedChangeListener { _, checked -> curSmoothInk = checked; persistAndApply() }
+        swShapeRecognition.setOnCheckedChangeListener { _, checked ->
+            if (isBindingUi) return@setOnCheckedChangeListener
+            if (!checked) { curShapeRecognition = false; persistAndApply(); return@setOnCheckedChangeListener }
+            if (com.techno.whiteboard.shapes.ShapePackManager.isPackDownloaded(this)) {
+                curShapeRecognition = true; persistAndApply()
+            } else {
+                showShapePackDownloadDialog(
+                    onSuccess = { curShapeRecognition = true; swShapeRecognition.isChecked = true; refreshRecognizedShapesStatus(); persistAndApply() },
+                    onCancelOrFail = { curShapeRecognition = false; swShapeRecognition.isChecked = false }
+                )
+            }
+        }
+        rowRecognizedShapes.setOnClickListener {
+            showRecognizedShapesDialog(onPackDownloaded = { curShapeRecognition = true; swShapeRecognition.isChecked = true; refreshRecognizedShapesStatus(); persistAndApply() })
+        }
+        swHandwritingToText.setOnCheckedChangeListener { _, checked ->
+            curHandwritingToText = checked; updateAutoConvertRow()
+            if (checked && !isBindingUi) com.techno.whiteboard.canvas.HandwritingRecognitionManager.ensureModelDownloaded(autoDownload = true)
+            persistAndApply()
+        }
+        swAutoConvertText.setOnCheckedChangeListener { _, checked -> curAutoConvertText = checked; persistAndApply() }
+
+        // Workspace listeners
+        btnBrowserScaleDown.setOnClickListener { curBrowserScale = (curBrowserScale - 5).coerceIn(25, 200); tvBrowserScaleValue.text = "$curBrowserScale%"; persistAndApply(applyBrowsers = true) }
+        btnBrowserScaleUp.setOnClickListener { curBrowserScale = (curBrowserScale + 5).coerceIn(25, 200); tvBrowserScaleValue.text = "$curBrowserScale%"; persistAndApply(applyBrowsers = true) }
+        tvBrowserScaleValue.setOnClickListener {
+            showStyledNumberInputDialog("Browser Content Scale", "Enter scale percentage (25%–200%)", curBrowserScale.toString(), "67", "Apply", 25, 200) { parsed ->
+                curBrowserScale = parsed
+                tvBrowserScaleValue.text = "$curBrowserScale%"
+                persistAndApply(applyBrowsers = true)
+            }
+        }
+        segBrowserNormal.setOnClickListener { curBrowserDesktopMode = false; styleSegments(listOf(segBrowserNormal, segBrowserDesktop), 0); persistAndApply(applyBrowsers = true) }
+        segBrowserDesktop.setOnClickListener { curBrowserDesktopMode = true; styleSegments(listOf(segBrowserNormal, segBrowserDesktop), 1); persistAndApply(applyBrowsers = true) }
+        swBrowserDoubleTap.setOnCheckedChangeListener { _, checked -> curBrowserDoubleTap = checked; persistAndApply() }
+
+        segClockStopwatch.setOnClickListener { curClockMode = "STOPWATCH"; styleSegments(listOf(segClockStopwatch, segClockCountdown), 0); persistAndApply() }
+        segClockCountdown.setOnClickListener { curClockMode = "COUNTDOWN"; styleSegments(listOf(segClockStopwatch, segClockCountdown), 1); persistAndApply() }
+        btnClockAlertDown.setOnClickListener { curClockAlertDuration = (curClockAlertDuration - 1).coerceIn(1, 30); tvClockAlertValue.text = "${curClockAlertDuration}s"; persistAndApply() }
+        btnClockAlertUp.setOnClickListener { curClockAlertDuration = (curClockAlertDuration + 1).coerceIn(1, 30); tvClockAlertValue.text = "${curClockAlertDuration}s"; persistAndApply() }
+        btnCountdownDown.setOnClickListener { curClockCountdownMs = (curClockCountdownMs - 60_000L).coerceIn(60_000L, 3_600_000L); tvCountdownValue.text = "${curClockCountdownMs / 60_000L}m"; persistAndApply() }
+        btnCountdownUp.setOnClickListener { curClockCountdownMs = (curClockCountdownMs + 60_000L).coerceIn(60_000L, 3_600_000L); tvCountdownValue.text = "${curClockCountdownMs / 60_000L}m"; persistAndApply() }
+        btnClockScaleDown.setOnClickListener { curClockScale = (curClockScale - 0.1f).coerceIn(0.5f, 2.0f); tvClockScaleValue.text = "${(curClockScale * 100).toInt()}%"; persistAndApply() }
+        btnClockScaleUp.setOnClickListener { curClockScale = (curClockScale + 0.1f).coerceIn(0.5f, 2.0f); tvClockScaleValue.text = "${(curClockScale * 100).toInt()}%"; persistAndApply() }
+        swShowTodayDate.setOnCheckedChangeListener { _, checked -> curShowTodayDate = checked; persistAndApply() }
+
+        btnToolbarScaleDown.setOnClickListener { curToolbarScale = (curToolbarScale - 0.05f).coerceIn(0.40f, 1.45f); tvToolbarScaleValue.text = "${(curToolbarScale * 100).toInt()}%"; applyToolbarScale(curToolbarScale); persistAndApply() }
+        btnToolbarScaleUp.setOnClickListener { curToolbarScale = (curToolbarScale + 0.05f).coerceIn(0.40f, 1.45f); tvToolbarScaleValue.text = "${(curToolbarScale * 100).toInt()}%"; applyToolbarScale(curToolbarScale); persistAndApply() }
+        segToolbarLeft.setOnClickListener { curToolbarSide = "left"; styleSegments(listOf(segToolbarLeft, segToolbarRight), 0); updateTopToolbarPosition("left", animate = true); persistAndApply() }
+        segToolbarRight.setOnClickListener { curToolbarSide = "right"; styleSegments(listOf(segToolbarLeft, segToolbarRight), 1); updateTopToolbarPosition("right", animate = true); persistAndApply() }
+        btnSplitTopScaleDown.setOnClickListener { curSplitTopScale = (curSplitTopScale - 0.05f).coerceIn(0.50f, 1.45f); tvSplitTopScaleValue.text = "${(curSplitTopScale * 100).toInt()}%"; splitTopToolbarScale = curSplitTopScale; updateSplitTopToolbarPosition(curSplitTopAlign, animate = false); persistAndApply() }
+        btnSplitTopScaleUp.setOnClickListener { curSplitTopScale = (curSplitTopScale + 0.05f).coerceIn(0.50f, 1.45f); tvSplitTopScaleValue.text = "${(curSplitTopScale * 100).toInt()}%"; splitTopToolbarScale = curSplitTopScale; updateSplitTopToolbarPosition(curSplitTopAlign, animate = false); persistAndApply() }
+        segSplitTopLeft.setOnClickListener { curSplitTopAlign = "left"; styleSegments(listOf(segSplitTopLeft, segSplitTopCenter, segSplitTopRight), 0); updateSplitTopToolbarPosition("left", animate = true); persistAndApply() }
+        segSplitTopCenter.setOnClickListener { curSplitTopAlign = "center"; styleSegments(listOf(segSplitTopLeft, segSplitTopCenter, segSplitTopRight), 1); updateSplitTopToolbarPosition("center", animate = true); persistAndApply() }
+        segSplitTopRight.setOnClickListener { curSplitTopAlign = "right"; styleSegments(listOf(segSplitTopLeft, segSplitTopCenter, segSplitTopRight), 2); updateSplitTopToolbarPosition("right", animate = true); persistAndApply() }
+
+        // Admin listeners
+        btnAndyUnlock.setOnClickListener {
+            val entered = etAndyPassword.text?.toString()?.trim() ?: ""
+            val savedPass = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
+            if (entered == savedPass) {
+                isAndyAdminUnlocked = true; tvAndyLockError.visibility = View.GONE
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.hideSoftInputFromWindow(etAndyPassword.windowToken, 0)
+                updateAllControlsFromState()
+            } else {
+                tvAndyLockError.text = "Incorrect password. Try again."; tvAndyLockError.visibility = View.VISIBLE
+            }
+        }
+        etAndyPassword.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_NULL) { btnAndyUnlock.performClick(); true } else false
+        }
+        btnAndyLockNow.setOnClickListener { isAndyAdminUnlocked = false; etAndyPassword.setText(""); updateAllControlsFromState() }
+        swAndySplashEnabled.setOnCheckedChangeListener { _, checked -> curSplashEnabled = checked; llAndySplashDuration.visibility = if (checked) View.VISIBLE else View.GONE; persistAndApply() }
+        btnSplashDurationDown.setOnClickListener { if (curSplashDuration > 1000L) { curSplashDuration -= 500L; tvSplashDurationValue.text = String.format("%.1fs", curSplashDuration / 1000f); persistAndApply() } }
+        btnSplashDurationUp.setOnClickListener { if (curSplashDuration < 4000L) { curSplashDuration += 500L; tvSplashDurationValue.text = String.format("%.1fs", curSplashDuration / 1000f); persistAndApply() } }
+        btnAndyToggleChangePass.setOnClickListener {
+            layoutAndyChangePassForm.visibility = if (layoutAndyChangePassForm.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            tvAndyChangePassFeedback.visibility = View.GONE; etAndyCurrentPass.setText(""); etAndyNewPass.setText(""); etAndyConfirmPass.setText("")
+        }
+        btnAndySaveNewPass.setOnClickListener {
+            val cur = etAndyCurrentPass.text?.toString()?.trim() ?: ""
+            val np = etAndyNewPass.text?.toString()?.trim() ?: ""
+            val cp = etAndyConfirmPass.text?.toString()?.trim() ?: ""
+            val saved = prefs.getString(KEY_ANDY_ADMIN_PASSWORD, "1234") ?: "1234"
+            when {
+                cur != saved -> { tvAndyChangePassFeedback.setTextColor(Color.parseColor("#F87171")); tvAndyChangePassFeedback.text = "Current password is incorrect."; tvAndyChangePassFeedback.visibility = View.VISIBLE }
+                np.length < 3 -> { tvAndyChangePassFeedback.setTextColor(Color.parseColor("#F87171")); tvAndyChangePassFeedback.text = "New password must be at least 3 characters."; tvAndyChangePassFeedback.visibility = View.VISIBLE }
+                np != cp -> { tvAndyChangePassFeedback.setTextColor(Color.parseColor("#F87171")); tvAndyChangePassFeedback.text = "New passwords do not match."; tvAndyChangePassFeedback.visibility = View.VISIBLE }
+                else -> {
+                    prefs.edit().putString(KEY_ANDY_ADMIN_PASSWORD, np).apply()
+                    tvAndyChangePassFeedback.setTextColor(Color.parseColor("#34D399")); tvAndyChangePassFeedback.text = "Password updated!"; tvAndyChangePassFeedback.visibility = View.VISIBLE
+                    layoutAndyChangePassForm.postDelayed({ layoutAndyChangePassForm.visibility = View.GONE }, 1000)
+                }
+            }
+        }
+
+        // Updates listeners
+        swAutoCheckUpdates.setOnCheckedChangeListener { _, checked -> curAutoCheckUpdates = checked; persistAndApply() }
+        btnCheckForUpdate.setOnClickListener {
+            btnCheckForUpdate.isEnabled = false
+            tvSettingsUpdateStatus.setTextColor(Color.parseColor("#38BDF8"))
+            tvSettingsUpdateStatus.text = "Checking GitHub for updates..."
+            lifecycleScope.launch {
+                val res = AppUpdateManager.checkForUpdate()
+                btnCheckForUpdate.isEnabled = true
+                when (res) {
+                    is UpdateCheckResult.Available -> {
+                        tvSettingsUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
+                        tvSettingsUpdateStatus.text = "Update available: v${res.info.versionName}"
+                        AppUpdateManager.clearSkippedVersion(prefs)
+                        showAppUpdateDialog(res.info)
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        tvSettingsUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
+                        tvSettingsUpdateStatus.text = "You're on the latest version (v${BuildConfig.VERSION_NAME})"
+                    }
+                    is UpdateCheckResult.Error -> {
+                        tvSettingsUpdateStatus.setTextColor(Color.parseColor("#F87171"))
+                        tvSettingsUpdateStatus.text = "Update check failed: ${res.message}"
+                    }
+                }
+            }
+        }
+
+        // Reset active section
+        btnReset.setOnClickListener {
+            when (activeTabIndex) {
+                0 -> { curTheme = "dark"; curDarkBgStyle = "GRID"; curLightBgStyle = "WHITE"; updateAllControlsFromState(); persistAndApply(applyBg = true) }
+                1 -> { curPenStyle = PenStyle.NORMAL; curPenSize = 8f; curPenColor = if (curTheme == "light") Color.BLACK else Color.WHITE; curHlStyle = PenStyle.NORMAL; curHlSize = 28f; curHlColor = Color.parseColor("#FACC15"); curEraserMode = EraserMode.PIXEL; curEraserSize = 32f; curDualTipStylus = true; curPalmToErase = true; updateAllControlsFromState(); persistAndApply() }
+                2 -> { curCircleToSelect = true; curScribbleToErase = true; curTwoFingerUndo = true; curThreeFingerGestures = true; curSmoothInk = true; curShapeRecognition = false; curHandwritingToText = true; curAutoConvertText = false; updateAllControlsFromState(); persistAndApply() }
+                3 -> { curBrowserScale = 67; curBrowserDesktopMode = false; curBrowserDoubleTap = false; curClockMode = "STOPWATCH"; curClockAlertDuration = 5; curClockCountdownMs = 180_000L; curClockScale = 1.0f; curShowTodayDate = true; curToolbarSide = "left"; curToolbarScale = 1.0f; curSplitTopScale = 1.0f; curSplitTopAlign = "center"; updateTopToolbarPosition("left", "top", animate = true); applyToolbarScale(1.0f); updateSplitTopToolbarPosition("center", animate = true); updateAllControlsFromState(); persistAndApply(applyBrowsers = true) }
+                4 -> { curSplashEnabled = true; curSplashDuration = 1500L; updateAllControlsFromState(); persistAndApply() }
+            }
+        }
+
+        btnDone.setOnClickListener { dialog.dismiss() }
         btnClose.setOnClickListener { dialog.dismiss() }
         dialog.setOnDismissListener {
             com.techno.whiteboard.canvas.HandwritingRecognitionManager.removeStatusListener(inkStatusListener)
             activeTimerView?.applyScale(timerScale * com.techno.whiteboard.ui.UiScaleHelper.computeResponsiveScale(this))
         }
 
+        selectTab(0)
+        updateAllControlsFromState()
         dialog.show()
-        com.techno.whiteboard.ui.UiScaleHelper.applyDialogRootZoom(
-            dialog, 260, 312, maxWidthFraction = 0.90f, maxHeightFraction = 0.94f
-        )
     }
 
     private fun showStyledNumberInputDialog(
