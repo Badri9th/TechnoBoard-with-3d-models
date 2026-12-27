@@ -221,11 +221,23 @@ class SideToolbarRedesignTest {
         assertNotNull(settings.findViewById<View>(R.id.btnAboutGitHub))
         assertNotNull(settings.findViewById<View>(R.id.btnAboutBuyMeAChai))
         assertNotNull(settings.findViewById<View>(R.id.btnAboutReleases))
+        assertNotNull(settings.findViewById<View>(R.id.ivAboutUpiLogo))
         assertNotNull(settings.findViewById<View>(R.id.swBetaUpdates))
 
         val main = inflater.inflate(R.layout.activity_main, null)
         assertNotNull(main.findViewById<View>(R.id.vSplashGlowRing))
         assertNotNull(main.findViewById<View>(R.id.vSplashAccentBar))
+        assertEquals("Developed By Badri9th", main.findViewById<TextView>(R.id.tvSplashDevelopedBy).text.toString())
+
+        val sigView = main.findViewById<com.techno.whiteboard.ui.SplashSignatureRevealView>(R.id.vSplashSignatureReveal)
+        assertNotNull(sigView)
+        sigView.layout(0, 0, 320, 320)
+        val bmp = android.graphics.Bitmap.createBitmap(320, 320, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        for (p in listOf(0f, 0.5f, 1f)) {
+            sigView.revealProgress = p
+            sigView.draw(c)
+        }
     }
 
     @Test

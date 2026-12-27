@@ -1025,34 +1025,61 @@
             android:alpha="0"
             android:background="@drawable/bg_splash_glow_ring" />
 
-        <ImageView
-            android:id="@+id/ivSplashLogo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:adjustViewBounds="true"
-            android:maxWidth="520dp"
-            android:maxHeight="520dp"
-            android:scaleType="fitCenter"
-            android:contentDescription="Techno Board"
-            android:src="@drawable/img_splash_logo" />
-
-        <!-- Subtle Slim Startup Accent Sweep -->
+        <!-- Square host ensures SplashSignatureRevealView aligns 1:1 with img_splash_logo (1024x1024) -->
         <FrameLayout
-            android:layout_width="140dp"
-            android:layout_height="3dp"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="46dp"
-            android:background="#1A0F172A">
+            android:id="@+id/flSplashLogoHost"
+            android:layout_width="320dp"
+            android:layout_height="320dp"
+            android:layout_gravity="center"
+            android:layout_marginBottom="16dp">
 
-            <View
-                android:id="@+id/vSplashAccentBar"
+            <ImageView
+                android:id="@+id/ivSplashLogo"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="#38BDF8"
-                android:pivotX="0"
-                android:scaleX="0" />
+                android:contentDescription="Techno Board"
+                android:scaleType="fitXY"
+                android:src="@drawable/img_splash_logo" />
+
+            <com.techno.whiteboard.ui.SplashSignatureRevealView
+                android:id="@+id/vSplashSignatureReveal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
         </FrameLayout>
+
+        <!-- Slim Startup Loading Bar + Developed By Credit -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="34dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="156dp"
+                android:layout_height="3.5dp"
+                android:background="#1A0F172A">
+
+                <View
+                    android:id="@+id/vSplashAccentBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#0EA5E9"
+                    android:scaleX="0" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvSplashDevelopedBy"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:letterSpacing="0.04"
+                android:text="Developed By Badri9th"
+                android:textColor="#475569"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </FrameLayout>
 
 </FrameLayout>

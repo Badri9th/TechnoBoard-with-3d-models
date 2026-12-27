@@ -292,20 +292,36 @@ class MainActivity : AppCompatActivity() {
             flSplash.visibility = View.VISIBLE
             flSplash.alpha = 1f
 
-            // Clean Logo Pop + Soft Fade & Glow (keeps exact existing white background + logo)
+            // Clean Logo Pop + Animated Handwritten Signature + Accent Bar Sweep
+            val logoHost = flSplash.findViewById<View>(R.id.flSplashLogoHost) ?: ivSplash
+            val vSigReveal = flSplash.findViewById<com.techno.whiteboard.ui.SplashSignatureRevealView>(R.id.vSplashSignatureReveal)
             val vGlow = flSplash.findViewById<View>(R.id.vSplashGlowRing)
             val vAccentBar = flSplash.findViewById<View>(R.id.vSplashAccentBar)
+            val tvDevBy = flSplash.findViewById<View>(R.id.tvSplashDevelopedBy)
 
-            ivSplash?.alpha = 0f
-            ivSplash?.scaleX = 0.86f
-            ivSplash?.scaleY = 0.86f
-            ivSplash?.animate()
+            logoHost?.alpha = 0f
+            logoHost?.scaleX = 0.88f
+            logoHost?.scaleY = 0.88f
+            logoHost?.animate()
                 ?.alpha(1f)
                 ?.scaleX(1f)
                 ?.scaleY(1f)
-                ?.setDuration(480L)
-                ?.setInterpolator(android.view.animation.OvershootInterpolator(1.08f))
+                ?.setDuration(420L)
+                ?.setInterpolator(android.view.animation.DecelerateInterpolator())
                 ?.start()
+
+            // Start signature hidden, then write it smoothly left-to-right inside the board icon
+            vSigReveal?.revealProgress = 0f
+            val sigDuration = (splashDuration * 0.62f).toLong().coerceIn(550L, 1200L)
+            val sigAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                startDelay = 160L
+                duration = sigDuration
+                interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                addUpdateListener { anim ->
+                    vSigReveal?.revealProgress = anim.animatedValue as Float
+                }
+            }
+            sigAnimator.start()
 
             vGlow?.alpha = 0f
             vGlow?.scaleX = 0.72f
@@ -327,12 +343,22 @@ class MainActivity : AppCompatActivity() {
                 }
                 ?.start()
 
+            tvDevBy?.alpha = 0f
+            tvDevBy?.translationY = 10f
+            tvDevBy?.animate()
+                ?.alpha(1f)
+                ?.translationY(0f)
+                ?.setStartDelay(220L)
+                ?.setDuration(380L)
+                ?.setInterpolator(android.view.animation.DecelerateInterpolator())
+                ?.start()
+
             vAccentBar?.post {
                 vAccentBar.pivotX = 0f
                 vAccentBar.scaleX = 0f
                 vAccentBar.animate()
                     .scaleX(1f)
-                    .setDuration((splashDuration - 180L).coerceAtLeast(350L))
+                    .setDuration((splashDuration - 160L).coerceAtLeast(400L))
                     .setInterpolator(android.view.animation.DecelerateInterpolator())
                     .start()
             }

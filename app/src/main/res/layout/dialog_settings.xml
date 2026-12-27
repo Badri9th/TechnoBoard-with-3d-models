@@ -1262,366 +1262,251 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
-                    <!-- Centered Hero Header -->
+                    <!-- Two-Column Header: Left (App + Developer) | Right (My Socials - Icons Only) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="10dp">
+                        android:orientation="horizontal">
 
-                        <FrameLayout
-                            android:layout_width="64dp"
-                            android:layout_height="64dp"
-                            android:background="@drawable/bg_settings_card_glass"
-                            android:padding="6dp">
-
-                            <ImageView
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:contentDescription="Techno Board Logo"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/img_splash_logo" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="9dp"
-                            android:text="Techno Board"
-                            android:textColor="#F8FAFC"
-                            android:textSize="17sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvAboutAppVersion"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="Version 1.1.3 (Build 5)"
-                            android:textColor="#38BDF8"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="5dp"
-                            android:gravity="center"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="16dp"
-                            android:text="Interactive whiteboard for Android smartboards, tablets, and classroom displays."
-                            android:textColor="#94A3B8"
-                            android:textSize="10sp" />
-                    </LinearLayout>
-
-                    <!-- Developer Identity Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_settings_card_glass"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="12dp">
-
-                        <FrameLayout
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:background="@drawable/bg_about_icon_box">
-
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:layout_gravity="center"
-                                android:contentDescription="Developer"
-                                android:src="@drawable/ic_person_circle" />
-                        </FrameLayout>
-
+                        <!-- LEFT COLUMN: App Name/Version/Bio + Developer Name -->
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1.35"
                             android:orientation="vertical">
 
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_settings_card_glass"
+                                android:orientation="vertical"
+                                android:padding="11dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <FrameLayout
+                                        android:layout_width="40dp"
+                                        android:layout_height="40dp"
+                                        android:background="@drawable/bg_settings_tab_active"
+                                        android:padding="4dp">
+
+                                        <ImageView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="match_parent"
+                                            android:contentDescription="Techno Board Logo"
+                                            android:scaleType="fitCenter"
+                                            android:src="@drawable/img_splash_logo" />
+                                    </FrameLayout>
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="9dp"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:text="Techno Board"
+                                            android:textColor="#F8FAFC"
+                                            android:textSize="13.5sp"
+                                            android:textStyle="bold" />
+
+                                        <TextView
+                                            android:id="@+id/tvAboutAppVersion"
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_marginTop="1dp"
+                                            android:text="Version 1.1.3 (Build 5)"
+                                            android:textColor="#38BDF8"
+                                            android:textSize="9.5sp"
+                                            android:textStyle="bold" />
+                                    </LinearLayout>
+                                </LinearLayout>
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="7dp"
+                                    android:lineSpacingExtra="1.5dp"
+                                    android:text="Interactive whiteboard for Android smartboards, tablets &amp; classroom displays."
+                                    android:textColor="#94A3B8"
+                                    android:textSize="9.5sp" />
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginTop="8dp"
+                                    android:layout_marginBottom="8dp"
+                                    android:background="#1F94A3B8" />
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <FrameLayout
+                                        android:layout_width="30dp"
+                                        android:layout_height="30dp"
+                                        android:background="@drawable/bg_about_icon_box">
+
+                                        <ImageView
+                                            android:layout_width="16dp"
+                                            android:layout_height="16dp"
+                                            android:layout_gravity="center"
+                                            android:contentDescription="Developer"
+                                            android:src="@drawable/ic_person_circle" />
+                                    </FrameLayout>
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="9dp"
+                                        android:layout_weight="1"
+                                        android:orientation="vertical">
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:text="Badri Nath Choudhary"
+                                            android:textColor="#F8FAFC"
+                                            android:textSize="11sp"
+                                            android:textStyle="bold" />
+
+                                        <TextView
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:text="Developer • \@badri9th"
+                                            android:textColor="#94A3B8"
+                                            android:textSize="9sp" />
+                                    </LinearLayout>
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- RIGHT COLUMN: My Socials (Icons Only, Clean Responsive 2x2 Grid) -->
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="0.95"
+                            android:background="@drawable/bg_settings_card_glass"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical"
+                            android:padding="10dp">
+
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Badri Nath Choudhary"
-                                android:textColor="#F8FAFC"
-                                android:textSize="12.5sp"
+                                android:letterSpacing="0.08"
+                                android:text="MY SOCIALS"
+                                android:textColor="#94A3B8"
+                                android:textSize="9sp"
                                 android:textStyle="bold" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="1dp"
-                                android:text="Developer • \@badri9th"
-                                android:textColor="#94A3B8"
-                                android:textSize="10sp" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- Grouped Contact & Social Links Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:background="@drawable/bg_settings_card_glass"
-                        android:orientation="vertical"
-                        android:paddingStart="6dp"
-                        android:paddingTop="4dp"
-                        android:paddingEnd="6dp"
-                        android:paddingBottom="4dp">
-
-                        <!-- GitHub -->
-                        <LinearLayout
-                            android:id="@+id/btnAboutGitHub"
-                            android:layout_width="match_parent"
-                            android:layout_height="46dp"
-                            android:background="@drawable/bg_sidebar_icon_btn"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
-
-                            <FrameLayout
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_about_icon_box">
-
-                                <ImageView
-                                    android:layout_width="17dp"
-                                    android:layout_height="17dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_code" />
-                            </FrameLayout>
-
                             <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="11dp"
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_marginTop="8dp"
                                 android:layout_weight="1"
+                                android:gravity="center"
                                 android:orientation="vertical">
 
-                                <TextView
-                                    android:layout_width="wrap_content"
+                                <!-- Row 1: GitHub + LinkedIn -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="GitHub"
-                                    android:textColor="#F8FAFC"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
+                                    android:orientation="horizontal">
 
-                                <TextView
-                                    android:layout_width="wrap_content"
+                                    <FrameLayout
+                                        android:id="@+id/btnAboutGitHub"
+                                        android:layout_width="0dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginEnd="6dp"
+                                        android:layout_weight="1"
+                                        android:background="@drawable/bg_about_icon_box"
+                                        android:clickable="true"
+                                        android:contentDescription="GitHub"
+                                        android:focusable="true">
+
+                                        <ImageView
+                                            android:layout_width="19dp"
+                                            android:layout_height="19dp"
+                                            android:layout_gravity="center"
+                                            android:contentDescription="GitHub"
+                                            android:src="@drawable/ic_code" />
+                                    </FrameLayout>
+
+                                    <FrameLayout
+                                        android:id="@+id/btnAboutLinkedIn"
+                                        android:layout_width="0dp"
+                                        android:layout_height="40dp"
+                                        android:layout_weight="1"
+                                        android:background="@drawable/bg_about_icon_box"
+                                        android:clickable="true"
+                                        android:contentDescription="LinkedIn"
+                                        android:focusable="true">
+
+                                        <ImageView
+                                            android:layout_width="19dp"
+                                            android:layout_height="19dp"
+                                            android:layout_gravity="center"
+                                            android:contentDescription="LinkedIn"
+                                            android:src="@drawable/ic_linkedin_globe" />
+                                    </FrameLayout>
+                                </LinearLayout>
+
+                                <!-- Row 2: Instagram + Email -->
+                                <LinearLayout
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:singleLine="true"
-                                    android:text="github.com/badrinath8"
-                                    android:textColor="#94A3B8"
-                                    android:textSize="9.5sp" />
+                                    android:layout_marginTop="6dp"
+                                    android:orientation="horizontal">
+
+                                    <FrameLayout
+                                        android:id="@+id/btnAboutInstagram"
+                                        android:layout_width="0dp"
+                                        android:layout_height="40dp"
+                                        android:layout_marginEnd="6dp"
+                                        android:layout_weight="1"
+                                        android:background="@drawable/bg_about_icon_box"
+                                        android:clickable="true"
+                                        android:contentDescription="Instagram"
+                                        android:focusable="true">
+
+                                        <ImageView
+                                            android:layout_width="19dp"
+                                            android:layout_height="19dp"
+                                            android:layout_gravity="center"
+                                            android:contentDescription="Instagram"
+                                            android:src="@drawable/ic_instagram" />
+                                    </FrameLayout>
+
+                                    <FrameLayout
+                                        android:id="@+id/btnAboutEmail"
+                                        android:layout_width="0dp"
+                                        android:layout_height="40dp"
+                                        android:layout_weight="1"
+                                        android:background="@drawable/bg_about_icon_box"
+                                        android:clickable="true"
+                                        android:contentDescription="Email"
+                                        android:focusable="true">
+
+                                        <ImageView
+                                            android:layout_width="19dp"
+                                            android:layout_height="19dp"
+                                            android:layout_gravity="center"
+                                            android:contentDescription="Email"
+                                            android:src="@drawable/ic_mail" />
+                                    </FrameLayout>
+                                </LinearLayout>
                             </LinearLayout>
-
-                            <ImageView
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:src="@drawable/ic_chevron_right"
-                                app:tint="#64748B" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="51dp"
-                            android:layout_marginEnd="8dp"
-                            android:background="#1A94A3B8" />
-
-                        <!-- LinkedIn -->
-                        <LinearLayout
-                            android:id="@+id/btnAboutLinkedIn"
-                            android:layout_width="match_parent"
-                            android:layout_height="46dp"
-                            android:background="@drawable/bg_sidebar_icon_btn"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
-
-                            <FrameLayout
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_about_icon_box">
-
-                                <ImageView
-                                    android:layout_width="17dp"
-                                    android:layout_height="17dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_linkedin_globe" />
-                            </FrameLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="11dp"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="LinkedIn"
-                                    android:textColor="#F8FAFC"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:singleLine="true"
-                                    android:text="Badri Nath Choudhary"
-                                    android:textColor="#94A3B8"
-                                    android:textSize="9.5sp" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:src="@drawable/ic_chevron_right"
-                                app:tint="#64748B" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="51dp"
-                            android:layout_marginEnd="8dp"
-                            android:background="#1A94A3B8" />
-
-                        <!-- Instagram -->
-                        <LinearLayout
-                            android:id="@+id/btnAboutInstagram"
-                            android:layout_width="match_parent"
-                            android:layout_height="46dp"
-                            android:background="@drawable/bg_sidebar_icon_btn"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
-
-                            <FrameLayout
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_about_icon_box">
-
-                                <ImageView
-                                    android:layout_width="17dp"
-                                    android:layout_height="17dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_instagram" />
-                            </FrameLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="11dp"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Instagram"
-                                    android:textColor="#F8FAFC"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:singleLine="true"
-                                    android:text="\@badri9th"
-                                    android:textColor="#94A3B8"
-                                    android:textSize="9.5sp" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:src="@drawable/ic_chevron_right"
-                                app:tint="#64748B" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:layout_marginStart="51dp"
-                            android:layout_marginEnd="8dp"
-                            android:background="#1A94A3B8" />
-
-                        <!-- Email -->
-                        <LinearLayout
-                            android:id="@+id/btnAboutEmail"
-                            android:layout_width="match_parent"
-                            android:layout_height="46dp"
-                            android:background="@drawable/bg_sidebar_icon_btn"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp">
-
-                            <FrameLayout
-                                android:layout_width="32dp"
-                                android:layout_height="32dp"
-                                android:background="@drawable/bg_about_icon_box">
-
-                                <ImageView
-                                    android:layout_width="17dp"
-                                    android:layout_height="17dp"
-                                    android:layout_gravity="center"
-                                    android:src="@drawable/ic_mail" />
-                            </FrameLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="11dp"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Email"
-                                    android:textColor="#F8FAFC"
-                                    android:textSize="11.5sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:ellipsize="end"
-                                    android:singleLine="true"
-                                    android:text="badri9th@gmail.com"
-                                    android:textColor="#94A3B8"
-                                    android:textSize="9.5sp" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:layout_width="14dp"
-                                android:layout_height="14dp"
-                                android:src="@drawable/ic_chevron_right"
-                                app:tint="#64748B" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -1665,7 +1550,7 @@
                             android:textSize="9.5sp" />
                     </LinearLayout>
 
-                    <!-- Buy Me A Chai (UPI) Support Card -->
+                    <!-- Buy Me A Chai (UPI) Support Card with UPI Logo -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -1674,19 +1559,35 @@
                         android:orientation="vertical"
                         android:padding="12dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:letterSpacing="0.06"
-                            android:text="SUPPORT VIA UPI"
-                            android:textColor="#FBBF24"
-                            android:textSize="9sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:letterSpacing="0.06"
+                                android:text="SUPPORT THE DEVELOPER"
+                                android:textColor="#FBBF24"
+                                android:textSize="9sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/ivAboutUpiLogo"
+                                android:layout_width="50dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="UPI"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_upi_logo" />
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
+                            android:layout_marginTop="4dp"
                             android:text="100% free &amp; open source. Enjoying Techno Board in your classroom?"
                             android:textColor="#94A3B8"
                             android:textSize="9.5sp" />
