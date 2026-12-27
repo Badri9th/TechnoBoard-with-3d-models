@@ -206,6 +206,13 @@ class SideToolbarRedesignTest {
         assertNotNull(zoomPop.findViewById<View>(R.id.btnPopoverZoomReset))
         assertNotNull(zoomPop.findViewById<View>(R.id.btnZoom100))
         assertNotNull(zoomPop.findViewById<View>(R.id.btnZoomFit))
+
+        // Icon-first Split Screen Top Toolbar + inline 1-tap zone pills
+        assertNotNull(main.findViewById<View>(R.id.ivSplitModeIcon))
+        assertNotNull(main.findViewById<View>(R.id.btnSplitZone1))
+        assertNotNull(main.findViewById<View>(R.id.btnSplitZone2))
+        assertNotNull(main.findViewById<View>(R.id.btnSplitZone3))
+        assertNotNull(main.findViewById<View>(R.id.btnSplitZone4))
     }
 
     @Test

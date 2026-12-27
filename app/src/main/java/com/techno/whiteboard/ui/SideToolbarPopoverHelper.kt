@@ -223,4 +223,100 @@ object SideToolbarPopoverHelper {
 
         return popupWindow
     }
+
+    /**
+     * Anchors a sleek obsidian glass popover directly beneath a top-toolbar icon with a crisp
+     * upward-pointing arrow aligned to the tapped button and screen-edge clamping.
+     */
+    fun showBelowTopBar(
+        context: Context,
+        anchor: View,
+        headerTitle: String,
+        contentView: View,
+        cardWidthDp: Int = 236,
+        onDismiss: (() -> Unit)? = null
+    ): PopupWindow {
+        val dm = context.resources.displayMetrics
+        val density = dm.density
+        val cardWidthPx = (cardWidthDp * density).toInt().coerceAtMost((dm.widthPixels * 0.88f).toInt())
+
+        val wrapper = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val arrowW = (14 * density).toInt()
+        val arrowH = (8 * density).toInt()
+        val arrowUp = ImageView(context).apply {
+            setImageResource(R.drawable.ic_popover_arrow_up)
+            layoutParams = LinearLayout.LayoutParams(arrowW, arrowH)
+        }
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_side_popover_panel)
+            val p = (10 * density).toInt()
+            setPadding(p, (8 * density).toInt(), p, p)
+            layoutParams = LinearLayout.LayoutParams(cardWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val tvHeader = TextView(context).apply {
+            text = headerTitle.uppercase()
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 9.5f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            setPadding((2 * density).toInt(), 0, 0, (7 * density).toInt())
+        }
+        card.addView(tvHeader)
+        card.addView(contentView)
+        wrapper.addView(arrowUp)
+        wrapper.addView(card)
+
+        val popupWindow = PopupWindow(
+            wrapper,
+            cardWidthPx,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 24f * density
+            setOnDismissListener { onDismiss?.invoke() }
+        }
+
+        wrapper.measure(
+            View.MeasureSpec.makeMeasureSpec(cardWidthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val popupH = wrapper.measuredHeight
+        val anchorRect = Rect()
+        val gotRect = anchor.getGlobalVisibleRect(anchorRect)
+        val margin = (10 * density).toInt()
+        val gap = (6 * density).toInt()
+
+        val targetX: Int
+        val targetY: Int
+        if (gotRect) {
+            targetX = (anchorRect.centerX() - cardWidthPx / 2)
+                .coerceIn(margin, (dm.widthPixels - cardWidthPx - margin).coerceAtLeast(margin))
+            targetY = (anchorRect.bottom + gap)
+                .coerceIn(margin, (dm.heightPixels - popupH - margin).coerceAtLeast(margin))
+            val arrowLeft = (anchorRect.centerX() - targetX - arrowW / 2)
+                .coerceIn((14 * density).toInt(), (cardWidthPx - arrowW - (14 * density).toInt()).coerceAtLeast((14 * density).toInt()))
+            arrowUp.layoutParams = (arrowUp.layoutParams as LinearLayout.LayoutParams).apply {
+                leftMargin = arrowLeft
+            }
+        } else {
+            targetX = margin
+            targetY = margin
+        }
+
+        wrapper.alpha = 0f
+        wrapper.translationY = -7f * density
+        popupWindow.showAtLocation(anchor.rootView, Gravity.NO_GRAVITY, targetX, targetY)
+        wrapper.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(140L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+        return popupWindow
+    }
 }

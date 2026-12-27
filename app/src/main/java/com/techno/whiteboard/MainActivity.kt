@@ -1019,9 +1019,31 @@ class MainActivity : AppCompatActivity() {
 
         updateSidebarActiveStates()
 
-        // --- Split Screen Top Toolbar Listeners ---
+        // Rounded minimal grabber pill on split top bar (matches side toolbar aesthetic)
+        findViewById<View>(R.id.ivSplitTopDragGrip)?.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 2f * resources.displayMetrics.density
+            setColor(Color.parseColor("#475569"))
+        }
+
+        // Inline 1-tap Zone Switcher Pills inside the Top Toolbar
+        listOf(
+            R.id.btnSplitZone1,
+            R.id.btnSplitZone2,
+            R.id.btnSplitZone3,
+            R.id.btnSplitZone4
+        ).forEachIndexed { idx, id ->
+            findViewById<View>(id)?.setOnClickListener {
+                if (idx < splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.setActiveZone(idx)
+                    updateSplitActiveZoneChip(idx)
+                }
+            }
+        }
+
+        // --- Split Screen Top Toolbar Listeners (Visual Grid & Segmented Popovers) ---
         btnSplitModeSelect.setOnClickListener { v ->
-            showSplitModeSelector(v)
+            showSplitLayoutPopover(v, fromTopBar = true)
         }
 
         btnSplitBrowserMenu.setOnClickListener { v ->
@@ -1036,8 +1058,8 @@ class MainActivity : AppCompatActivity() {
             showActiveZoneSelector(v)
         }
 
-        btnSplitTemplates.setOnClickListener {
-            showTemplateDialog()
+        btnSplitTemplates.setOnClickListener { v ->
+            showBackgroundPopover(v, fromTopBar = true)
         }
 
         findViewById<ImageButton>(R.id.btnSplitTimer).setOnClickListener {
@@ -1067,33 +1089,50 @@ class MainActivity : AppCompatActivity() {
 
         btnSplitClearAll.setOnClickListener { v ->
             val activeZoneNum = splitBoardContainer.activeZoneIndex + 1
-            com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+            val d = resources.displayMetrics.density
+            var popupRef: PopupWindow? = null
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val inf = layoutInflater
+            fun addClearRow(title: String, iconRes: Int, danger: Boolean, badge: String?, onClick: () -> Unit) {
+                val r = inf.inflate(R.layout.item_side_popover_row, col, false)
+                r.setBackgroundResource(if (danger) R.drawable.bg_side_popover_row_danger else R.drawable.bg_side_popover_row)
+                val box = r.findViewById<View>(R.id.flSidePopoverIconBox)
+                box.background = GradientDrawable().apply {
+                    setColor(if (danger) Color.parseColor("#2EEF4444") else Color.parseColor("#1AFFFFFF"))
+                    cornerRadius = 7f * d
+                }
+                val iv = r.findViewById<ImageView>(R.id.ivSidePopoverIcon)
+                iv.setImageResource(iconRes)
+                iv.setColorFilter(if (danger) Color.parseColor("#F87171") else Color.parseColor("#CBD5E1"))
+                val tv = r.findViewById<TextView>(R.id.tvSidePopoverTitle)
+                tv.text = title
+                tv.setTextColor(if (danger) Color.parseColor("#FCA5A5") else Color.parseColor("#E2E8F0"))
+                if (badge != null) {
+                    val tvB = r.findViewById<TextView>(R.id.tvSidePopoverBadge)
+                    tvB.text = badge
+                    tvB.background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#2438BDF8"))
+                        cornerRadius = 5f * d
+                    }
+                    tvB.visibility = View.VISIBLE
+                }
+                r.setOnClickListener { popupRef?.dismiss(); onClick() }
+                col.addView(r)
+            }
+            addClearRow("Clear Active Zone", R.drawable.ic_clear, false, "Z$activeZoneNum") {
+                splitBoardContainer.getActiveCanvas().clearCanvas()
+            }
+            addClearRow("Clear All Zones", R.drawable.ic_delete, true, null) {
+                for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
+                    splitBoardContainer.getCanvasForZone(i).clearCanvas()
+                }
+            }
+            popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
                 context = this,
                 anchor = v,
                 headerTitle = "Clear Board",
-                widthDp = 224,
-                options = listOf(
-                    com.techno.whiteboard.ui.TopDropdownOption(
-                        title = "Clear Active Zone",
-                        subtitle = "Erase ink & objects in Zone $activeZoneNum",
-                        iconRes = R.drawable.ic_clear,
-                        iconTint = Color.parseColor("#F59E0B"),
-                        badgeText = "Z$activeZoneNum",
-                        badgeColor = splitBoardContainer.getZoneAccentColor(splitBoardContainer.activeZoneIndex)
-                    ) {
-                        splitBoardContainer.getActiveCanvas().clearCanvas()
-                    },
-                    com.techno.whiteboard.ui.TopDropdownOption(
-                        title = "Clear All Split Zones",
-                        subtitle = "Reset all visible boards",
-                        iconRes = R.drawable.ic_delete,
-                        isDanger = true
-                    ) {
-                        for (i in 0 until splitBoardContainer.getVisibleZoneCount()) {
-                            splitBoardContainer.getCanvasForZone(i).clearCanvas()
-                        }
-                    }
-                )
+                contentView = col,
+                cardWidthDp = 210
             )
         }
 
@@ -1473,42 +1512,88 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSplitToolbarsModeMenu(anchor: View) {
         val separate = splitBoardContainer.showSeparateToolbars
-        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+        val d = resources.displayMetrics.density
+        var popupRef: PopupWindow? = null
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        fun makeOption(label: String, isActive: Boolean, onClick: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setBackgroundResource(if (isActive) R.drawable.bg_zone_chip_active else R.drawable.bg_zone_chip_idle)
+                setPadding((10 * d).toInt(), (9 * d).toInt(), (10 * d).toInt(), (9 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(ImageView(this@MainActivity).apply {
+                    setImageResource(R.drawable.ic_toolbar_toggle)
+                    setColorFilter(if (isActive) Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1"))
+                    layoutParams = LinearLayout.LayoutParams((17 * d).toInt(), (17 * d).toInt())
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    setTextColor(if (isActive) Color.WHITE else Color.parseColor("#CBD5E1"))
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, (5 * d).toInt(), 0, 0)
+                })
+                setOnClickListener {
+                    popupRef?.dismiss()
+                    onClick()
+                }
+            }
+        }
+        val optUnified = makeOption("Unified Bar", !separate) {
+            if (splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
+        }
+        val optSeparate = makeOption("Per-Zone Bars", separate) {
+            if (!splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
+        }.apply {
+            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { marginStart = (6 * d).toInt() }
+        }
+        row.addView(optUnified)
+        row.addView(optSeparate)
+
+        popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
             context = this,
             anchor = anchor,
             headerTitle = "Bottom Toolbars",
-            widthDp = 228,
-            options = listOf(
-                com.techno.whiteboard.ui.TopDropdownOption(
-                    title = "Unified Bar",
-                    subtitle = "One shared toolbar at bottom",
-                    iconRes = R.drawable.ic_toolbar_toggle,
-                    iconTint = Color.parseColor("#A78BFA"),
-                    isSelected = !separate
-                ) {
-                    if (splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
-                },
-                com.techno.whiteboard.ui.TopDropdownOption(
-                    title = "Per-Zone Toolbars",
-                    subtitle = "Independent toolbar per zone",
-                    iconRes = R.drawable.ic_toolbar_toggle,
-                    iconTint = Color.parseColor("#38BDF8"),
-                    isSelected = separate
-                ) {
-                    if (!splitBoardContainer.showSeparateToolbars) toggleSeparateToolbars()
-                }
-            )
+            contentView = row,
+            cardWidthDp = 228
         )
     }
 
     private fun updateSplitActiveZoneChip(zoneIdx: Int = splitBoardContainer.activeZoneIndex) {
         tvSplitActiveZoneLabel.text = "Zone ${zoneIdx + 1}"
+        val visibleZones = splitBoardContainer.getVisibleZoneCount()
         val zoneColor = splitBoardContainer.getZoneAccentColor(zoneIdx)
         val density = resources.displayMetrics.density
         viewSplitZoneDot.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(zoneColor)
-            setStroke((1f * density).toInt().coerceAtLeast(1), Color.WHITE)
+            setStroke((1.5f * density).toInt().coerceAtLeast(1), Color.WHITE)
+        }
+
+        // Sync inline 1-tap zone pills [● 1] [● 2] [● 3] [● 4]
+        val pillIds = listOf(R.id.btnSplitZone1, R.id.btnSplitZone2, R.id.btnSplitZone3, R.id.btnSplitZone4)
+        val dotIds = listOf(R.id.dotSplitZone1, R.id.dotSplitZone2, R.id.dotSplitZone3, R.id.dotSplitZone4)
+        for (i in pillIds.indices) {
+            val pill = findViewById<LinearLayout>(pillIds[i]) ?: continue
+            if (i >= visibleZones) {
+                pill.visibility = View.GONE
+                continue
+            }
+            pill.visibility = View.VISIBLE
+            val isSel = (i == zoneIdx)
+            pill.setBackgroundResource(if (isSel) R.drawable.bg_zone_chip_active else R.drawable.bg_zone_chip_idle)
+            val labelTv = pill.getChildAt(1) as? TextView
+            labelTv?.setTextColor(if (isSel) Color.WHITE else Color.parseColor("#CBD5E1"))
+            findViewById<View>(dotIds[i])?.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(splitBoardContainer.getZoneAccentColor(i))
+            }
         }
     }
 
@@ -1850,46 +1935,55 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSplitBrowserMenu(anchor: View) {
-        val activeIdx = splitBoardContainer.activeZoneIndex
         val visibleZones = splitBoardContainer.getVisibleZoneCount()
-        val options = mutableListOf<com.techno.whiteboard.ui.TopDropdownOption>()
-        options.add(
-            com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Open in Active Zone",
-                subtitle = "Launch floating browser on Zone ${activeIdx + 1}",
-                iconRes = R.drawable.ic_browser,
-                iconTint = Color.parseColor("#38BDF8"),
-                badgeText = "Active",
-                badgeColor = splitBoardContainer.getZoneAccentColor(activeIdx)
-            ) { openFloatingBrowser(activeIdx) }
-        )
-        for (i in 0 until visibleZones) {
-            val posLabel = when (visibleZones) {
-                2 -> if (i == 0) "Left board" else "Right board"
-                3 -> when (i) {
-                    0 -> "Left board"
-                    1 -> "Center board"
-                    else -> "Right board"
-                }
-                else -> "Column ${i + 1}"
-            }
-            val zColor = splitBoardContainer.getZoneAccentColor(i)
-            options.add(
-                com.techno.whiteboard.ui.TopDropdownOption(
-                    title = "Zone ${i + 1} Browser",
-                    subtitle = posLabel,
-                    dotColor = zColor,
-                    badgeText = "Z${i + 1}",
-                    badgeColor = zColor
-                ) { openFloatingBrowser(i) }
-            )
+        val activeIdx = splitBoardContainer.activeZoneIndex
+        val d = resources.displayMetrics.density
+        var popupRef: PopupWindow? = null
+
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
         }
-        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+        for (i in 0 until visibleZones) {
+            val zColor = splitBoardContainer.getZoneAccentColor(i)
+            val isAct = (i == activeIdx)
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setBackgroundResource(if (isAct) R.drawable.bg_zone_chip_active else R.drawable.bg_zone_chip_idle)
+                setPadding((6 * d).toInt(), (9 * d).toInt(), (6 * d).toInt(), (9 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i > 0) marginStart = (5 * d).toInt()
+                }
+                addView(View(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(zColor)
+                    }
+                    layoutParams = LinearLayout.LayoutParams((8 * d).toInt(), (8 * d).toInt())
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = "Z${i + 1}"
+                    setTextColor(if (isAct) Color.WHITE else Color.parseColor("#E2E8F0"))
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, (4 * d).toInt(), 0, 0)
+                })
+                setOnClickListener {
+                    popupRef?.dismiss()
+                    openFloatingBrowser(i)
+                }
+            }
+            grid.addView(tile)
+        }
+
+        popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
             context = this,
             anchor = anchor,
-            headerTitle = "Floating Browser",
-            widthDp = 232,
-            options = options
+            headerTitle = "Open Browser in Zone",
+            contentView = grid,
+            cardWidthDp = (visibleZones * 56 + 24).coerceIn(190, 260)
         )
     }
 
@@ -2241,51 +2335,67 @@ class MainActivity : AppCompatActivity() {
             )
             return
         }
-        val options = mutableListOf(
-            com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Per-Zone Boards",
-                subtitle = "Score badge on each split zone",
-                iconRes = R.drawable.ic_split,
-                iconTint = Color.parseColor("#F59E0B"),
-                isSelected = (currentMode == ScoreboardMode.SEPARATE)
-            ) { showSeparateScoreboards() },
-            com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Unified Scoreboard",
-                subtitle = "Single floating group scoreboard",
-                iconRes = R.drawable.ic_trophy,
-                iconTint = Color.parseColor("#38BDF8"),
-                isSelected = (currentMode == ScoreboardMode.UNIFIED)
-            ) { showUnifiedScoreboard() },
-            com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Winner & Rankings",
-                subtitle = "View 1st / 2nd / 3rd standings",
-                iconRes = R.drawable.ic_trophy,
-                iconTint = Color.parseColor("#FBBF24")
-            ) { showScoreboardResultsDialog() },
-            com.techno.whiteboard.ui.TopDropdownOption(
-                title = "Reset All Scores",
-                subtitle = "Zero out every group score",
-                iconRes = R.drawable.ic_reset,
-                iconTint = Color.parseColor("#94A3B8")
-            ) { ScoreboardManager.resetAllScores() }
-        )
-        if (currentMode != ScoreboardMode.OFF) {
-            options.add(
-                com.techno.whiteboard.ui.TopDropdownOption(
-                    title = "Hide Scoreboard",
-                    subtitle = "Close active scoreboards",
-                    iconRes = R.drawable.ic_close,
-                    isDanger = true
-                ) { closeAllScoreboards() }
-            )
+        val d = resources.displayMetrics.density
+        var popupRef: PopupWindow? = null
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        // Segmented 3-Pill Mode Strip: Off | Per-Zone | Unified
+        val segRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, (7 * d).toInt())
         }
-        com.techno.whiteboard.ui.TopToolbarDropdownHelper.show(
+        listOf(
+            Triple("Off", ScoreboardMode.OFF) { closeAllScoreboards() },
+            Triple("Per-Zone", ScoreboardMode.SEPARATE) { showSeparateScoreboards() },
+            Triple("Unified", ScoreboardMode.UNIFIED) { showUnifiedScoreboard() }
+        ).forEachIndexed { idx, (label, mode, action) ->
+            val sel = (mode == currentMode)
+            val pill = TextView(this).apply {
+                text = label
+                textSize = 10f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setTextColor(if (sel) Color.WHITE else Color.parseColor("#CBD5E1"))
+                setBackgroundResource(if (sel) R.drawable.bg_zone_chip_active else R.drawable.bg_zone_chip_idle)
+                layoutParams = LinearLayout.LayoutParams(0, (30 * d).toInt(), 1f).apply {
+                    if (idx > 0) marginStart = (5 * d).toInt()
+                }
+                setOnClickListener { popupRef?.dismiss(); action() }
+            }
+            segRow.addView(pill)
+        }
+        root.addView(segRow)
+
+        val inf = layoutInflater
+        fun addRow(title: String, iconRes: Int, tint: String, onClick: () -> Unit) {
+            val r = inf.inflate(R.layout.item_side_popover_row, root, false)
+            r.setBackgroundResource(R.drawable.bg_side_popover_row)
+            r.findViewById<View>(R.id.flSidePopoverIconBox).background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1AFFFFFF"))
+                cornerRadius = 7f * d
+            }
+            r.findViewById<ImageView>(R.id.ivSidePopoverIcon).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.parseColor(tint))
+            }
+            r.findViewById<TextView>(R.id.tvSidePopoverTitle).apply {
+                text = title
+                setTextColor(Color.parseColor("#E2E8F0"))
+            }
+            r.setOnClickListener { popupRef?.dismiss(); onClick() }
+            root.addView(r)
+        }
+        addRow("Winner & Rankings", R.drawable.ic_trophy, "#FBBF24") { showScoreboardResultsDialog() }
+        addRow("Reset All Scores", R.drawable.ic_reset, "#CBD5E1") { ScoreboardManager.resetAllScores() }
+
+        popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
             context = this,
             anchor = anchor,
-            headerTitle = "Class Scoreboard",
-            widthDp = 236,
-            sidewaysFromLeft = null,
-            options = options
+            headerTitle = "Scoreboard",
+            contentView = root,
+            cardWidthDp = 228
         )
     }
 
@@ -2386,7 +2496,7 @@ class MainActivity : AppCompatActivity() {
         viewCollapsedActiveDot.visibility = if (anyAppActive) View.VISIBLE else View.GONE
     }
 
-    private fun showSplitLayoutPopover(anchor: View) {
+    private fun showSplitLayoutPopover(anchor: View, fromTopBar: Boolean = false) {
         val currentMode = splitBoardContainer.splitMode
         val content = layoutInflater.inflate(R.layout.popover_split_layout, null)
         var popupRef: android.widget.PopupWindow? = null
@@ -2413,6 +2523,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        if (fromTopBar) {
+            popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
+                context = this,
+                anchor = anchor,
+                headerTitle = "Split Layout",
+                contentView = content,
+                cardWidthDp = 214
+            )
+            return
+        }
+
         activeSidebarPopoverAnchor = anchor
         updateSidebarActiveStates()
         popupRef = com.techno.whiteboard.ui.SideToolbarPopoverHelper.showCustom(
@@ -2429,7 +2550,7 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun showBackgroundPopover(anchor: View) {
+    private fun showBackgroundPopover(anchor: View, fromTopBar: Boolean = false) {
         val dm = resources.displayMetrics
         val density = dm.density
         val content = layoutInflater.inflate(R.layout.popover_background_picker, null)
@@ -2611,6 +2732,17 @@ class MainActivity : AppCompatActivity() {
             grid.addView(rLayout)
         }
         refreshPatterns()
+
+        if (fromTopBar) {
+            com.techno.whiteboard.ui.SideToolbarPopoverHelper.showBelowTopBar(
+                context = this,
+                anchor = anchor,
+                headerTitle = "Background & Grid",
+                contentView = content,
+                cardWidthDp = 238
+            )
+            return
+        }
 
         activeSidebarPopoverAnchor = anchor
         updateSidebarActiveStates()
@@ -2954,6 +3086,13 @@ class MainActivity : AppCompatActivity() {
                 SplitMode.SPLIT_4 -> "4-Way"
                 else -> "Split"
             }
+            findViewById<ImageView>(R.id.ivSplitModeIcon)?.setImageResource(
+                when (mode) {
+                    SplitMode.SPLIT_3 -> R.drawable.ic_split_layout_3
+                    SplitMode.SPLIT_4 -> R.drawable.ic_split_layout_4
+                    else -> R.drawable.ic_split_layout_2
+                }
+            )
 
             tvUnifiedActiveZoneBadge.visibility = View.VISIBLE
             tvUnifiedActiveZoneBadge.text = "Z${splitBoardContainer.activeZoneIndex + 1}"
