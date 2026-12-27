@@ -1440,7 +1440,7 @@
                                             android:layout_height="19dp"
                                             android:layout_gravity="center"
                                             android:contentDescription="GitHub"
-                                            android:src="@drawable/ic_code" />
+                                            android:src="@drawable/ic_github" />
                                     </FrameLayout>
 
                                     <FrameLayout
@@ -1458,7 +1458,7 @@
                                             android:layout_height="19dp"
                                             android:layout_gravity="center"
                                             android:contentDescription="LinkedIn"
-                                            android:src="@drawable/ic_linkedin_globe" />
+                                            android:src="@drawable/ic_linkedin" />
                                     </FrameLayout>
                                 </LinearLayout>
 

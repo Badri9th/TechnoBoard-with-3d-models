@@ -75,25 +75,25 @@ object TopToolbarDropdownHelper {
 
             when {
                 opt.isDanger -> {
-                    row.setBackgroundResource(R.drawable.bg_menu_delete_card)
+                    row.setBackgroundResource(R.drawable.bg_side_popover_row_danger)
                 }
                 opt.isSelected -> {
-                    row.setBackgroundResource(R.drawable.bg_top_dropdown_row_active)
+                    row.setBackgroundResource(R.drawable.bg_side_popover_row_active)
                 }
                 else -> {
-                    row.setBackgroundResource(R.drawable.bg_menu_card)
+                    row.setBackgroundResource(R.drawable.bg_side_popover_row)
                 }
             }
 
             // Icon / color dot container styling
             val iconBgColor = when {
-                opt.isDanger -> Color.parseColor("#33EF4444")
-                opt.isSelected -> Color.parseColor("#2B38BDF8")
-                else -> Color.parseColor("#1E293B")
+                opt.isDanger -> Color.parseColor("#2EEF4444")
+                opt.isSelected -> Color.parseColor("#2E38BDF8")
+                else -> Color.parseColor("#1AFFFFFF")
             }
             iconBox.background = GradientDrawable().apply {
                 setColor(iconBgColor)
-                cornerRadius = 8f * density
+                cornerRadius = 7f * density
             }
 
             if (opt.dotColor != null) {
@@ -183,6 +183,14 @@ object TopToolbarDropdownHelper {
                 .coerceIn(margin, (screenH - menuH - margin).coerceAtLeast(margin))
         }
 
+        root.alpha = 0f
+        root.translationY = -6f * density
         popupWindow.showAtLocation(anchor, Gravity.NO_GRAVITY, targetX, targetY)
+        root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(140L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .start()
     }
 }
