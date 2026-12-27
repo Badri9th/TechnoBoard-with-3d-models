@@ -3984,16 +3984,19 @@ class MainActivity : AppCompatActivity() {
         dialog.setCanceledOnTouchOutside(true)
 
         val dm = resources.displayMetrics
-        val dialogW = (390 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.90f).toInt())
+        val dialogW = (440 * dm.density).toInt().coerceAtMost((dm.widthPixels * 0.86f).toInt())
+        val maxDialogH = (dm.heightPixels * 0.84f).toInt()
 
         val tvVersionBadge = dialog.findViewById<TextView>(R.id.tvUpdateVersionBadge)
         val tvVersionSummary = dialog.findViewById<TextView>(R.id.tvUpdateVersionSummary)
         val tvNotes = dialog.findViewById<TextView>(R.id.tvUpdateNotes)
+        val llNotesCards = dialog.findViewById<LinearLayout>(R.id.llUpdateNotesCards)
         val btnClose = dialog.findViewById<ImageButton>(R.id.btnUpdateDialogClose)
 
         val llProgressContainer = dialog.findViewById<View>(R.id.llUpdateProgressContainer)
         val progressBar = dialog.findViewById<android.widget.ProgressBar>(R.id.progressUpdateDownload)
         val tvProgressDetail = dialog.findViewById<TextView>(R.id.tvUpdateProgressDetail)
+        val tvProgressPercent = dialog.findViewById<TextView>(R.id.tvUpdateProgressPercent)
 
         val llPromptButtons = dialog.findViewById<View>(R.id.llUpdatePromptButtons)
         val llDownloadingButtons = dialog.findViewById<View>(R.id.llUpdateDownloadingButtons)
@@ -4006,9 +4009,84 @@ class MainActivity : AppCompatActivity() {
         val btnInstallNow = dialog.findViewById<Button>(R.id.btnUpdateInstallNow)
 
         tvVersionBadge?.text = if (info.isBeta) "v${info.versionName} BETA" else "v${info.versionName}"
-        tvVersionSummary?.text = "Current: v${BuildConfig.VERSION_NAME}  →  Available: v${info.versionName}" +
-            if (info.isBeta) " (Beta)" else ""
+        tvVersionSummary?.text = "v${BuildConfig.VERSION_NAME} → v${info.versionName}" +
+            (if (info.isBeta) " • Beta Preview" else " • Stable Release")
         tvNotes?.text = info.releaseNotes
+
+        // Render clean, scannable highlight cards for each release note bullet
+        if (llNotesCards != null) {
+            llNotesCards.removeAllViews()
+            val d = dm.density
+            val lines = info.releaseNotes
+                .split("\n")
+                .map { it.trim().removePrefix("•").removePrefix("-").removePrefix("*").trim() }
+                .filter { it.isNotBlank() }
+
+            if (lines.isEmpty()) {
+                tvNotes?.visibility = View.VISIBLE
+            } else {
+                tvNotes?.visibility = View.GONE
+                lines.forEachIndexed { idx, line ->
+                    val colonIdx = line.indexOf(':')
+                    val hasHeading = colonIdx in 2..46
+                    val heading = if (hasHeading) line.substring(0, colonIdx).trim() else null
+                    val body = if (hasHeading) line.substring(colonIdx + 1).trim() else line
+
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.TOP
+                        setBackgroundResource(R.drawable.bg_settings_card_glass)
+                        setPadding((11 * d).toInt(), (9 * d).toInt(), (11 * d).toInt(), (9 * d).toInt())
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            if (idx > 0) topMargin = (6 * d).toInt()
+                        }
+                    }
+
+                    val dot = View(this).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(if (info.isBeta) Color.parseColor("#FBBF24") else Color.parseColor("#38BDF8"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams((7 * d).toInt(), (7 * d).toInt()).apply {
+                            topMargin = (5 * d).toInt()
+                            marginEnd = (9 * d).toInt()
+                        }
+                    }
+
+                    val col = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+
+                    if (!heading.isNullOrBlank()) {
+                        col.addView(TextView(this).apply {
+                            text = heading
+                            setTextColor(Color.parseColor("#F8FAFC"))
+                            textSize = 11.5f
+                            typeface = Typeface.DEFAULT_BOLD
+                        })
+                    }
+                    if (body.isNotBlank()) {
+                        col.addView(TextView(this).apply {
+                            text = body
+                            setTextColor(Color.parseColor("#94A3B8"))
+                            textSize = 10.2f
+                            setLineSpacing(2f * d, 1f)
+                            if (!heading.isNullOrBlank()) {
+                                setPadding(0, (2 * d).toInt(), 0, 0)
+                            }
+                        })
+                    }
+
+                    card.addView(dot)
+                    card.addView(col)
+                    llNotesCards.addView(card)
+                }
+            }
+        }
 
         var isCancelled = false
         var downloadedApk: File? = null
@@ -4045,7 +4123,8 @@ class MainActivity : AppCompatActivity() {
             llProgressContainer?.visibility = View.VISIBLE
             llDownloadingButtons?.visibility = View.VISIBLE
             progressBar?.progress = 0
-            tvProgressDetail?.text = "Starting download..."
+            tvProgressPercent?.text = "0%"
+            tvProgressDetail?.text = "Connecting to GitHub..."
 
             lifecycleScope.launch {
                 val res = AppUpdateManager.downloadApk(
@@ -4053,12 +4132,13 @@ class MainActivity : AppCompatActivity() {
                     info = info,
                     onProgress = { percent, downloaded, total ->
                         progressBar?.progress = percent
+                        tvProgressPercent?.text = "$percent%"
                         val mbDone = downloaded / (1024f * 1024f)
                         val text = if (total > 0L) {
                             val mbTotal = total / (1024f * 1024f)
-                            String.format("Downloading... %d%% (%.1f / %.1f MB)", percent, mbDone, mbTotal)
+                            String.format("Downloading update • %.1f / %.1f MB", mbDone, mbTotal)
                         } else {
-                            String.format("Downloading... %.1f MB", mbDone)
+                            String.format("Downloading update • %.1f MB", mbDone)
                         }
                         tvProgressDetail?.text = text
                     },
@@ -4072,12 +4152,14 @@ class MainActivity : AppCompatActivity() {
                 res.onSuccess { apkFile ->
                     downloadedApk = apkFile
                     progressBar?.progress = 100
-                    tvProgressDetail?.text = "Download complete! Ready to install v${info.versionName}."
+                    tvProgressPercent?.text = "100%"
+                    tvProgressDetail?.text = "Ready to install v${info.versionName}"
                     llReadyButtons?.visibility = View.VISIBLE
                     launchApkInstallFlow(apkFile)
                 }.onFailure { err ->
                     if (!isCancelled) {
-                        tvProgressDetail?.text = "Download error: ${err.message ?: "Failed"}"
+                        tvProgressDetail?.text = "Download failed: ${err.message ?: "Error"}"
+                        tvProgressPercent?.text = "!"
                         llPromptButtons?.visibility = View.VISIBLE
                     }
                 }
@@ -4085,7 +4167,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
-        dialog.window?.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.window?.setLayout(dialogW, maxDialogH)
     }
 
     private fun launchApkInstallFlow(apkFile: File) {

@@ -129,6 +129,8 @@ class AppUpdateManagerTest {
         assertNotNull(settingsRoot.findViewById<SwitchCompat>(R.id.swAutoCheckUpdates))
 
         val updateRoot = inflater.inflate(R.layout.dialog_app_update, null)
+        assertNotNull(updateRoot.findViewById<android.view.View>(R.id.llUpdateNotesCards))
+        assertNotNull(updateRoot.findViewById<android.widget.TextView>(R.id.tvUpdateProgressPercent))
         assertNotNull(updateRoot.findViewById<Button>(R.id.btnUpdateSkip))
         assertNotNull(updateRoot.findViewById<Button>(R.id.btnUpdateLater))
         assertNotNull(updateRoot.findViewById<Button>(R.id.btnUpdateDownload))
