@@ -611,175 +611,204 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- UNIFIED SINGLE BOTTOM TOOLBAR (CONTROLS ACTIVE ZONE OR FULL CANVAS) -->
+    <!-- UNIFIED SINGLE BOTTOM TOOLBAR (DARK GLASS DOCK) -->
     <LinearLayout
         android:id="@+id/llUnifiedBottomToolbar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_toolbar"
+        android:background="@drawable/bg_bottom_toolbar_glass"
         android:elevation="50dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="8dp"
-        android:paddingTop="4dp"
+        android:paddingTop="5dp"
         android:paddingEnd="8dp"
-        android:paddingBottom="4dp">
+        android:paddingBottom="5dp">
 
         <!-- Active Zone Badge (in Split Mode) -->
         <TextView
             android:id="@+id/tvUnifiedActiveZoneBadge"
             android:layout_width="wrap_content"
             android:layout_height="24dp"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="2dp"
             android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_menu_card"
+            android:background="@drawable/bg_browser_chip"
             android:gravity="center"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
             android:text="Z1"
             android:textColor="#38BDF8"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <!-- Free Move / Hand Tool -->
+        <!-- Group 1: Select & Draw -->
         <ImageButton
             android:id="@+id/btnUnifiedHand"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="Free Move / Hand"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_hand"
             app:tint="#94A3B8" />
 
-        <!-- Pen Button -->
         <ImageButton
             android:id="@+id/btnUnifiedPen"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_bottom_tool_active"
             android:contentDescription="@string/pen"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_pen"
-            app:tint="#3B82F6" />
+            app:tint="#38BDF8" />
 
         <!-- Color Indicator / Quick Switch -->
         <View
             android:id="@+id/viewUnifiedColorDot"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="5dp"
             android:background="@drawable/bg_color_dot" />
 
-        <!-- Highlighter Button -->
         <ImageButton
             android:id="@+id/btnUnifiedHighlighter"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/highlighter"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_highlighter"
             app:tint="#94A3B8" />
 
-        <!-- Eraser Button -->
         <ImageButton
             android:id="@+id/btnUnifiedEraser"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/eraser"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_eraser"
             app:tint="#94A3B8" />
 
-        <!-- Shapes Button -->
+        <!-- Hairline Divider -->
+        <View
+            android:layout_width="1dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="7dp"
+            android:layout_marginEnd="7dp"
+            android:background="#2E94A3B8" />
+
+        <!-- Group 2: Shapes & Elements -->
         <ImageButton
             android:id="@+id/btnUnifiedShapes"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="2dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/shapes"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_shapes"
-            app:tint="#94A3B8" />
+            app:tint="#CBD5E1" />
 
-        <!-- Elements (3D Objects & Icons) -->
         <ImageButton
             android:id="@+id/btnUnifiedElements"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/elements"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_elements"
             app:tint="#38BDF8" />
 
+        <!-- Hairline Divider -->
         <View
             android:layout_width="1dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:background="#475569" />
+            android:layout_height="22dp"
+            android:layout_marginStart="7dp"
+            android:layout_marginEnd="7dp"
+            android:background="#2E94A3B8" />
 
-        <!-- Undo -->
+        <!-- Group 3: History -->
         <ImageButton
             android:id="@+id/btnUnifiedUndo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="1dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/undo"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_undo"
-            app:tint="#E2E8F0" />
+            app:tint="#CBD5E1" />
 
-        <!-- Redo -->
         <ImageButton
             android:id="@+id/btnUnifiedRedo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/redo"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_redo"
-            app:tint="#E2E8F0" />
+            app:tint="#CBD5E1" />
 
         <!-- Clear (Removed from bottom toolbar, accessible via Eraser popup) -->
         <ImageButton
             android:id="@+id/btnUnifiedClear"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:visibility="gone"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="@string/clear"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_clear"
-            app:tint="#EF4444" />
+            app:tint="#F87171" />
 
         <View
             android:id="@+id/viewUnifiedSplitDivider"
             android:layout_width="1dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:background="#475569"
+            android:layout_height="22dp"
+            android:layout_marginStart="7dp"
+            android:layout_marginEnd="7dp"
+            android:background="#2E94A3B8"
             android:visibility="gone" />
 
         <!-- Quick Toggle for Separate Zone Toolbars (in Split Mode) -->
         <ImageButton
             android:id="@+id/btnUnifiedToolbarsToggle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_bottom_tool_btn"
             android:contentDescription="Toggle Separate Toolbars"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_toolbar_toggle"
             app:tint="#A78BFA"
             android:visibility="gone" />
 
     </LinearLayout>
 
-    <!-- Bottom-Right Floating Minimal Zoom Controls (Movable & Swipeable) -->
+    <!-- Bottom-Right Floating Minimal Zoom Controls (kept for compatibility, hidden by default) -->
     <com.techno.whiteboard.ui.DraggableZoomLayout
         android:id="@+id/llBottomRightZoomControls"
         android:layout_width="wrap_content"
-        android:layout_height="40dp"
+        android:layout_height="38dp"
         android:layout_gravity="top|start"
-        android:background="@drawable/bg_toolbar"
+        android:background="@drawable/bg_bottom_toolbar_glass"
         android:elevation="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -791,8 +820,8 @@
         <ImageButton
             android:id="@+id/btnZoomCollapse"
             android:layout_width="22dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Hide Zoom Bar"
             android:padding="3dp"
             android:scaleType="fitCenter"
@@ -802,19 +831,21 @@
         <!-- Zoom Out Button -->
         <ImageButton
             android:id="@+id/btnZoomOut"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Zoom Out"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_minus"
-            app:tint="#94A3B8" />
+            app:tint="#CBD5E1" />
 
         <!-- Zoom Percentage Text / Preset Trigger -->
         <TextView
             android:id="@+id/tvZoomPercent"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
@@ -822,19 +853,21 @@
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
             android:text="100%"
-            android:textColor="#E2E8F0"
-            android:textSize="11.5sp"
+            android:textColor="#38BDF8"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <!-- Zoom In Button -->
         <ImageButton
             android:id="@+id/btnZoomIn"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Zoom In"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_plus"
-            app:tint="#94A3B8" />
+            app:tint="#CBD5E1" />
 
         <!-- Divider -->
         <View
@@ -842,67 +875,100 @@
             android:layout_height="18dp"
             android:layout_marginStart="2dp"
             android:layout_marginEnd="2dp"
-            android:background="#334155" />
+            android:background="#2E94A3B8" />
 
         <!-- Reset Zoom (100% / Center) -->
         <ImageButton
             android:id="@+id/btnZoomReset"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:background="@drawable/bg_sidebar_icon_btn"
             android:contentDescription="Reset Zoom (100%)"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_reset"
             app:tint="#38BDF8" />
 
     </com.techno.whiteboard.ui.DraggableZoomLayout>
 
-    <!-- Small Unhide Zoom Option (Single Magnifying Glass Icon; draggable anywhere) -->
+    <!-- Compact Dark Glass Zoom Pill (shows live %, tap for popover, drag anywhere) -->
     <LinearLayout
         android:id="@+id/llZoomUnhideOption"
         android:layout_width="wrap_content"
-        android:layout_height="38dp"
+        android:layout_height="34dp"
         android:layout_gravity="top|start"
-        android:background="@drawable/bg_toolbar"
+        android:background="@drawable/bg_glass_chip_pill"
         android:clickable="true"
         android:elevation="50dp"
         android:focusable="true"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="2dp"
+        android:paddingStart="7dp"
+        android:paddingEnd="10dp"
         android:visibility="visible">
 
-        <!-- Single Magnifying Glass Button: Opens Zoom Options Bar (or drag to reposition) -->
         <ImageButton
             android:id="@+id/btnZoomExpand"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:background="@android:color/transparent"
+            android:clickable="false"
             android:contentDescription="Zoom Controls"
-            android:padding="6dp"
+            android:padding="0dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_search"
             app:tint="#38BDF8" />
+
+        <TextView
+            android:id="@+id/tvZoomPillPercent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:clickable="false"
+            android:singleLine="true"
+            android:text="100%"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Top-Right Today Date Badge (dd/MM/yyyy, bold, responsive across all screen sizes) -->
-    <TextView
-        android:id="@+id/tvTodayDateCorner"
+    <!-- Top-Right Minimal Dark Glass Date Pill (tap to change format or hide) -->
+    <LinearLayout
+        android:id="@+id/llTodayDateCorner"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="28dp"
         android:layout_gravity="top|end"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="18dp"
-        android:background="@drawable/bg_toolbar"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/bg_glass_chip_pill"
+        android:clickable="true"
         android:elevation="45dp"
-        android:paddingStart="10dp"
-        android:paddingTop="5dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
         android:paddingEnd="10dp"
-        android:paddingBottom="5dp"
-        android:text="Date: 13/12/2026"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:visibility="visible" />
+        android:visibility="visible">
+
+        <ImageView
+            android:id="@+id/ivTodayDateIcon"
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:contentDescription="Today's Date"
+            android:src="@drawable/ic_calendar"
+            app:tint="#38BDF8" />
+
+        <TextView
+            android:id="@+id/tvTodayDateCorner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:singleLine="true"
+            android:text="27/12/2026"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <!-- Container for Interactive 3D Models on Canvas -->
     <FrameLayout

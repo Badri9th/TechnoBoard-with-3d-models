@@ -148,6 +148,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnZoomReset: ImageButton
     private lateinit var llZoomUnhideOption: LinearLayout
     private lateinit var btnZoomExpand: ImageButton
+    private var tvZoomPillPercent: TextView? = null
+    private var llTodayDateCorner: LinearLayout? = null
 
     // Top PDF Navigation Bar
     private lateinit var llPdfControls: LinearLayout
@@ -346,24 +348,136 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTodayDateCorner() {
+        val pill = findViewById<LinearLayout>(R.id.llTodayDateCorner)
         val tvDate = findViewById<TextView>(R.id.tvTodayDateCorner) ?: return
-        val showDate = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_SHOW_TODAY_DATE, true)
+        llTodayDateCorner = pill
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val showDate = prefs.getBoolean(KEY_SHOW_TODAY_DATE, true)
         if (!showDate) {
-            tvDate.visibility = View.GONE
+            pill?.visibility = View.GONE
             return
         }
-        val formatted = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
-            .format(java.util.Date())
-        tvDate.text = "Date: $formatted"
-        tvDate.visibility = View.VISIBLE
-        val scale = computeZoomUiScale()
-        tvDate.post {
-            tvDate.pivotX = tvDate.width.toFloat()
-            tvDate.pivotY = 0f
-            tvDate.scaleX = scale
-            tvDate.scaleY = scale
+        val formatKey = prefs.getString(KEY_TODAY_DATE_FORMAT, "SHORT") ?: "SHORT"
+        val now = java.util.Date()
+        tvDate.text = when (formatKey) {
+            "PREFIXED" -> "Date: " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(now)
+            "MEDIUM" -> java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(now)
+            else -> java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(now)
         }
+        pill?.visibility = View.VISIBLE
+        pill?.setOnClickListener { v -> showDateOptionsPopover(v) }
+        val scale = computeZoomUiScale()
+        (pill ?: tvDate).post {
+            val target = pill ?: tvDate
+            target.pivotX = target.width.toFloat()
+            target.pivotY = 0f
+            target.scaleX = scale
+            target.scaleY = scale
+        }
+    }
+
+    private fun showDateOptionsPopover(anchor: View) {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val curFormat = prefs.getString(KEY_TODAY_DATE_FORMAT, "SHORT") ?: "SHORT"
+        val now = java.util.Date()
+        val shortSample = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(now)
+        val medSample = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(now)
+        val density = resources.displayMetrics.density
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_side_popover_panel)
+            val p = (8 * density).toInt()
+            setPadding(p, p, p, p)
+        }
+        val title = TextView(this).apply {
+            text = "DATE BADGE"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 9.5f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            setPadding((4 * density).toInt(), (2 * density).toInt(), 0, (6 * density).toInt())
+        }
+        panel.addView(title)
+
+        val popup = PopupWindow(
+            panel,
+            (184 * density).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 24f * density
+        }
+
+        val inflater = LayoutInflater.from(this)
+        fun addRow(label: String, iconRes: Int, isActive: Boolean, isDanger: Boolean = false, onClick: () -> Unit) {
+            val row = inflater.inflate(R.layout.item_side_popover_row, panel, false)
+            val iconBox = row.findViewById<View>(R.id.flSidePopoverIconBox)
+            val ivIcon = row.findViewById<ImageView>(R.id.ivSidePopoverIcon)
+            val tvTitle = row.findViewById<TextView>(R.id.tvSidePopoverTitle)
+            val ivCheck = row.findViewById<ImageView>(R.id.ivSidePopoverCheck)
+            row.setBackgroundResource(
+                when {
+                    isDanger -> R.drawable.bg_side_popover_row_danger
+                    isActive -> R.drawable.bg_side_popover_row_active
+                    else -> R.drawable.bg_side_popover_row
+                }
+            )
+            iconBox.background = GradientDrawable().apply {
+                setColor(
+                    when {
+                        isDanger -> Color.parseColor("#2EEF4444")
+                        isActive -> Color.parseColor("#2E38BDF8")
+                        else -> Color.parseColor("#1AFFFFFF")
+                    }
+                )
+                cornerRadius = 7f * density
+            }
+            ivIcon.setImageResource(iconRes)
+            ivIcon.setColorFilter(
+                when {
+                    isDanger -> Color.parseColor("#F87171")
+                    isActive -> Color.parseColor("#38BDF8")
+                    else -> Color.parseColor("#CBD5E1")
+                }
+            )
+            tvTitle.text = label
+            tvTitle.setTextColor(
+                when {
+                    isDanger -> Color.parseColor("#FCA5A5")
+                    isActive -> Color.WHITE
+                    else -> Color.parseColor("#E2E8F0")
+                }
+            )
+            ivCheck.visibility = if (isActive) View.VISIBLE else View.GONE
+            row.setOnClickListener {
+                popup.dismiss()
+                onClick()
+            }
+            panel.addView(row)
+        }
+
+        addRow(shortSample, R.drawable.ic_calendar, curFormat == "SHORT") {
+            prefs.edit().putString(KEY_TODAY_DATE_FORMAT, "SHORT").apply()
+            updateTodayDateCorner()
+        }
+        addRow("Date: $shortSample", R.drawable.ic_calendar, curFormat == "PREFIXED") {
+            prefs.edit().putString(KEY_TODAY_DATE_FORMAT, "PREFIXED").apply()
+            updateTodayDateCorner()
+        }
+        addRow(medSample, R.drawable.ic_calendar, curFormat == "MEDIUM") {
+            prefs.edit().putString(KEY_TODAY_DATE_FORMAT, "MEDIUM").apply()
+            updateTodayDateCorner()
+        }
+        addRow("Hide Date", R.drawable.ic_close, false, isDanger = true) {
+            prefs.edit().putBoolean(KEY_SHOW_TODAY_DATE, false).apply()
+            updateTodayDateCorner()
+        }
+
+        val xOff = (anchor.width - (184 * density).toInt()).coerceAtMost(0)
+        popup.showAsDropDown(anchor, xOff, (6 * density).toInt())
     }
 
     override fun onPause() {
@@ -757,6 +871,8 @@ class MainActivity : AppCompatActivity() {
         btnZoomReset = findViewById(R.id.btnZoomReset)
         llZoomUnhideOption = findViewById(R.id.llZoomUnhideOption)
         btnZoomExpand = findViewById(R.id.btnZoomExpand)
+        tvZoomPillPercent = findViewById(R.id.tvZoomPillPercent)
+        llTodayDateCorner = findViewById(R.id.llTodayDateCorner)
     }
 
     private fun setupListeners() {
@@ -1395,7 +1511,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!isUnhideDragging) {
-                        unhideZoomControls()
+                        showZoomPresetsMenu(llZoomUnhideOption)
                     }
                     isUnhideDragging = false
                     true
@@ -1567,11 +1683,13 @@ class MainActivity : AppCompatActivity() {
     private fun updateZoomPercentDisplay(factor: Float) {
         val percent = (factor * 100).toInt()
         tvZoomPercent.text = "$percent%"
+        tvZoomPillPercent?.text = "$percent%"
     }
 
     private fun showZoomPresetsMenu(anchor: View) {
         val popupView = LayoutInflater.from(this).inflate(R.layout.popup_menu_zoom_presets, null)
-        val menuWidth = (148 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val menuWidth = (216 * density).toInt()
         val popupWindow = PopupWindow(
             popupView,
             menuWidth,
@@ -1580,24 +1698,48 @@ class MainActivity : AppCompatActivity() {
         ).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
-            elevation = 20f * resources.displayMetrics.density
+            elevation = 24f * density
         }
 
         val canvas = splitBoardContainer.getActiveCanvas()
-        val currentFactor = canvas.getZoomFactor()
-        val percent = (currentFactor * 100).toInt()
+        val tvPopoverVal = popupView.findViewById<TextView>(R.id.tvPopoverZoomValue)
 
-        val ivCheckZoom50 = popupView.findViewById<ImageView>(R.id.ivCheckZoom50)
-        val ivCheckZoom75 = popupView.findViewById<ImageView>(R.id.ivCheckZoom75)
-        val ivCheckZoom100 = popupView.findViewById<ImageView>(R.id.ivCheckZoom100)
-        val ivCheckZoom150 = popupView.findViewById<ImageView>(R.id.ivCheckZoom150)
-        val ivCheckZoom200 = popupView.findViewById<ImageView>(R.id.ivCheckZoom200)
+        fun refreshPopoverState() {
+            val pct = (canvas.getZoomFactor() * 100).toInt()
+            tvPopoverVal?.text = "$pct%"
+            val chips = listOf(
+                R.id.btnZoom50 to (R.id.ivCheckZoom50 to 50),
+                R.id.btnZoom75 to (R.id.ivCheckZoom75 to 75),
+                R.id.btnZoom100 to (R.id.ivCheckZoom100 to 100),
+                R.id.btnZoom150 to (R.id.ivCheckZoom150 to 150),
+                R.id.btnZoom200 to (R.id.ivCheckZoom200 to 200)
+            )
+            for ((btnId, pair) in chips) {
+                val isMatch = pct == pair.second
+                popupView.findViewById<View>(btnId)?.setBackgroundResource(
+                    if (isMatch) R.drawable.bg_bottom_tool_active else R.drawable.bg_browser_chip
+                )
+                popupView.findViewById<ImageView>(pair.first)?.visibility =
+                    if (isMatch) View.VISIBLE else View.GONE
+            }
+        }
+        refreshPopoverState()
 
-        ivCheckZoom50.visibility = if (percent == 50) View.VISIBLE else View.INVISIBLE
-        ivCheckZoom75.visibility = if (percent == 75) View.VISIBLE else View.INVISIBLE
-        ivCheckZoom100.visibility = if (percent == 100) View.VISIBLE else View.INVISIBLE
-        ivCheckZoom150.visibility = if (percent == 150) View.VISIBLE else View.INVISIBLE
-        ivCheckZoom200.visibility = if (percent == 200) View.VISIBLE else View.INVISIBLE
+        popupView.findViewById<View>(R.id.btnPopoverZoomOut)?.setOnClickListener {
+            canvas.zoomOut(1.2f)
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            refreshPopoverState()
+        }
+        popupView.findViewById<View>(R.id.btnPopoverZoomIn)?.setOnClickListener {
+            canvas.zoomIn(1.2f)
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            refreshPopoverState()
+        }
+        popupView.findViewById<View>(R.id.btnPopoverZoomReset)?.setOnClickListener {
+            canvas.resetView()
+            updateZoomPercentDisplay(canvas.getZoomFactor())
+            refreshPopoverState()
+        }
 
         fun applyZoom(targetFactor: Float) {
             canvas.setZoomFactor(targetFactor)
@@ -1624,8 +1766,8 @@ class MainActivity : AppCompatActivity() {
             View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
-        val xOffset = -((menuWidth - anchor.width) / 2)
-        val yOffset = -(popupView.measuredHeight + (10 * resources.displayMetrics.density).toInt())
+        val xOffset = (anchor.width - menuWidth).coerceAtMost(0)
+        val yOffset = -(anchor.height + popupView.measuredHeight + (8 * density).toInt())
         popupWindow.showAsDropDown(anchor, xOffset, yOffset)
     }
 
@@ -2800,17 +2942,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncUnifiedToolbarState(canvas: WhiteboardCanvasView) {
-        val activeColor = Color.parseColor("#3B82F6")
+        val activeColor = Color.parseColor("#38BDF8")
         val inactiveColor = Color.parseColor("#94A3B8")
+        val activeBg = R.drawable.bg_bottom_tool_active
+        val inactiveBg = R.drawable.bg_bottom_tool_btn
 
-        btnUnifiedPen.setColorFilter(if (canvas.toolState.toolType == ToolType.PEN) activeColor else inactiveColor)
+        val isPen = canvas.toolState.toolType == ToolType.PEN
         val isHighlighter = canvas.toolState.toolType == ToolType.HIGHLIGHTER || canvas.toolState.toolType == ToolType.LASER_PEN
-        btnUnifiedHighlighter.setColorFilter(if (isHighlighter) activeColor else inactiveColor)
         val isEraser = canvas.toolState.toolType == ToolType.ERASER_STROKE || canvas.toolState.toolType == ToolType.ERASER_AREA
-        btnUnifiedEraser.setColorFilter(if (isEraser) activeColor else inactiveColor)
-        btnUnifiedShapes.setColorFilter(if (canvas.toolState.toolType == ToolType.SHAPE) activeColor else inactiveColor)
+        val isShape = canvas.toolState.toolType == ToolType.SHAPE
         val isHand = canvas.toolState.toolType == ToolType.PAN_ZOOM || canvas.toolState.toolType == ToolType.LASSO_SELECT
+
+        btnUnifiedPen.setColorFilter(if (isPen) activeColor else inactiveColor)
+        btnUnifiedPen.setBackgroundResource(if (isPen) activeBg else inactiveBg)
+
+        btnUnifiedHighlighter.setColorFilter(if (isHighlighter) activeColor else inactiveColor)
+        btnUnifiedHighlighter.setBackgroundResource(if (isHighlighter) activeBg else inactiveBg)
+
+        btnUnifiedEraser.setColorFilter(if (isEraser) activeColor else inactiveColor)
+        btnUnifiedEraser.setBackgroundResource(if (isEraser) activeBg else inactiveBg)
+
+        btnUnifiedShapes.setColorFilter(if (isShape) activeColor else Color.parseColor("#CBD5E1"))
+        btnUnifiedShapes.setBackgroundResource(if (isShape) activeBg else inactiveBg)
+
         btnUnifiedHand.setColorFilter(if (isHand) activeColor else inactiveColor)
+        btnUnifiedHand.setBackgroundResource(if (isHand) activeBg else inactiveBg)
         if (canvas.toolState.toolType == ToolType.LASSO_SELECT) {
             btnUnifiedHand.setImageResource(R.drawable.ic_lasso)
             currentHandToolType = ToolType.LASSO_SELECT
@@ -5839,6 +5995,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_TIMER_DEFAULT_COUNTDOWN = "floating_timer_default_countdown"
         const val KEY_TIMER_DEFAULT_MODE = "floating_timer_default_mode"
         const val KEY_SHOW_TODAY_DATE = "show_today_date_corner"
+        const val KEY_TODAY_DATE_FORMAT = "today_date_format"
         const val KEY_ANDY_ADMIN_PASSWORD = "andy_admin_password"
         const val KEY_SPLASH_ENABLED = "splash_screen_enabled"
         const val KEY_SPLASH_DURATION = "splash_screen_duration"

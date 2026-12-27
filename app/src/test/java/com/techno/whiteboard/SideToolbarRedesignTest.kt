@@ -186,4 +186,25 @@ class SideToolbarRedesignTest {
         assertNotNull(webView)
         assertTrue("WebView parent must clip bottom corners to match glass shell", (webView.parent as View).clipToOutline)
     }
+
+    @Test
+    fun bottomToolbarDatePillAndZoomPopoverInflateWithDarkGlassIds() {
+        val inflater = LayoutInflater.from(themedContext())
+        val main = inflater.inflate(R.layout.activity_main, null)
+        assertNotNull(main.findViewById<View>(R.id.llUnifiedBottomToolbar))
+        assertNotNull(main.findViewById<View>(R.id.btnUnifiedPen))
+        assertNotNull(main.findViewById<View>(R.id.llTodayDateCorner))
+        assertNotNull(main.findViewById<View>(R.id.ivTodayDateIcon))
+        assertNotNull(main.findViewById<TextView>(R.id.tvTodayDateCorner))
+        assertNotNull(main.findViewById<View>(R.id.llZoomUnhideOption))
+        assertEquals("100%", main.findViewById<TextView>(R.id.tvZoomPillPercent).text.toString())
+
+        val zoomPop = inflater.inflate(R.layout.popup_menu_zoom_presets, null)
+        assertNotNull(zoomPop.findViewById<View>(R.id.btnPopoverZoomOut))
+        assertNotNull(zoomPop.findViewById<TextView>(R.id.tvPopoverZoomValue))
+        assertNotNull(zoomPop.findViewById<View>(R.id.btnPopoverZoomIn))
+        assertNotNull(zoomPop.findViewById<View>(R.id.btnPopoverZoomReset))
+        assertNotNull(zoomPop.findViewById<View>(R.id.btnZoom100))
+        assertNotNull(zoomPop.findViewById<View>(R.id.btnZoomFit))
+    }
 }
