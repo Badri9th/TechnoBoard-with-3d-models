@@ -131,4 +131,59 @@ class SideToolbarRedesignTest {
         panel.getChildAt(1).performClick()
         assertEquals("DOTS", pickedKey)
     }
+
+    @Test
+    fun draggableEdgeToolbarDoesNotTreatButtonsAsEdgeDragZones() {
+        val ctx = themedContext()
+        val bar = com.techno.whiteboard.ui.DraggableEdgeToolbarLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(5, 8, 5, 6)
+        }
+        val splitBtn = android.widget.ImageButton(ctx).apply {
+            id = R.id.btnGlobalSplit
+            isClickable = true
+        }
+        val templatesBtn = android.widget.ImageButton(ctx).apply {
+            id = R.id.btnGlobalTemplates
+            isClickable = true
+        }
+        val collapseBtn = android.widget.ImageButton(ctx).apply {
+            id = R.id.btnGlobalCollapse
+            isClickable = true
+        }
+        bar.addView(splitBtn, android.widget.LinearLayout.LayoutParams(32, 32))
+        bar.addView(templatesBtn, android.widget.LinearLayout.LayoutParams(32, 32))
+        bar.addView(collapseBtn, android.widget.LinearLayout.LayoutParams(32, 22))
+        bar.measure(
+            View.MeasureSpec.makeMeasureSpec(42, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        bar.layout(0, 0, bar.measuredWidth, bar.measuredHeight)
+
+        // Even the topmost pixel of Split and bottommost pixel of Collapse must NOT be swallowed as edge drags
+        for (btn in listOf(splitBtn, templatesBtn, collapseBtn)) {
+            val cx = (btn.left + btn.right) / 2f
+            assertEquals("Top edge of ${btn.id} must stay clickable", false, bar.isTouchInEdgeZone(cx, btn.top.toFloat()))
+            assertEquals("Center of ${btn.id} must stay clickable", false, bar.isTouchInEdgeZone(cx, (btn.top + btn.bottom) / 2f))
+            assertEquals("Bottom edge of ${btn.id} must stay clickable", false, bar.isTouchInEdgeZone(cx, btn.bottom.toFloat()))
+        }
+        // Empty outer edge outside child buttons should still trigger drag
+        assertTrue(bar.isTouchInEdgeZone(1f, 2f))
+    }
+
+    @Test
+    fun redesignedFloatingBrowserExposesOverflowQuickChipsAndRoundedWebClipping() {
+        val ctx = themedContext()
+        val browser = com.techno.whiteboard.search.FloatingBrowserView(ctx)
+        assertNotNull(browser.findViewById<View>(R.id.btnBrowserOverflow))
+        assertNotNull(browser.findViewById<View>(R.id.llBrowserQuickBar))
+        assertNotNull(browser.findViewById<View>(R.id.chipQuickImages))
+        assertNotNull(browser.findViewById<View>(R.id.chipQuickYoutube))
+        assertNotNull(browser.findViewById<View>(R.id.chipQuickWiki))
+        assertNotNull(browser.findViewById<View>(R.id.chipQuickColor))
+        assertNotNull(browser.findViewById<View>(R.id.ivBrowserCornerGrip))
+        val webView = browser.findViewById<View>(R.id.webView)
+        assertNotNull(webView)
+        assertTrue("WebView parent must clip bottom corners to match glass shell", (webView.parent as View).clipToOutline)
+    }
 }

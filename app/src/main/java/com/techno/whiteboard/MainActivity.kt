@@ -573,8 +573,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (animate && llGlobalToolbar.isAttachedToWindow && llGlobalToolbar.width > 0) {
-            val screenWidth = dm.widthPixels
-            val screenHeight = dm.heightPixels
+            val parentView = llGlobalToolbar.parent as? View
+            val screenWidth = parentView?.width?.takeIf { it > 0 } ?: dm.widthPixels
+            val screenHeight = parentView?.height?.takeIf { it > 0 } ?: dm.heightPixels
             val targetX = if (topToolbarSide == "left") {
                 margin.toFloat()
             } else {
@@ -1713,6 +1714,22 @@ class MainActivity : AppCompatActivity() {
      * bound to a specific split-screen zone. Multiple browsers can run at once!
      */
     fun openFloatingBrowser(targetZoneIndex: Int?) {
+        // In Single Canvas mode, allow only ONE floating browser; tapping again hides/shows it
+        // while keeping the loaded webpage alive in memory.
+        if (splitBoardContainer.splitMode == SplitMode.FULL_SCREEN) {
+            val existing = activeBrowsers.firstOrNull()
+            if (existing != null) {
+                if (existing.visibility == View.VISIBLE) {
+                    existing.visibility = View.GONE
+                } else {
+                    existing.visibility = View.VISIBLE
+                    existing.bringToFront()
+                }
+                updateSidebarActiveStates()
+                return
+            }
+        }
+
         val zoneIdx = targetZoneIndex ?: splitBoardContainer.activeZoneIndex
         val targetCanvas = splitBoardContainer.getCanvasForZone(zoneIdx)
         val zoneName = "Zone ${zoneIdx + 1}"
@@ -2130,7 +2147,7 @@ class MainActivity : AppCompatActivity() {
 
         val splitActive = splitBoardContainer.splitMode != SplitMode.FULL_SCREEN || activeSidebarPopoverAnchor === btnSplit
         val bgActive = activeSidebarPopoverAnchor === btnTemplates
-        val browserActive = activeBrowsers.isNotEmpty()
+        val browserActive = activeBrowsers.any { it.visibility == View.VISIBLE }
         val timerActive = activeTimerView != null && activeTimerView?.visibility == View.VISIBLE
         val scoreActive = ScoreboardManager.mode != ScoreboardMode.OFF || activeSidebarPopoverAnchor === btnScore
         val pdfActive = activeSidebarPopoverAnchor === btnPdf

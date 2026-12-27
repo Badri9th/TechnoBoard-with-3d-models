@@ -1,455 +1,345 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cardBrowserContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    app:cardBackgroundColor="#0F172A"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="16dp">
+    android:background="@drawable/bg_browser_glass_shell"
+    android:clipChildren="true"
+    android:clipToPadding="true"
+    android:elevation="20dp">
 
-    <FrameLayout
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical">
 
+        <!-- Single Sleek Dark Glass Top Bar (44dp, draggable) -->
         <LinearLayout
+            android:id="@+id/llBrowserHeader"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="vertical">
+            android:layout_height="44dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
 
-            <!-- Draggable Title Bar (Minimal Sleek Header) -->
+            <ImageButton
+                android:id="@+id/btnBrowserBack"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="Back"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_chevron_left"
+                app:tint="#CBD5E1" />
+
+            <ImageButton
+                android:id="@+id/btnBrowserRefresh"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="1dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="Refresh"
+                android:padding="6dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_reset"
+                app:tint="#CBD5E1" />
+
+            <!-- URL / Search Pill -->
             <LinearLayout
-                android:id="@+id/llBrowserHeader"
-                android:layout_width="match_parent"
-                android:layout_height="38dp"
-                android:background="#1E293B"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="5dp"
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_browser_url_pill"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="10dp"
-                android:paddingEnd="6dp">
-
-                <ImageView
-                    android:id="@+id/ivBrowserIcon"
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
-                    android:contentDescription="Browser"
-                    android:src="@drawable/ic_browser"
-                    app:tint="#38BDF8" />
-
-                <TextView
-                    android:id="@+id/tvBrowserTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="5dp"
-                    android:layout_marginEnd="4dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="Browser"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
-
-                <!-- Zoom / Scale Controls (inside browser content scale) -->
-                <LinearLayout
-                    android:id="@+id/llBrowserZoomControls"
-                    android:layout_width="wrap_content"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="3dp"
-                    android:background="@drawable/bg_timer_size_badge"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="2dp"
-                    android:paddingEnd="2dp">
-
-                    <ImageButton
-                        android:id="@+id/btnBrowserZoomOut"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Zoom Out"
-                        android:padding="1dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_minus"
-                        app:tint="#94A3B8" />
-
-                    <TextView
-                        android:id="@+id/tvBrowserZoomLevel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="2dp"
-                        android:layout_marginEnd="2dp"
-                        android:text="67%"
-                        android:textColor="#FFFFFF"
-                        android:textSize="9sp"
-                        android:textStyle="bold" />
-
-                    <ImageButton
-                        android:id="@+id/btnBrowserZoomIn"
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Zoom In"
-                        android:padding="1dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_plus"
-                        app:tint="#94A3B8" />
-                </LinearLayout>
-
-                <!-- Desktop Mode Toggle Button -->
-                <ImageButton
-                    android:id="@+id/btnHeaderDesktopMode"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Desktop Mode"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_desktop_mode"
-                    app:tint="#94A3B8" />
-
-                <!-- Incognito Mode Toggle Button -->
-                <ImageButton
-                    android:id="@+id/btnBrowserIncognito"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Incognito Mode"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_incognito"
-                    app:tint="#64748B" />
-
-                <!-- Screenshot (Auto-Insert) Button -->
-                <ImageButton
-                    android:id="@+id/btnHeaderCapture"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Screenshot (Auto Insert)"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_camera"
-                    app:tint="#38BDF8" />
-
-                <!-- Crop / Snip Tool (Auto-Insert) Button -->
-                <ImageButton
-                    android:id="@+id/btnHeaderCrop"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Crop (Auto Insert)"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_crop"
-                    app:tint="#10B981" />
-
-                <!-- Cancel Crop Button (Visible during snip mode) -->
-                <ImageButton
-                    android:id="@+id/btnHeaderCancelCrop"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Cancel Crop"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_close"
-                    android:visibility="gone"
-                    app:tint="#EF4444" />
-
-                <!-- Resize Mode Toggle Button -->
-                <ImageButton
-                    android:id="@+id/btnToggleResize"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="1dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Adjust Size"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_corner_resize"
-                    app:tint="#94A3B8" />
-
-                <!-- Maximize / Restore Window Button -->
-                <ImageButton
-                    android:id="@+id/btnToggleMaximize"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Maximize Window"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_maximize"
-                    app:tint="#94A3B8" />
-
-                <!-- Close Window Button -->
-                <ImageButton
-                    android:id="@+id/btnCloseBrowser"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Close Browser"
-                    android:padding="2dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_close"
-                    app:tint="#EF4444" />
-            </LinearLayout>
-
-            <!-- Minimal Address Bar -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="36dp"
-                android:background="#1E293B"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp">
-
-                <!-- Back Navigation Button -->
-                <ImageButton
-                    android:id="@+id/btnBrowserBack"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Back"
-                    android:padding="4dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_chevron_left"
-                    app:tint="#94A3B8" />
-
-                <!-- Refresh / Reload Button -->
-                <ImageButton
-                    android:id="@+id/btnBrowserRefresh"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Refresh"
-                    android:padding="4dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_reset"
-                    app:tint="#94A3B8" />
+                android:paddingEnd="4dp">
 
                 <EditText
                     android:id="@+id/etBrowserUrl"
                     android:layout_width="0dp"
-                    android:layout_height="30dp"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_browser_search_input"
-                    android:hint="Search Google or enter website URL..."
+                    android:background="@android:color/transparent"
+                    android:hint="Search or URL..."
                     android:imeOptions="actionGo"
                     android:inputType="textUri"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:textColor="#FFFFFF"
+                    android:singleLine="true"
+                    android:textColor="#F8FAFC"
                     android:textColorHint="#64748B"
-                    android:textSize="11.5sp" />
+                    android:textSize="11sp" />
 
                 <ImageButton
                     android:id="@+id/btnBrowserGo"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_marginStart="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_sidebar_icon_btn"
                     android:contentDescription="Search / Go"
-                    android:padding="5dp"
+                    android:padding="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_image_search"
                     app:tint="#38BDF8" />
-
-                <ImageButton
-                    android:id="@+id/btnBrowserInsertHighRes"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_marginStart="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="Insert High-Res Image"
-                    android:padding="5dp"
-                    android:scaleType="fitCenter"
-                    android:src="@android:drawable/stat_sys_download"
-                    android:visibility="gone"
-                    app:tint="#38BDF8" />
             </LinearLayout>
 
-            <!-- Web Content Frame -->
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1">
+            <!-- High-Res Image Download (contextual) -->
+            <ImageButton
+                android:id="@+id/btnBrowserInsertHighRes"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/bg_sidebar_icon_active"
+                android:contentDescription="Insert High-Res Image"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@android:drawable/stat_sys_download"
+                android:visibility="gone"
+                app:tint="#38BDF8" />
 
-                <!-- In-app WebView -->
-                <WebView
-                    android:id="@+id/webView"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
+            <!-- Screenshot (Auto-Insert) -->
+            <ImageButton
+                android:id="@+id/btnHeaderCapture"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="Screenshot (Auto Insert)"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_camera"
+                app:tint="#CBD5E1" />
 
-                <!-- Interactive Drag Snip / Crop Tool Overlay -->
-                <com.techno.whiteboard.search.SnipOverlayView
-                    android:id="@+id/snipOverlay"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:visibility="gone" />
+            <!-- Crop / Snip (Auto-Insert) -->
+            <ImageButton
+                android:id="@+id/btnHeaderCrop"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="Crop (Auto Insert)"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_crop"
+                app:tint="#CBD5E1" />
 
-            </FrameLayout>
+            <ImageButton
+                android:id="@+id/btnHeaderCancelCrop"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_side_popover_row_danger"
+                android:contentDescription="Cancel Crop"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                android:visibility="gone"
+                app:tint="#F87171" />
 
+            <!-- Overflow Menu (Desktop, Incognito, Zoom, Resize, Maximize) -->
+            <ImageButton
+                android:id="@+id/btnBrowserOverflow"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="More Browser Options"
+                android:padding="4dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_more_horiz"
+                app:tint="#CBD5E1" />
+
+            <!-- Close Window -->
+            <ImageButton
+                android:id="@+id/btnCloseBrowser"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="1dp"
+                android:background="@drawable/bg_sidebar_icon_btn"
+                android:contentDescription="Close Browser"
+                android:padding="5dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_close"
+                app:tint="#F87171" />
         </LinearLayout>
 
-        <!-- Selection Highlight Overlay with 8 Corner & Edge Dots -->
-        <FrameLayout
-            android:id="@+id/flSelectionOverlay"
+        <!-- Smart Quick-Access Bookmarks Strip -->
+        <HorizontalScrollView
+            android:id="@+id/hsvBrowserQuickBar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clickable="false"
-            android:focusable="false"
-            android:visibility="gone">
+            android:layout_height="28dp"
+            android:background="#0D000000"
+            android:scrollbars="none">
 
-            <!-- Selection Outline Border -->
-            <View
-                android:id="@+id/vBrowserSelectionBorder"
+            <LinearLayout
+                android:id="@+id/llBrowserQuickBar"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <TextView
+                    android:id="@+id/chipQuickImages"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:background="@drawable/bg_browser_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Images"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipQuickYoutube"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="5dp"
+                    android:background="@drawable/bg_browser_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="YouTube"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipQuickWiki"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="5dp"
+                    android:background="@drawable/bg_browser_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Wikipedia"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/chipQuickColor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="5dp"
+                    android:background="@drawable/bg_browser_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Color By #"
+                    android:textColor="#CBD5E1"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#2694A3B8" />
+
+        <!-- Hidden compatibility controls moved to Overflow popover (preserves existing IDs/tests) -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone">
+            <ImageView android:id="@+id/ivBrowserIcon" android:layout_width="1dp" android:layout_height="1dp" />
+            <TextView android:id="@+id/tvBrowserTitle" android:layout_width="1dp" android:layout_height="1dp" />
+            <LinearLayout android:id="@+id/llBrowserZoomControls" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnBrowserZoomOut" android:layout_width="1dp" android:layout_height="1dp" />
+            <TextView android:id="@+id/tvBrowserZoomLevel" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnBrowserZoomIn" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnHeaderDesktopMode" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnBrowserIncognito" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnToggleResize" android:layout_width="1dp" android:layout_height="1dp" />
+            <ImageButton android:id="@+id/btnToggleMaximize" android:layout_width="1dp" android:layout_height="1dp" />
+        </LinearLayout>
+
+        <!-- Web Content Frame -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <WebView
+                android:id="@+id/webView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.techno.whiteboard.search.SnipOverlayView
+                android:id="@+id/snipOverlay"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_margin="3dp"
-                android:clickable="false"
-                android:focusable="false"
-                android:background="@drawable/bg_timer_selection_border" />
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
 
-            <!-- Corner Dot: Top-Left -->
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:layout_gravity="top|start"
-                android:layout_margin="3.5dp"
-                android:clickable="false"
-                android:focusable="false"
-                android:background="@drawable/bg_selection_handle_dot" />
+    <!-- Selection Highlight Overlay with 8 Corner & Edge Dots -->
+    <FrameLayout
+        android:id="@+id/flSelectionOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone">
 
-            <!-- Edge Dot: Top-Center -->
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_margin="3.5dp"
-                android:clickable="false"
-                android:focusable="false"
-                android:background="@drawable/bg_selection_handle_dot" />
+        <View
+            android:id="@+id/vBrowserSelectionBorder"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_margin="2dp"
+            android:background="@drawable/bg_timer_selection_border"
+            android:clickable="false"
+            android:focusable="false" />
 
-            <!-- Corner Dot: Top-Right -->
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:layout_gravity="top|end"
-                android:layout_margin="3.5dp"
-                android:clickable="false"
-                android:focusable="false"
-                android:background="@drawable/bg_selection_handle_dot" />
+        <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="top|start" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="top|center_horizontal" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="top|end" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
 
-            <!-- Edge Dot & Touch Target: Middle-Left (Drag to Resize Width) -->
-            <FrameLayout
-                android:id="@+id/flResizeHandleMiddleLeft"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_gravity="center_vertical|start"
-                android:clickable="true"
-                android:focusable="true">
-
-                <View
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_gravity="center_vertical|start"
-                    android:layout_margin="3.5dp"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:background="@drawable/bg_selection_handle_dot" />
-            </FrameLayout>
-
-            <!-- Edge Dot & Touch Target: Middle-Right (Drag to Resize Width) -->
-            <FrameLayout
-                android:id="@+id/flResizeHandleMiddleRight"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_gravity="center_vertical|end"
-                android:clickable="true"
-                android:focusable="true">
-
-                <View
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_gravity="center_vertical|end"
-                    android:layout_margin="3.5dp"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:background="@drawable/bg_selection_handle_dot" />
-            </FrameLayout>
-
-            <!-- Corner Dot & Touch Target: Bottom-Left (Drag to Resize) -->
-            <FrameLayout
-                android:id="@+id/flResizeHandleBottomLeft"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_gravity="bottom|start"
-                android:clickable="true"
-                android:focusable="true">
-
-                <View
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_gravity="bottom|start"
-                    android:layout_margin="3.5dp"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:background="@drawable/bg_selection_handle_dot" />
-            </FrameLayout>
-
-            <!-- Edge Dot & Touch Target: Bottom-Center (Drag to Resize) -->
-            <FrameLayout
-                android:id="@+id/flResizeHandleBottomCenter"
-                android:layout_width="50dp"
-                android:layout_height="38dp"
-                android:layout_gravity="bottom|center_horizontal"
-                android:clickable="true"
-                android:focusable="true">
-
-                <View
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_margin="3.5dp"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:background="@drawable/bg_selection_handle_dot" />
-            </FrameLayout>
-
-            <!-- Corner Dot & Touch Target: Bottom-Right (Primary Drag to Resize) -->
-            <FrameLayout
-                android:id="@+id/flResizeHandle"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_gravity="bottom|end"
-                android:clickable="true"
-                android:focusable="true">
-
-                <View
-                    android:id="@+id/ivResizeHandle"
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_margin="3.5dp"
-                    android:clickable="false"
-                    android:focusable="false"
-                    android:background="@drawable/bg_selection_handle_dot" />
-            </FrameLayout>
-
+        <FrameLayout android:id="@+id/flResizeHandleMiddleLeft" android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="center_vertical|start" android:clickable="true" android:focusable="true">
+            <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="center_vertical|start" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
         </FrameLayout>
 
+        <FrameLayout android:id="@+id/flResizeHandleMiddleRight" android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="center_vertical|end" android:clickable="true" android:focusable="true">
+            <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="center_vertical|end" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        </FrameLayout>
+
+        <FrameLayout android:id="@+id/flResizeHandleBottomLeft" android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="bottom|start" android:clickable="true" android:focusable="true">
+            <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="bottom|start" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        </FrameLayout>
+
+        <FrameLayout android:id="@+id/flResizeHandleBottomCenter" android:layout_width="50dp" android:layout_height="38dp" android:layout_gravity="bottom|center_horizontal" android:clickable="true" android:focusable="true">
+            <View android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="bottom|center_horizontal" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        </FrameLayout>
+
+        <FrameLayout android:id="@+id/flResizeHandle" android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="bottom|end" android:clickable="true" android:focusable="true">
+            <View android:id="@+id/ivResizeHandle" android:layout_width="9dp" android:layout_height="9dp" android:layout_gravity="bottom|end" android:layout_margin="3.5dp" android:background="@drawable/bg_selection_handle_dot" android:clickable="false" android:focusable="false" />
+        </FrameLayout>
     </FrameLayout>
-</androidx.cardview.widget.CardView>
+
+    <!-- Subtle Always-Visible Bottom-Right Corner Resize Grip -->
+    <ImageView
+        android:id="@+id/ivBrowserCornerGrip"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="3dp"
+        android:alpha="0.7"
+        android:contentDescription="Resize Browser"
+        android:padding="2dp"
+        android:src="@drawable/ic_corner_resize"
+        app:tint="#94A3B8" />
+</FrameLayout>

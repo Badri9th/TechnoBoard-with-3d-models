@@ -53,13 +53,8 @@ class DraggableEdgeToolbarLayout @JvmOverloads constructor(
     }
 
     internal fun isTouchInEdgeZone(localX: Float, localY: Float): Boolean {
-        val d = resources.displayMetrics.density
-        val sideEdgePx = 7f * d
-        val verticalEdgePx = 16f * d
-        if (localX <= sideEdgePx || localX >= width - sideEdgePx) return true
-        if (localY <= verticalEdgePx || localY >= height - verticalEdgePx) return true
-
-        // Check if outside any clickable child button bounds
+        // Check clickable child buttons FIRST so top/bottom icons (Split, Background, Collapse)
+        // are never swallowed by the vertical edge drag zone.
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child.visibility == View.VISIBLE && child is ImageButton && child.isClickable) {
@@ -70,6 +65,11 @@ class DraggableEdgeToolbarLayout @JvmOverloads constructor(
                 }
             }
         }
+        val d = resources.displayMetrics.density
+        val sideEdgePx = 7f * d
+        val verticalEdgePx = 12f * d
+        if (localX <= sideEdgePx || localX >= width - sideEdgePx) return true
+        if (localY <= verticalEdgePx || localY >= height - verticalEdgePx) return true
         return true
     }
 
