@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:id="@+id/llPopoverShell"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ivPopoverArrowLeft"
+            android:layout_width="8dp"
+            android:layout_height="14dp"
+            android:layout_gravity="top"
+            android:layout_marginEnd="-1dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_popover_arrow_left"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/llPopoverCard"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_side_popover_panel"
+            android:elevation="24dp"
+            android:orientation="vertical"
+            android:paddingStart="10dp"
+            android:paddingTop="9dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                android:id="@+id/tvPopoverHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.09"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="6dp"
+                android:text="MENU"
+                android:textColor="#94A3B8"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/flPopoverContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/ivPopoverArrowRight"
+            android:layout_width="8dp"
+            android:layout_height="14dp"
+            android:layout_gravity="top"
+            android:layout_marginStart="-1dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_popover_arrow_right"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

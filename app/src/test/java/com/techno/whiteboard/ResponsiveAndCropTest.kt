@@ -229,9 +229,10 @@ class ResponsiveAndCropTest {
         val zoomPill = inflater.inflate(R.layout.activity_main, null, false)
             .findViewById<LinearLayout>(R.id.llZoomUnhideOption)
         assertNotNull(zoomPill)
-        assertEquals(1, zoomPill.childCount)
+        assertEquals(2, zoomPill.childCount)
         assertTrue(zoomPill.getChildAt(0) is ImageButton)
         assertEquals(R.id.btnZoomExpand, zoomPill.getChildAt(0).id)
+        assertEquals(R.id.tvZoomPillPercent, zoomPill.getChildAt(1).id)
         assertNull(zoomPill.findViewById<View>(resourcesIdByName(ctx, "btnZoomLogo")))
     }
 

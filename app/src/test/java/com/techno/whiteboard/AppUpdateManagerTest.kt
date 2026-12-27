@@ -135,4 +135,41 @@ class AppUpdateManagerTest {
         assertNotNull(updateRoot.findViewById<ProgressBar>(R.id.progressUpdateDownload))
         assertNotNull(updateRoot.findViewById<Button>(R.id.btnUpdateInstallNow))
     }
+
+    @Test
+    fun parseVersionJson_respectsBetaChannelSelection() {
+        val json = """
+            {
+              "versionCode": 5,
+              "versionName": "1.1.3",
+              "apkUrl": "https://example.com/stable.apk",
+              "releaseNotes": "Stable release",
+              "beta": {
+                "versionCode": 6,
+                "versionName": "1.2.0-beta1",
+                "apkUrl": "https://example.com/beta.apk",
+                "releaseNotes": "Beta preview"
+              }
+            }
+        """.trimIndent()
+
+        val stableOnly = AppUpdateManager.parseVersionJson(json, includeBeta = false)
+        assertNotNull(stableOnly)
+        assertEquals(5, stableOnly!!.versionCode)
+        assertEquals(false, stableOnly.isBeta)
+
+        val withBeta = AppUpdateManager.parseVersionJson(json, includeBeta = true)
+        assertNotNull(withBeta)
+        assertEquals(6, withBeta!!.versionCode)
+        assertEquals("1.2.0-beta1", withBeta.versionName)
+        assertEquals(true, withBeta.isBeta)
+
+        // When stable is newer than beta, prefer stable even if beta is enabled
+        val newerStable = json
+            .replace("\"versionCode\": 5", "\"versionCode\": 8")
+            .replace("\"versionName\": \"1.1.3\"", "\"versionName\": \"1.3.0\"")
+        val picked = AppUpdateManager.parseVersionJson(newerStable, includeBeta = true)
+        assertEquals(8, picked!!.versionCode)
+        assertEquals(false, picked.isBeta)
+    }
 }

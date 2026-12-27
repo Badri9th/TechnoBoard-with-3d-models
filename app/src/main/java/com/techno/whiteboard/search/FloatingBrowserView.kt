@@ -83,6 +83,12 @@ class FloatingBrowserView @JvmOverloads constructor(
     private val btnHeaderCapture: ImageButton
     private val btnHeaderCrop: ImageButton
     private val btnHeaderCancelCrop: ImageButton
+    private val btnBrowserOverflow: ImageButton
+    private val ivBrowserCornerGrip: ImageView
+    private val chipQuickImages: TextView
+    private val chipQuickYoutube: TextView
+    private val chipQuickWiki: TextView
+    private val chipQuickColor: TextView
 
     private val snipOverlay: SnipOverlayView
 
@@ -189,8 +195,32 @@ class FloatingBrowserView @JvmOverloads constructor(
         btnHeaderCapture = findViewById(R.id.btnHeaderCapture)
         btnHeaderCrop = findViewById(R.id.btnHeaderCrop)
         btnHeaderCancelCrop = findViewById(R.id.btnHeaderCancelCrop)
+        btnBrowserOverflow = findViewById(R.id.btnBrowserOverflow)
+        ivBrowserCornerGrip = findViewById(R.id.ivBrowserCornerGrip)
+        chipQuickImages = findViewById(R.id.chipQuickImages)
+        chipQuickYoutube = findViewById(R.id.chipQuickYoutube)
+        chipQuickWiki = findViewById(R.id.chipQuickWiki)
+        chipQuickColor = findViewById(R.id.chipQuickColor)
 
         snipOverlay = findViewById(R.id.snipOverlay)
+
+        // Clip WebView container bottom corners cleanly to match the 16dp glass shell border
+        (webView.parent as? View)?.let { webContainer ->
+            val cornerRadiusPx = 15f * resources.displayMetrics.density
+            webContainer.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    // Shift top edge up by cornerRadiusPx so only the bottom corners are rounded
+                    outline.setRoundRect(
+                        0,
+                        (-cornerRadiusPx).toInt(),
+                        view.width,
+                        view.height,
+                        cornerRadiusPx
+                    )
+                }
+            }
+            webContainer.clipToOutline = true
+        }
 
         val prefs = context.getSharedPreferences("techno_whiteboard_prefs", Context.MODE_PRIVATE)
         contentZoomPercent = prefs.getInt("floating_browser_default_scale", 67)
@@ -422,7 +452,13 @@ class FloatingBrowserView @JvmOverloads constructor(
                 }
                 injectDoubleTapPrevention()
                 injectImageClickScript()
-                applyContentZoom(contentZoomPercent, fromUser = false)
+                applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = isDesktopMode)
+                if (isDesktopMode) {
+                    // Desktop pages frequently rewrite viewport/layout after onPageFinished;
+                    // re-apply the saved zoom briefly after layout settles so it doesn't stick at 100%.
+                    postDelayed({ applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = true) }, 200L)
+                    postDelayed({ applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = false) }, 550L)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -1262,6 +1298,52 @@ class FloatingBrowserView @JvmOverloads constructor(
             setDesktopMode(!isDesktopMode, reload = true)
         }
 
+        btnBrowserOverflow.setOnClickListener { anchor ->
+            showOverflowPopover(anchor)
+        }
+
+        chipQuickImages.setOnClickListener { loadUrlOrSearch("https://images.google.com") }
+        chipQuickYoutube.setOnClickListener { loadUrlOrSearch("https://m.youtube.com") }
+        chipQuickWiki.setOnClickListener { loadUrlOrSearch("https://en.wikipedia.org") }
+        chipQuickColor.setOnClickListener { loadUrlOrSearch("https://coloritbynumbers.com/online") }
+
+        ivBrowserCornerGrip.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    resizeTouchStartX = event.rawX
+                    resizeTouchStartY = event.rawY
+                    resizeInitialW = if (windowWidth > 0) windowWidth else width
+                    resizeInitialH = if (windowHeight > 0) windowHeight else height
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - resizeTouchStartX
+                    val dy = event.rawY - resizeTouchStartY
+                    val dm = resources.displayMetrics
+                    val zoneCapW = getZoneInnerMaxWidthPx(dm.widthPixels)
+                    val minW = minOf((220 * dm.density).toInt(), zoneCapW)
+                    val minH = (180 * dm.density).toInt()
+                    val curW = (if (windowWidth > 0) windowWidth else width).toFloat()
+                    val curH = (if (windowHeight > 0) windowHeight else height).toFloat()
+                    val bounds = FloatingWindowBoundsHelper.computeSafeBounds(
+                        this, curW, curH, restrictToZoneIndex = resolveZoneIndexForBounds()
+                    )
+                    val maxW = (bounds.maxX + curW - x).toInt().coerceIn(minW, zoneCapW)
+                    val maxH = (bounds.maxY + curH - y).toInt().coerceAtLeast(minH)
+                    windowWidth = (resizeInitialW + dx.toInt()).coerceIn(minW, maxW)
+                    windowHeight = (resizeInitialH + dy.toInt()).coerceIn(minH, maxH)
+                    requestLayout()
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    true
+                }
+                else -> false
+            }
+        }
+
         etUrl.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO ||
                 actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
@@ -1400,7 +1482,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         etInput.requestFocus()
     }
 
-    private fun applyContentZoom(newZoom: Int, fromUser: Boolean = true) {
+    private fun applyContentZoom(newZoom: Int, fromUser: Boolean = true, forceReflow: Boolean = false) {
         if (fromUser) {
             isUserManualZoom = true
         }
@@ -1408,16 +1490,25 @@ class FloatingBrowserView @JvmOverloads constructor(
         tvZoomLevel.text = "$contentZoomPercent%"
         webView.setInitialScale(contentZoomPercent)
         val scale = contentZoomPercent / 100.0
+        val viewportContent = if (isDesktopMode) {
+            "width=1280, initial-scale=$scale, maximum-scale=5.0"
+        } else {
+            "width=device-width, initial-scale=$scale, maximum-scale=5.0"
+        }
+        val reflowStep = if (forceReflow) {
+            "document.body.style.zoom = ''; void document.body.offsetHeight;"
+        } else ""
         val js = """
             (function() {
                 var z = $scale;
                 try {
                     if (document.body) {
+                        $reflowStep
                         document.body.style.zoom = z;
                     }
                     var meta = document.querySelector('meta[name="viewport"]');
                     if (meta) {
-                        meta.setAttribute('content', 'width=device-width, initial-scale=' + z + ', maximum-scale=5.0');
+                        meta.setAttribute('content', '$viewportContent');
                     }
                 } catch (e) {}
             })();
@@ -1433,11 +1524,134 @@ class FloatingBrowserView @JvmOverloads constructor(
 
     fun isDesktopModeEnabled(): Boolean = isDesktopMode
 
+    private fun showOverflowPopover(anchor: View) {
+        val density = resources.displayMetrics.density
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_side_popover_panel)
+            val p = (8 * density).toInt()
+            setPadding(p, p, p, p)
+        }
+        val popup = android.widget.PopupWindow(
+            panel,
+            (204 * density).toInt(),
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 28f * density
+        }
+
+        // Inline Zoom Control Row
+        val zoomRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_side_popover_row)
+            setPadding((8 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (34 * density).toInt()
+            ).apply { bottomMargin = (4 * density).toInt() }
+        }
+        val zoomLabel = TextView(context).apply {
+            text = "Scale"
+            setTextColor(Color.parseColor("#E2E8F0"))
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvZoom = TextView(context).apply {
+            text = "$contentZoomPercent%"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minWidth = (42 * density).toInt()
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                popup.dismiss()
+                showCustomScaleDialog()
+            }
+        }
+        val btnOut = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_minus)
+            setColorFilter(Color.parseColor("#CBD5E1"))
+            setBackgroundResource(R.drawable.bg_sidebar_icon_btn)
+            setPadding((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+            layoutParams = LinearLayout.LayoutParams((26 * density).toInt(), (26 * density).toInt())
+            setOnClickListener {
+                applyContentZoom(contentZoomPercent - 10, fromUser = true)
+                tvZoom.text = "$contentZoomPercent%"
+            }
+        }
+        val btnIn = ImageButton(context).apply {
+            setImageResource(R.drawable.ic_plus)
+            setColorFilter(Color.parseColor("#CBD5E1"))
+            setBackgroundResource(R.drawable.bg_sidebar_icon_btn)
+            setPadding((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+            layoutParams = LinearLayout.LayoutParams((26 * density).toInt(), (26 * density).toInt())
+            setOnClickListener {
+                applyContentZoom(contentZoomPercent + 10, fromUser = true)
+                tvZoom.text = "$contentZoomPercent%"
+            }
+        }
+        zoomRow.addView(zoomLabel)
+        zoomRow.addView(btnOut)
+        zoomRow.addView(tvZoom)
+        zoomRow.addView(btnIn)
+        panel.addView(zoomRow)
+
+        val inflater = LayoutInflater.from(context)
+        fun addRow(title: String, iconRes: Int, isActive: Boolean, onClick: () -> Unit) {
+            val row = inflater.inflate(R.layout.item_side_popover_row, panel, false)
+            val iconBox = row.findViewById<View>(R.id.flSidePopoverIconBox)
+            val ivIcon = row.findViewById<ImageView>(R.id.ivSidePopoverIcon)
+            val tvTitle = row.findViewById<TextView>(R.id.tvSidePopoverTitle)
+            val ivCheck = row.findViewById<ImageView>(R.id.ivSidePopoverCheck)
+            row.setBackgroundResource(if (isActive) R.drawable.bg_side_popover_row_active else R.drawable.bg_side_popover_row)
+            iconBox.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (isActive) Color.parseColor("#2E38BDF8") else Color.parseColor("#1AFFFFFF"))
+                cornerRadius = 7f * density
+            }
+            ivIcon.setImageResource(iconRes)
+            ivIcon.setColorFilter(if (isActive) Color.parseColor("#38BDF8") else Color.parseColor("#CBD5E1"))
+            tvTitle.text = title
+            tvTitle.setTextColor(if (isActive) Color.WHITE else Color.parseColor("#E2E8F0"))
+            ivCheck.visibility = if (isActive) View.VISIBLE else View.GONE
+            row.setOnClickListener {
+                popup.dismiss()
+                onClick()
+            }
+            panel.addView(row)
+        }
+
+        addRow("Desktop Mode", R.drawable.ic_desktop_mode, isDesktopMode) {
+            setDesktopMode(!isDesktopMode, reload = true)
+        }
+        addRow("Incognito Mode", R.drawable.ic_incognito, isIncognito) {
+            toggleIncognito()
+        }
+        addRow("Resize Handles", R.drawable.ic_corner_resize, isResizeModeActive) {
+            toggleResizeMode()
+        }
+        addRow(if (isMaximized) "Restore Window" else "Maximize", if (isMaximized) R.drawable.ic_restore else R.drawable.ic_maximize, isMaximized) {
+            toggleMaximize()
+        }
+
+        val xOff = (anchor.width - (204 * density).toInt()).coerceAtMost(0)
+        popup.showAsDropDown(anchor, xOff, (6 * density).toInt())
+    }
+
     fun setDesktopMode(enabled: Boolean, reload: Boolean = true) {
         isDesktopMode = enabled
         applyDesktopModeSettings(enabled)
+        webView.setInitialScale(contentZoomPercent)
         if (reload) {
             webView.reload()
+        } else {
+            applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = true)
         }
     }
 
@@ -1446,7 +1660,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         if (enabled) {
             settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
             settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
+            settings.loadWithOverviewMode = false
             btnHeaderDesktopMode.setColorFilter(Color.parseColor("#38BDF8"))
         } else {
             settings.userAgentString = defaultUserAgent ?: WebSettings.getDefaultUserAgent(context)

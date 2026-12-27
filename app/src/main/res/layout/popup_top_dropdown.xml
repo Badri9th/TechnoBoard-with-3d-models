@@ -2,7 +2,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_top_dropdown_panel"
+    android:background="@drawable/bg_side_popover_panel"
+    android:elevation="24dp"
     android:orientation="vertical"
     android:padding="8dp">
 
@@ -10,15 +11,15 @@
         android:id="@+id/tvDropdownHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:letterSpacing="0.08"
         android:paddingStart="6dp"
-        android:paddingTop="2dp"
+        android:paddingTop="1dp"
         android:paddingEnd="6dp"
         android:paddingBottom="6dp"
         android:text="MENU"
-        android:textColor="#64748B"
+        android:textColor="#94A3B8"
         android:textSize="9.5sp"
-        android:textStyle="bold"
-        android:letterSpacing="0.08" />
+        android:textStyle="bold" />
 
     <LinearLayout
         android:id="@+id/llDropdownItems"

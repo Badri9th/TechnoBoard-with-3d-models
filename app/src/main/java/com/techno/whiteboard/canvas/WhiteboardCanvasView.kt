@@ -4114,9 +4114,17 @@ class WhiteboardCanvasView @JvmOverloads constructor(
         return previous
     }
 
-    fun exportToBitmap(): Bitmap {
-        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    fun exportToBitmap(scale: Float = 1f): Bitmap {
+        val safeW = width.coerceAtLeast(1)
+        val safeH = height.coerceAtLeast(1)
+        val maxDim = 4096f
+        val clampedScale = scale.coerceIn(0.5f, 3f)
+        val effScale = minOf(clampedScale, maxDim / safeW, maxDim / safeH).coerceAtLeast(0.5f)
+        val outW = (safeW * effScale).toInt().coerceAtLeast(1)
+        val outH = (safeH * effScale).toInt().coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
+        c.scale(effScale, effScale)
         draw(c)
         return bmp
     }
