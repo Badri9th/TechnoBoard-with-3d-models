@@ -1006,7 +1006,7 @@
         android:clipToPadding="false"
         android:elevation="42dp" />
 
-    <!-- Full-Screen Native Splash Overlay (Controlled via Andy Admin settings) -->
+    <!-- Full-Screen Native Animated Splash Overlay (Controlled via Andy Admin settings) -->
     <FrameLayout
         android:id="@+id/flSplashScreenOverlay"
         android:layout_width="match_parent"
@@ -1016,6 +1016,14 @@
         android:focusable="true"
         android:elevation="100dp"
         android:visibility="gone">
+
+        <View
+            android:id="@+id/vSplashGlowRing"
+            android:layout_width="220dp"
+            android:layout_height="220dp"
+            android:layout_gravity="center"
+            android:alpha="0"
+            android:background="@drawable/bg_splash_glow_ring" />
 
         <ImageView
             android:id="@+id/ivSplashLogo"
@@ -1028,6 +1036,23 @@
             android:scaleType="fitCenter"
             android:contentDescription="Techno Board"
             android:src="@drawable/img_splash_logo" />
+
+        <!-- Subtle Slim Startup Accent Sweep -->
+        <FrameLayout
+            android:layout_width="140dp"
+            android:layout_height="3dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="46dp"
+            android:background="#1A0F172A">
+
+            <View
+                android:id="@+id/vSplashAccentBar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#38BDF8"
+                android:pivotX="0"
+                android:scaleX="0" />
+        </FrameLayout>
     </FrameLayout>
 
 </FrameLayout>

@@ -220,6 +220,12 @@ class SideToolbarRedesignTest {
         assertNotNull(settings.findViewById<View>(R.id.btnAboutEmail))
         assertNotNull(settings.findViewById<View>(R.id.btnAboutGitHub))
         assertNotNull(settings.findViewById<View>(R.id.btnAboutBuyMeAChai))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutReleases))
+        assertNotNull(settings.findViewById<View>(R.id.swBetaUpdates))
+
+        val main = inflater.inflate(R.layout.activity_main, null)
+        assertNotNull(main.findViewById<View>(R.id.vSplashGlowRing))
+        assertNotNull(main.findViewById<View>(R.id.vSplashAccentBar))
     }
 
     @Test

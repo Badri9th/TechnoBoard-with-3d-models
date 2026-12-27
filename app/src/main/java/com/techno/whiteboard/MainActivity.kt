@@ -266,7 +266,8 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             delay(initialDelayMs)
             if (isFinishing || isDestroyed) return@launch
-            when (val result = AppUpdateManager.checkForUpdate()) {
+            val includeBeta = prefs.getBoolean(AppUpdateManager.KEY_BETA_UPDATES_ENABLED, false)
+            when (val result = AppUpdateManager.checkForUpdate(includeBeta = includeBeta)) {
                 is UpdateCheckResult.Available -> {
                     if (!isFinishing && !isDestroyed &&
                         AppUpdateManager.shouldShowStartupPrompt(result.info.versionCode, prefs)
@@ -291,16 +292,50 @@ class MainActivity : AppCompatActivity() {
             flSplash.visibility = View.VISIBLE
             flSplash.alpha = 1f
 
+            // Clean Logo Pop + Soft Fade & Glow (keeps exact existing white background + logo)
+            val vGlow = flSplash.findViewById<View>(R.id.vSplashGlowRing)
+            val vAccentBar = flSplash.findViewById<View>(R.id.vSplashAccentBar)
+
             ivSplash?.alpha = 0f
-            ivSplash?.scaleX = 0.90f
-            ivSplash?.scaleY = 0.90f
+            ivSplash?.scaleX = 0.86f
+            ivSplash?.scaleY = 0.86f
             ivSplash?.animate()
                 ?.alpha(1f)
                 ?.scaleX(1f)
                 ?.scaleY(1f)
-                ?.setDuration(450)
-                ?.setInterpolator(android.view.animation.DecelerateInterpolator())
+                ?.setDuration(480L)
+                ?.setInterpolator(android.view.animation.OvershootInterpolator(1.08f))
                 ?.start()
+
+            vGlow?.alpha = 0f
+            vGlow?.scaleX = 0.72f
+            vGlow?.scaleY = 0.72f
+            vGlow?.animate()
+                ?.alpha(0.95f)
+                ?.scaleX(1.18f)
+                ?.scaleY(1.18f)
+                ?.setDuration(550L)
+                ?.setInterpolator(android.view.animation.DecelerateInterpolator())
+                ?.withEndAction {
+                    vGlow.animate()
+                        .alpha(0f)
+                        .scaleX(1.38f)
+                        .scaleY(1.38f)
+                        .setDuration(500L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator())
+                        .start()
+                }
+                ?.start()
+
+            vAccentBar?.post {
+                vAccentBar.pivotX = 0f
+                vAccentBar.scaleX = 0f
+                vAccentBar.animate()
+                    .scaleX(1f)
+                    .setDuration((splashDuration - 180L).coerceAtLeast(350L))
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            }
 
             // Tap anywhere on splash to dismiss immediately
             flSplash.setOnClickListener {
@@ -3080,6 +3115,7 @@ class MainActivity : AppCompatActivity() {
         var curHandwritingToText = prefs.getBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, false)
         var curAutoConvertText = prefs.getBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, false)
         var curAutoCheckUpdates = prefs.getBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, true)
+        var curBetaUpdates = prefs.getBoolean(AppUpdateManager.KEY_BETA_UPDATES_ENABLED, false)
 
         var curToolbarSide = topToolbarSide
         var curToolbarScale = toolbarScale
@@ -3135,6 +3171,7 @@ class MainActivity : AppCompatActivity() {
                 .putBoolean(KEY_RECOG_HANDWRITING_TO_TEXT, curHandwritingToText)
                 .putBoolean(KEY_RECOG_AUTO_CONVERT_TEXT, curAutoConvertText)
                 .putBoolean(AppUpdateManager.KEY_AUTO_CHECK_ENABLED, curAutoCheckUpdates)
+                .putBoolean(AppUpdateManager.KEY_BETA_UPDATES_ENABLED, curBetaUpdates)
                 .putInt(KEY_BROWSER_DEFAULT_SCALE, curBrowserScale)
                 .putBoolean(KEY_BROWSER_DOUBLE_TAP_ZOOM, curBrowserDoubleTap)
                 .putBoolean(KEY_BROWSER_DEFAULT_DESKTOP_MODE, curBrowserDesktopMode)
@@ -3246,7 +3283,7 @@ class MainActivity : AppCompatActivity() {
         val appVerName = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.3"
         } catch (_: Exception) { "1.1.3" }
-        dialog.findViewById<TextView>(R.id.tvAboutAppVersion)?.text = "Version $appVerName • GPL-3.0 Open Source"
+        dialog.findViewById<TextView>(R.id.tvAboutAppVersion)?.text = "Version $appVerName (Build ${BuildConfig.VERSION_CODE})"
         dialog.findViewById<View>(R.id.btnAboutInstagram)?.setOnClickListener { openExternalLink("https://www.instagram.com/badri9th/") }
         dialog.findViewById<View>(R.id.btnAboutLinkedIn)?.setOnClickListener { openExternalLink("https://www.linkedin.com/in/badri-nath-choudhary-9b15a61b8/") }
         dialog.findViewById<View>(R.id.btnAboutEmail)?.setOnClickListener {
@@ -3257,6 +3294,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         dialog.findViewById<View>(R.id.btnAboutGitHub)?.setOnClickListener { openExternalLink("https://github.com/badrinath8/TechnoBoard-with-3d-models") }
+        dialog.findViewById<View>(R.id.btnAboutReleases)?.setOnClickListener { openExternalLink("https://github.com/badrinath8/TechnoBoard-with-3d-models/releases") }
         dialog.findViewById<View>(R.id.btnAboutBuyMeAChai)?.setOnClickListener { openExternalLink("https://buymeachai.ezee.li/badri9th") }
 
         fun selectTab(index: Int) {
@@ -3462,6 +3500,7 @@ class MainActivity : AppCompatActivity() {
         val tvSettingsUpdateStatus = dialog.findViewById<TextView>(R.id.tvSettingsUpdateStatus)
         val btnCheckForUpdate = dialog.findViewById<Button>(R.id.btnCheckForUpdate)
         val swAutoCheckUpdates = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swAutoCheckUpdates)
+        val swBetaUpdates = dialog.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swBetaUpdates)
 
         fun refreshRecognizedShapesStatus() {
             val count = com.techno.whiteboard.shapes.ShapePackManager.getDownloadedShapeCount(this)
@@ -3551,6 +3590,7 @@ class MainActivity : AppCompatActivity() {
 
             tvCurrentAppVersion.text = "Installed Version: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
             swAutoCheckUpdates.isChecked = curAutoCheckUpdates
+            swBetaUpdates?.isChecked = curBetaUpdates
             isBindingUi = false
         }
 
@@ -3701,17 +3741,28 @@ class MainActivity : AppCompatActivity() {
 
         // Updates listeners
         swAutoCheckUpdates.setOnCheckedChangeListener { _, checked -> curAutoCheckUpdates = checked; persistAndApply() }
+        swBetaUpdates?.setOnCheckedChangeListener { _, checked ->
+            curBetaUpdates = checked
+            persistAndApply()
+            tvSettingsUpdateStatus.setTextColor(Color.parseColor("#38BDF8"))
+            tvSettingsUpdateStatus.text = if (checked) {
+                "Beta channel enabled • Checks beta + stable releases"
+            } else {
+                "Stable channel • Checks official releases only"
+            }
+        }
         btnCheckForUpdate.setOnClickListener {
             btnCheckForUpdate.isEnabled = false
             tvSettingsUpdateStatus.setTextColor(Color.parseColor("#38BDF8"))
-            tvSettingsUpdateStatus.text = "Checking GitHub for updates..."
+            tvSettingsUpdateStatus.text = if (curBetaUpdates) "Checking GitHub (Stable + Beta)..." else "Checking GitHub for updates..."
             lifecycleScope.launch {
-                val res = AppUpdateManager.checkForUpdate()
+                val res = AppUpdateManager.checkForUpdate(includeBeta = curBetaUpdates)
                 btnCheckForUpdate.isEnabled = true
                 when (res) {
                     is UpdateCheckResult.Available -> {
+                        val tag = if (res.info.isBeta) " (BETA)" else ""
                         tvSettingsUpdateStatus.setTextColor(Color.parseColor("#4ADE80"))
-                        tvSettingsUpdateStatus.text = "Update available: v${res.info.versionName}"
+                        tvSettingsUpdateStatus.text = "Update available: v${res.info.versionName}$tag"
                         AppUpdateManager.clearSkippedVersion(prefs)
                         showAppUpdateDialog(res.info)
                     }
@@ -3928,8 +3979,9 @@ class MainActivity : AppCompatActivity() {
         val btnCancelDownload = dialog.findViewById<Button>(R.id.btnUpdateCancelDownload)
         val btnInstallNow = dialog.findViewById<Button>(R.id.btnUpdateInstallNow)
 
-        tvVersionBadge?.text = "v${info.versionName}"
-        tvVersionSummary?.text = "Current: v${BuildConfig.VERSION_NAME}  →  Available: v${info.versionName}"
+        tvVersionBadge?.text = if (info.isBeta) "v${info.versionName} BETA" else "v${info.versionName}"
+        tvVersionSummary?.text = "Current: v${BuildConfig.VERSION_NAME}  →  Available: v${info.versionName}" +
+            if (info.isBeta) " (Beta)" else ""
         tvNotes?.text = info.releaseNotes
 
         var isCancelled = false
