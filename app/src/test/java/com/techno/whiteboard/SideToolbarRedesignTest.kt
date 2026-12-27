@@ -207,4 +207,40 @@ class SideToolbarRedesignTest {
         assertNotNull(zoomPop.findViewById<View>(R.id.btnZoom100))
         assertNotNull(zoomPop.findViewById<View>(R.id.btnZoomFit))
     }
+
+    @Test
+    fun settingsAboutTabAndBuyMeAChaiButtonInflateCleanly() {
+        val inflater = LayoutInflater.from(themedContext())
+        val settings = inflater.inflate(R.layout.dialog_settings, null)
+        assertNotNull(settings.findViewById<View>(R.id.llCatAbout))
+        assertNotNull(settings.findViewById<View>(R.id.panelAbout))
+        assertNotNull(settings.findViewById<TextView>(R.id.tvAboutAppVersion))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutInstagram))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutLinkedIn))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutEmail))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutGitHub))
+        assertNotNull(settings.findViewById<View>(R.id.btnAboutBuyMeAChai))
+    }
+
+    @Test
+    fun snipOverlayWrapsHintAndDesktopModePreservesScale() {
+        val ctx = themedContext()
+        val snip = com.techno.whiteboard.search.SnipOverlayView(ctx).apply {
+            isSnipActive = true
+            layout(0, 0, 220, 180)
+        }
+        val bmp = android.graphics.Bitmap.createBitmap(220, 180, android.graphics.Bitmap.Config.ARGB_8888)
+        snip.draw(android.graphics.Canvas(bmp))
+
+        ctx.getSharedPreferences("techno_whiteboard_prefs", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putInt("floating_browser_default_scale", 80)
+            .commit()
+        val browser = com.techno.whiteboard.search.FloatingBrowserView(ctx)
+        browser.setDesktopMode(true, reload = false)
+        assertTrue(browser.isDesktopModeEnabled())
+        assertEquals("80%", browser.findViewById<TextView>(R.id.tvBrowserZoomLevel).text.toString())
+        val webView = browser.findViewById<android.webkit.WebView>(R.id.webView)
+        assertEquals(false, webView.settings.loadWithOverviewMode)
+    }
 }

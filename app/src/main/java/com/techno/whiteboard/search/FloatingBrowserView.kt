@@ -452,7 +452,13 @@ class FloatingBrowserView @JvmOverloads constructor(
                 }
                 injectDoubleTapPrevention()
                 injectImageClickScript()
-                applyContentZoom(contentZoomPercent, fromUser = false)
+                applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = isDesktopMode)
+                if (isDesktopMode) {
+                    // Desktop pages frequently rewrite viewport/layout after onPageFinished;
+                    // re-apply the saved zoom briefly after layout settles so it doesn't stick at 100%.
+                    postDelayed({ applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = true) }, 200L)
+                    postDelayed({ applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = false) }, 550L)
+                }
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
@@ -1476,7 +1482,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         etInput.requestFocus()
     }
 
-    private fun applyContentZoom(newZoom: Int, fromUser: Boolean = true) {
+    private fun applyContentZoom(newZoom: Int, fromUser: Boolean = true, forceReflow: Boolean = false) {
         if (fromUser) {
             isUserManualZoom = true
         }
@@ -1484,16 +1490,25 @@ class FloatingBrowserView @JvmOverloads constructor(
         tvZoomLevel.text = "$contentZoomPercent%"
         webView.setInitialScale(contentZoomPercent)
         val scale = contentZoomPercent / 100.0
+        val viewportContent = if (isDesktopMode) {
+            "width=1280, initial-scale=$scale, maximum-scale=5.0"
+        } else {
+            "width=device-width, initial-scale=$scale, maximum-scale=5.0"
+        }
+        val reflowStep = if (forceReflow) {
+            "document.body.style.zoom = ''; void document.body.offsetHeight;"
+        } else ""
         val js = """
             (function() {
                 var z = $scale;
                 try {
                     if (document.body) {
+                        $reflowStep
                         document.body.style.zoom = z;
                     }
                     var meta = document.querySelector('meta[name="viewport"]');
                     if (meta) {
-                        meta.setAttribute('content', 'width=device-width, initial-scale=' + z + ', maximum-scale=5.0');
+                        meta.setAttribute('content', '$viewportContent');
                     }
                 } catch (e) {}
             })();
@@ -1632,8 +1647,11 @@ class FloatingBrowserView @JvmOverloads constructor(
     fun setDesktopMode(enabled: Boolean, reload: Boolean = true) {
         isDesktopMode = enabled
         applyDesktopModeSettings(enabled)
+        webView.setInitialScale(contentZoomPercent)
         if (reload) {
             webView.reload()
+        } else {
+            applyContentZoom(contentZoomPercent, fromUser = false, forceReflow = true)
         }
     }
 
@@ -1642,7 +1660,7 @@ class FloatingBrowserView @JvmOverloads constructor(
         if (enabled) {
             settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
             settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
+            settings.loadWithOverviewMode = false
             btnHeaderDesktopMode.setColorFilter(Color.parseColor("#38BDF8"))
         } else {
             settings.userAgentString = defaultUserAgent ?: WebSettings.getDefaultUserAgent(context)

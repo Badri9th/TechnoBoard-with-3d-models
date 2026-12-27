@@ -376,6 +376,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun rightRailAvoidOffsetPx(anchor: View): Int {
+        if (topToolbarSide != "right" || llGlobalToolbar.visibility != View.VISIBLE) return 0
+        val density = resources.displayMetrics.density
+        val railW = (llGlobalToolbar.width.takeIf { it > 0 } ?: (44 * density).toInt()) * llGlobalToolbar.scaleX
+        val gap = (10f * density)
+        val anchorRect = android.graphics.Rect()
+        val railRect = android.graphics.Rect()
+        val gotA = anchor.getGlobalVisibleRect(anchorRect)
+        val gotR = llGlobalToolbar.getGlobalVisibleRect(railRect)
+        if (gotA && gotR && anchorRect.right > railRect.left - gap) {
+            return (anchorRect.right - railRect.left + gap).toInt().coerceAtLeast(0)
+        }
+        return (railW + gap).toInt().coerceAtLeast(0)
+    }
+
     private fun showDateOptionsPopover(anchor: View) {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val curFormat = prefs.getString(KEY_TODAY_DATE_FORMAT, "SHORT") ?: "SHORT"
@@ -476,7 +491,8 @@ class MainActivity : AppCompatActivity() {
             updateTodayDateCorner()
         }
 
-        val xOff = (anchor.width - (184 * density).toInt()).coerceAtMost(0)
+        val railShift = rightRailAvoidOffsetPx(anchor)
+        val xOff = (anchor.width - (184 * density).toInt() - railShift).coerceAtMost(0)
         popup.showAsDropDown(anchor, xOff, (6 * density).toInt())
     }
 
@@ -1766,7 +1782,8 @@ class MainActivity : AppCompatActivity() {
             View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
-        val xOffset = (anchor.width - menuWidth).coerceAtMost(0)
+        val railShift = rightRailAvoidOffsetPx(anchor)
+        val xOffset = (anchor.width - menuWidth - railShift).coerceAtMost(0)
         val yOffset = -(anchor.height + popupView.measuredHeight + (8 * density).toInt())
         popupWindow.showAsDropDown(anchor, xOffset, yOffset)
     }
@@ -3215,8 +3232,32 @@ class MainActivity : AppCompatActivity() {
             TabRef("Smart", dialog.findViewById(R.id.llCatStylus), dialog.findViewById(R.id.ivCatStylus), dialog.findViewById(R.id.tvCatStylus), dialog.findViewById(R.id.panelSmart)),
             TabRef("Workspace", dialog.findViewById(R.id.llCatWorkspace), dialog.findViewById(R.id.ivCatWorkspace), dialog.findViewById(R.id.tvCatWorkspace), dialog.findViewById(R.id.panelWorkspace)),
             TabRef("Admin", dialog.findViewById(R.id.llCatAndy), dialog.findViewById(R.id.ivCatAndy), dialog.findViewById(R.id.tvCatAndy), dialog.findViewById(R.id.panelAndy)),
-            TabRef("Updates", dialog.findViewById(R.id.llCatUpdate), dialog.findViewById(R.id.ivCatUpdate), dialog.findViewById(R.id.tvCatUpdate), dialog.findViewById(R.id.panelUpdate))
+            TabRef("Updates", dialog.findViewById(R.id.llCatUpdate), dialog.findViewById(R.id.ivCatUpdate), dialog.findViewById(R.id.tvCatUpdate), dialog.findViewById(R.id.panelUpdate)),
+            TabRef("About", dialog.findViewById(R.id.llCatAbout), dialog.findViewById(R.id.ivCatAbout), dialog.findViewById(R.id.tvCatAbout), dialog.findViewById(R.id.panelAbout))
         )
+
+        fun openExternalLink(url: String) {
+            try {
+                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open link", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val appVerName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.3"
+        } catch (_: Exception) { "1.1.3" }
+        dialog.findViewById<TextView>(R.id.tvAboutAppVersion)?.text = "Version $appVerName • GPL-3.0 Open Source"
+        dialog.findViewById<View>(R.id.btnAboutInstagram)?.setOnClickListener { openExternalLink("https://www.instagram.com/badri9th/") }
+        dialog.findViewById<View>(R.id.btnAboutLinkedIn)?.setOnClickListener { openExternalLink("https://www.linkedin.com/in/badri-nath-choudhary-9b15a61b8/") }
+        dialog.findViewById<View>(R.id.btnAboutEmail)?.setOnClickListener {
+            try {
+                startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, Uri.parse("mailto:badri9th@gmail.com")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "badri9th@gmail.com", Toast.LENGTH_SHORT).show()
+            }
+        }
+        dialog.findViewById<View>(R.id.btnAboutGitHub)?.setOnClickListener { openExternalLink("https://github.com/badrinath8/TechnoBoard-with-3d-models") }
+        dialog.findViewById<View>(R.id.btnAboutBuyMeAChai)?.setOnClickListener { openExternalLink("https://buymeachai.ezee.li/badri9th") }
 
         fun selectTab(index: Int) {
             activeTabIndex = index
@@ -3229,7 +3270,7 @@ class MainActivity : AppCompatActivity() {
                 t.panel.visibility = if (sel) View.VISIBLE else View.GONE
             }
             tvSectionBadge.text = tabs[index].name
-            btnReset.visibility = if (index == 5) View.INVISIBLE else View.VISIBLE
+            btnReset.visibility = if (index >= 5) View.INVISIBLE else View.VISIBLE
             svContent.scrollTo(0, 0)
         }
         tabs.forEachIndexed { i, t -> t.row.setOnClickListener { selectTab(i) } }
